@@ -1,7 +1,7 @@
 ---
 id: "2026-11-28_sparse-mean-function-gradient-noise"
 title: "VarDTC mean-function gradient (dL_dm) is wrong unless noise variance is 1"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-11-28"
 last_updated: "2026-11-28"
@@ -47,11 +47,11 @@ The issue reports analytic and finite-difference gradients then agree to six dig
 
 ## Acceptance Criteria
 
-- [ ] Regression test in `GPy/testing` comparing `m.gradient` for mean-function parameters with finite differences at noise variance other than 1 (at least 0.1 and 0.01)
-- [ ] Test covers `Constant`, `Linear` and `Additive` mappings and a multi-output case
-- [ ] Test fails on `main` and passes after the fix
-- [ ] `var_dtc.py` fixed; check for the same pattern in other inference code paths that build `dL_dm` (for example `VarDTC_minibatch`, FITC/DTC variants, posterior-sampling paths)
-- [ ] Existing sparse GP, mean-function and inference tests still pass
+- [x] Regression test in `GPy/testing` comparing `m.gradient` for mean-function parameters with finite differences at noise variance other than 1 (at least 0.1 and 0.01)
+- [x] Test covers `Constant`, `Linear` and `Additive` mappings and a multi-output case
+- [x] Test fails on `main` and passes after the fix
+- [x] `var_dtc.py` fixed; check for the same pattern in other inference code paths that build `dL_dm` (for example `VarDTC_minibatch`, FITC/DTC variants, posterior-sampling paths)
+- [x] Existing sparse GP, mean-function and inference tests still pass
 
 ## Implementation Notes
 
@@ -69,3 +69,8 @@ The issue reports analytic and finite-difference gradients then agree to six dig
 
 ### 2026-11-28
 Task created from issue #1343 with Ready status. Not yet started.
+
+### 2026-11-28 (fix)
+Derivation confirmed: the Woodbury correction needs `beta^2`; `VVT_factor` carries one `beta`, so the correction term needs one more. Applied the issue's one-line change in `VarDTC.inference`. Mean functions are rejected with heteroscedastic noise there, so `precision` is a scalar. No other inference code builds `dL_dm` from a Woodbury term (a grep shows only exact Gaussian, EP, Student-t, SVGP and TP paths, none with this pattern).
+
+Added `TestSparseMeanFunctionGradient` in `GPy/testing/test_meanfunc.py`: central finite differences of the log likelihood against the analytic mean-function gradient at noise variance 1, 0.1 and 0.01 for `Constant`, `Linear`, and a 2-input 2-output `Additive(Linear, Constant)`. The tests fail on `main` and pass with the fix. `m.checkgrad` proved flaky at noise 0.01, so the test uses its own deterministic finite difference. `test_meanfunc.py` and `test_inference.py` pass (22 tests).

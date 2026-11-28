@@ -9,6 +9,7 @@ from .. import likelihoods
 from .. import kern
 from ..inference.latent_function_inference import exact_gaussian_inference, expectation_propagation
 from ..util.normalizer import Standardize
+from ..util.deprecation import warn_deprecated
 from GPy.core.parameterization import ObsAr
 from GPy.core.parameterization.param import Param
 
@@ -648,11 +649,7 @@ class GP(Model):
         return G
 
     def predict_wishard_embedding(self, Xnew, kern=None, mean=True, covariance=True):
-        warnings.warn(
-            "Wrong naming, use predict_wishart_embedding instead. Will be removed in future versions!",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+        warn_deprecated("predict-wishard-embedding")
         return self.predict_wishart_embedding(Xnew, kern, mean, covariance)
 
     def predict_magnification(self, Xnew, kern=None, mean=True, covariance=True, dimensions=None):

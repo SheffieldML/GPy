@@ -138,13 +138,9 @@ def param_to_array(*param):
     scipy.weave.inline routine.  In scipy.weave.blitz there is no automatic
     array detection (even when the array inherits from :class:ndarray)
     """
-    import warnings
+    from .deprecation import warn_deprecated
 
-    warnings.warn(
-        "Please use param.values, as this function will be deprecated in the next release.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
+    warn_deprecated("param-to-array")
     assert len(param) > 0, "At least one parameter needed"
     if len(param) == 1:
         return param[0].view(np.ndarray)

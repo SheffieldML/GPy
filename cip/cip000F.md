@@ -395,8 +395,12 @@ targeted for 1.20”) so installers and downstream forks are not surprised.
   `print(m)`, `m['.*lengthscale']`).
 - Removing hand-written gradients in GPy 1.x.
 - Introducing JAX or any autodiff dependency into the GPy 1 *runtime* (Stage 2T
-  experiments may use JAX outside the package dependency graph).
-- Making the entire GPy 1 codebase JAX-compatible.
+  experiments may use JAX outside the package dependency graph). CIP-0016 keeps this: JAX
+  stays tests-only.
+- Making the entire GPy 1 codebase JAX-compatible. (On `main` (1.20) only,
+  [CIP-0016](cip0016.md) supersedes this for the pure numerical layer:
+  ops-module rules, optional JAX parity tests, still no JAX runtime
+  dependency. `release/1.16` is unaffected.)
 - Deciding that GPy 2 must use JAX or support multiple numerical backends
   (that decision belongs to a successor architecture CIP, informed by
   CIP-0010).

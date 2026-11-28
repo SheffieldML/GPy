@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+* tooling: ``scripts/api_inventory.py`` records GPy's public API (exported classes and functions with constructor signatures, kernel and likelihood parameter constraints, the behavioural checklist) in ``API_INVENTORY.txt``; CI fails on an unrecorded diff (CIP-0010 Workstream B)
 * mcmc: document that HMC/MH sample in unconstrained space and that transform Jacobians enter only via ``log_prior``; by default require a prior on every unfixed parameter (``require_priors=True``, pass ``False`` to opt out)
 * tests: seed ``TestKernelNonContinuous.setup_method`` so IndependentOutputs gradient checks are immune to cross-module NumPy RNG leakage
 * psi-statistics: optional row-chunking and threading for RBF and linear ``NormalPosterior`` psi (`chunk_size` / `n_threads` on ``PSICOMP_RBF`` / ``PSICOMP_Linear`` and the underlying ``*_psi_comp`` wrappers); defaults unchanged (CIP-0010, PyDeepGP CIP-0001 R12–R13)

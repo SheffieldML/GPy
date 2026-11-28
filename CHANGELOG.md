@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+* cleanup: remove the dead ``scipy.weave`` code path (the ``[weave]`` section of ``defaults.cfg``, the unreachable ``weave.inline`` branch of ``ssrbf_psi_comp`` and the ``weave`` wording in ``param_to_array``); ``scipy.weave`` cannot import on any supported SciPy, so behaviour is unchanged (CIP-0010 / REQ-0003)
 * mcmc: document that HMC/MH sample in unconstrained space and that transform Jacobians enter only via ``log_prior``; by default require a prior on every unfixed parameter (``require_priors=True``, pass ``False`` to opt out)
 * tests: seed ``TestKernelNonContinuous.setup_method`` so IndependentOutputs gradient checks are immune to cross-module NumPy RNG leakage
 * psi-statistics: optional row-chunking and threading for RBF and linear ``NormalPosterior`` psi (`chunk_size` / `n_threads` on ``PSICOMP_RBF`` / ``PSICOMP_Linear`` and the underlying ``*_psi_comp`` wrappers); defaults unchanged (CIP-0010, PyDeepGP CIP-0001 R12–R13)

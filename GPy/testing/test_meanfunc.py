@@ -119,9 +119,7 @@ class TestSparseMeanFunctionGradient:
         X = rng.uniform(-2, 2, (N, input_dim))
         Y = X.dot(rng.randn(input_dim, output_dim)) + 0.3 + 0.1 * rng.randn(N, output_dim)
         Z = rng.uniform(-2, 2, (M, input_dim))
-        m = GPy.models.SparseGPRegression(
-            X, Y, Z=Z, kernel=GPy.kern.RBF(input_dim), mean_function=mean_function
-        )
+        m = GPy.models.SparseGPRegression(X, Y, Z=Z, kernel=GPy.kern.RBF(input_dim), mean_function=mean_function)
         m.likelihood.variance = noise_var
         m.inducing_inputs.fix()
         return m
@@ -159,7 +157,5 @@ class TestSparseMeanFunctionGradient:
 
     def test_additive_multioutput(self):
         for noise_var in [0.1, 0.01]:
-            mf = GPy.mappings.Additive(
-                GPy.mappings.Linear(2, 2), GPy.mappings.Constant(2, 2, value=0.2)
-            )
+            mf = GPy.mappings.Additive(GPy.mappings.Linear(2, 2), GPy.mappings.Constant(2, 2, value=0.2))
             self._check(noise_var, mf, input_dim=2, output_dim=2)

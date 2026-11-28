@@ -52,7 +52,7 @@ def test_checked_in_baseline_is_current(audit_module):
 
 def test_baseline_modules_are_the_ops_modules(audit_module):
     baseline = json.loads((REPO / "scripts" / "ops_audit_baseline.json").read_text())
-    assert baseline["modules"] == [str(p.relative_to(REPO)) for p in audit_module.find_ops_modules()]
+    assert baseline["modules"] == [p.relative_to(REPO).as_posix() for p in audit_module.find_ops_modules()]
     assert "GPy/util/sparse_linalg.py" in baseline["modules"]
 
 

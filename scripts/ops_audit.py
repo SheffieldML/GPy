@@ -100,7 +100,7 @@ class Auditor(ast.NodeVisitor):
         func = self.func_stack[-1][0] if self.func_stack else "<module>"
         self.findings.append(
             {
-                "file": str(self.path.relative_to(ROOT)),
+                "file": self.path.relative_to(ROOT).as_posix(),
                 "rule": rule,
                 "kind": kind,
                 "function": func,
@@ -241,7 +241,7 @@ def to_baseline(findings: list[dict]) -> dict:
     ]
     return {
         "description": "CIP-0016 ops-module audit baseline; regenerate with scripts/ops_audit.py --write-baseline",
-        "modules": [str(p.relative_to(ROOT)) for p in find_ops_modules()],
+        "modules": [p.relative_to(ROOT).as_posix() for p in find_ops_modules()],
         "findings": entries,
     }
 
@@ -250,7 +250,7 @@ def print_report(findings: list[dict]) -> None:
     modules = find_ops_modules()
     print(f"Audited {len(modules)} ops modules:")
     for p in modules:
-        print(f"  {p.relative_to(ROOT)}")
+        print(f"  {p.relative_to(ROOT).as_posix()}")
     by_rule = Counter(f["rule"] for f in findings)
     print(f"\n{len(findings)} findings: " + ", ".join(f"{r}={by_rule[r]}" for r in sorted(by_rule)))
     for f in findings:
@@ -301,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--list", action="store_true", help="print ops-module paths")
     args = ap.parse_args(argv)
     if args.list:
-        print("\n".join(str(p.relative_to(ROOT)) for p in find_ops_modules()))
+        print("\n".join(p.relative_to(ROOT).as_posix() for p in find_ops_modules()))
         return 0
     findings = audit()
     if args.write_baseline:

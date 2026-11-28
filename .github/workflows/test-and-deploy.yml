@@ -134,6 +134,14 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check GPy
 
+      # CIP-0016 Phase 0: ops modules stay plain-ndarray (no Param/caching/paramz)
+      # and new mutation / global randomness / SciPy-only calls need a reviewed baseline.
+      - name: Ruff (ops modules, CIP-0016 R2)
+        run: uv run ruff check --config ruff-ops.toml $(uv run python scripts/ops_audit.py --list)
+
+      - name: Ops audit (CIP-0016)
+        run: uv run python scripts/ops_audit.py --check
+
       # Distro installers byte-compile every .py in the wheel (#1251).
       - name: Byte-compile GPy (no Python 2 leftovers)
         run: uv run python -m compileall -q GPy

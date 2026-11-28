@@ -1,0 +1,17 @@
+# CIP-0016 Phase 0: framework imports are banned in ops modules.
+# Used only for the ops modules listed by `python scripts/ops_audit.py --list`:
+#
+#   ruff check --config ruff-ops.toml $(python scripts/ops_audit.py --list)
+#
+# Ops modules are plain-ndarray functions (see cip/cip0016.md, rule R2), so they
+# must not import the Param machinery, caching, ObsAr or paramz.
+extend = "pyproject.toml"
+
+[lint]
+select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"paramz".msg = "Ops modules are plain-ndarray functions; no paramz (CIP-0016 R2)"
+"GPy.core.parameterization".msg = "Ops modules must not import the Param machinery (CIP-0016 R2)"
+"GPy.core.parameterization.caching".msg = "Ops modules must not use Cache_this (CIP-0016 R2)"
+"GPy.core.parameterization.observable_array".msg = "Ops modules must not use ObsAr (CIP-0016 R2)"

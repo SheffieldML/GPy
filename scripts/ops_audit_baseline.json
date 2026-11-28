@@ -1,0 +1,94 @@
+{
+  "description": "CIP-0016 ops-module audit baseline; regenerate with scripts/ops_audit.py --write-baseline",
+  "modules": [
+    "GPy/inference/latent_function_inference/exact_gp_ops.py",
+    "GPy/kern/src/coregionalize_ops.py",
+    "GPy/kern/src/rbf_ops.py",
+    "GPy/kern/src/stationary_cov_ops.py",
+    "GPy/kern/src/stationary_ops.py",
+    "GPy/likelihoods/gaussian_ops.py",
+    "GPy/util/sparse_linalg.py"
+  ],
+  "findings": [
+    {
+      "file": "GPy/inference/latent_function_inference/exact_gp_ops.py",
+      "rule": "R1",
+      "kind": "inplace-call:diag.add",
+      "function": "log_marginal_and_gradients",
+      "source": "diag.add(Ky, np.asarray(noise_variance, dtype=np.float64) + jitter)",
+      "count": 1
+    },
+    {
+      "file": "GPy/inference/latent_function_inference/exact_gp_ops.py",
+      "rule": "R6",
+      "kind": "gpy-linalg-wrapper-import",
+      "function": "<module>",
+      "source": "from ...util import diag",
+      "count": 1
+    },
+    {
+      "file": "GPy/inference/latent_function_inference/exact_gp_ops.py",
+      "rule": "R6",
+      "kind": "gpy-linalg-wrapper-import",
+      "function": "<module>",
+      "source": "from ...util.linalg import dpotrs, pdinv, tdot",
+      "count": 1
+    },
+    {
+      "file": "GPy/inference/latent_function_inference/exact_gp_ops.py",
+      "rule": "R7",
+      "kind": "dict-return",
+      "function": "rbf_log_marginal",
+      "source": "return log_marginal, {\"K\": K, \"dL_dK\": dL_dK, \"alpha\": alpha, \"woodbury_chol\": LW, \"Wi\": Wi}",
+      "count": 1
+    },
+    {
+      "file": "GPy/kern/src/coregionalize_ops.py",
+      "rule": "R1",
+      "kind": "subscript-assignment",
+      "function": "gradient_reduce",
+      "source": "O2[np.arange(M), index2] = 1.0",
+      "count": 1
+    },
+    {
+      "file": "GPy/kern/src/coregionalize_ops.py",
+      "rule": "R1",
+      "kind": "subscript-assignment",
+      "function": "gradient_reduce",
+      "source": "O[np.arange(N), index] = 1.0",
+      "count": 1
+    },
+    {
+      "file": "GPy/kern/src/rbf_ops.py",
+      "rule": "R1",
+      "kind": "subscript-assignment",
+      "function": "kdiag",
+      "source": "out[:] = variance",
+      "count": 1
+    },
+    {
+      "file": "GPy/kern/src/stationary_ops.py",
+      "rule": "R1",
+      "kind": "inplace-call:fill_diagonal",
+      "function": "unscaled_dist",
+      "source": "np.fill_diagonal(r2, 0.0)",
+      "count": 1
+    },
+    {
+      "file": "GPy/util/sparse_linalg.py",
+      "rule": "R1",
+      "kind": "subscript-assignment",
+      "function": "lq_factor",
+      "source": "s[s == 0.0] = 1.0",
+      "count": 1
+    },
+    {
+      "file": "GPy/util/sparse_linalg.py",
+      "rule": "R6",
+      "kind": "gpy-linalg-wrapper-import",
+      "function": "factor_I_plus_AA",
+      "source": "from .linalg import jitchol",
+      "count": 1
+    }
+  ]
+}

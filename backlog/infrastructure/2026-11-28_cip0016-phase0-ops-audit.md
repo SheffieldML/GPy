@@ -1,7 +1,7 @@
 ---
 id: 2026-11-28_cip0016-phase0-ops-audit
 title: "CIP-0016 Phase 0 — ops audit script and banned-import rule"
-status: Ready
+status: Completed
 priority: High
 created: "2026-11-28"
 last_updated: "2026-11-28"
@@ -25,10 +25,10 @@ Add `scripts/ops_audit.py` that walks the ops modules (`*_ops.py`, `sparse_linal
 
 ## Acceptance Criteria
 
-- [ ] Audit script runs and its baseline output is checked in
-- [ ] Ruff banned-import rule covers ops modules
-- [ ] CI diffs audit output and fails on new violations
-- [ ] No behaviour change
+- [x] Audit script runs and its baseline output is checked in
+- [x] Ruff banned-import rule covers ops modules
+- [x] CI diffs audit output and fails on new violations
+- [x] No behaviour change
 
 ## Implementation Notes
 
@@ -43,3 +43,12 @@ May run in parallel with Phase 1 (Accept decision 4). Rules are the eight ops-mo
 ### 2026-11-28
 
 Task created Ready after CIP-0016 Accept.
+
+### 2026-11-28 (later)
+
+Completed. `scripts/ops_audit.py` audits 7 ops modules (`*_ops.py` plus
+`sparse_linalg`) against rules R1-R7 and records a baseline of 10 findings
+(6 in-place writes, 3 linalg-wrapper imports, 1 dict return). `--check` fails on
+any new finding; framework imports (R2) always fail. `ruff-ops.toml` bans
+`paramz` and `GPy.core.parameterization*` in ops modules (absolute and relative
+forms). Both run in the CI lint job. Tests: `GPy/testing/test_cip0016_ops_audit.py`.

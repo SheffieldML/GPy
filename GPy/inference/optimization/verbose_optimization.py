@@ -212,9 +212,9 @@ class VerboseOptimization:
             self.current_gradient = np.nan
 
     def finish(self, opt):  # pragma: no cover
-        import warnings
+        from ...util.deprecation import warn_deprecated
 
-        warnings.warn("Finish now automatic, deprecating", DeprecationWarning, stacklevel=2)
+        warn_deprecated("verbose-optimization-finish")
 
     def __exit__(self, type, value, traceback):
         if self.verbose:

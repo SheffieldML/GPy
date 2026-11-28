@@ -184,7 +184,7 @@ class TestStage1OptimizerBranches:
 
     def test_scg_deprecation_and_direct_scg(self):
         f, fp, _f_fp = _quad()
-        with pytest.warns(FutureWarning, match="max_f_eval deprecated"):
+        with pytest.warns(FutureWarning, match="max_f_eval"):
             opt = opt_SCG(max_iters=15, max_f_eval=100)
         opt.run(np.array([0.3, -0.1]), f=f, fp=fp)
         assert opt.x_opt is not None

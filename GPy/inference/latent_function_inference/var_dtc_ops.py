@@ -1,20 +1,23 @@
-"""Pure collapsed sparse-GP (VarDTC) primitives (CIP-0016 Phase 1 probe).
+"""Pure collapsed sparse-GP (VarDTC) primitives (CIP-0016 Phases 1 and 2).
 
 Array-in / array-out functions for the certain-inputs, homoscedastic-Gaussian
-VarDTC bound with an RBF kernel. There is no ``Param``, ``Posterior`` or
-``paramz`` coupling, no in-place mutation and no data-dependent control flow
-(CIP-0016 rules R1-R3). Array and linear-algebra operations go through a
-``Backend`` (rule R6) so that the same source runs on NumPy (the default) or on
-any backend that supplies the same four callables, for example JAX in tests.
+VarDTC bound. The functions take the kernel matrices ``Kmm``, ``Kmn`` and
+``Kdiag`` as arrays, so they contain no kernel code and work with any kernel.
+There is no ``Param``, ``Posterior`` or ``paramz`` coupling, no in-place
+mutation and no data-dependent control flow (CIP-0016 rules R1-R3). Array and
+linear-algebra operations go through a ``Backend`` (rule R6): NumPy by default,
+or any backend supplying the same callables, for example JAX in tests.
 
-This module does not replace ``VarDTC``. It is the reference extraction used to
-measure how far the collapsed sparse objective is from a JAX-compatible form.
+``VarDTC.inference`` delegates to ``condition_with_gradients`` for the
+qualifying case and keeps its legacy path for everything else. The functions
+here return the same gradients ``VarDTC`` has always produced, so the
+hand-written gradients stay the reference (rule R8).
 """
 
 from __future__ import annotations
 
-from typing import Any, NamedTuple
 from collections.abc import Callable
+from typing import Any, NamedTuple
 
 import numpy as np
 import scipy.linalg
@@ -47,13 +50,25 @@ class SparseConditionedState(NamedTuple):
     woodbury_inv: Any  # (M, M)
 
 
-def rbf_gram(X, X2, variance, lengthscale, backend=NUMPY):
-    """RBF Gram matrix ``variance * exp(-0.5 |x - x'|^2 / lengthscale^2)``."""
-    xp = backend.xp
-    A = X / lengthscale
-    B = X2 / lengthscale
-    sq = xp.sum(A * A, axis=1)[:, None] + xp.sum(B * B, axis=1)[None, :] - 2.0 * (A @ B.T)
-    return variance * xp.exp(-0.5 * xp.maximum(sq, 0.0))
+class SparseGradients(NamedTuple):
+    """Gradients of the log marginal likelihood, in ``VarDTC``'s conventions."""
+
+    dL_dKmm: Any  # (M, M), symmetric convention (``kern.update_gradients_full``)
+    dL_dKnm: Any  # (N, M), derivative with respect to ``Kmn.T``
+    dL_dKdiag: Any  # (N,)
+    dL_dnoise: Any  # scalar, derivative with respect to the noise variance
+    LBi_Lmi_Kmn: Any  # (M, N) whitened features, for the mean-function term
+
+
+class _Forward(NamedTuple):
+    beta: Any
+    Lm: Any
+    LB: Any
+    A: Any
+    Lmi: Any
+    LBi: Any
+    LBi_Lmi_Kmn: Any
+    c: Any  # LB^{-1} Lm^{-1} Kmn (beta Y), (M, D)
 
 
 def factor_I_plus_FFt(F, sparse_linalg, backend=NUMPY):
@@ -79,59 +94,98 @@ def factor_I_plus_FFt(F, sparse_linalg, backend=NUMPY):
     raise NotImplementedError(f"sparse_linalg={mode!r} is not available in the pure ops layer")
 
 
-def condition(
-    X,
-    Y,
-    Z,
-    variance,
-    lengthscale,
-    noise_variance,
-    sparse_linalg="stable",
-    const_jitter=1e-8,
-    backend=NUMPY,
-):
-    """Collapsed sparse log marginal likelihood and conditioned state.
+def _forward(Kmm, Kmn, Y, noise_variance, sparse_linalg, const_jitter, backend):
+    xp = backend.xp
+    M = Kmm.shape[0]
+    eye = xp.eye(M, dtype=Kmm.dtype)
+    beta = 1.0 / xp.maximum(noise_variance, const_jitter)
+    Lm = backend.cholesky(Kmm + const_jitter * eye)
+    Lmi_Kmn = backend.solve_triangular(Lm, Kmn)  # (M, N)
+    LB, A = factor_I_plus_FFt(Lmi_Kmn * xp.sqrt(beta), sparse_linalg, backend)
+    LBi_Lmi_Kmn = backend.solve_triangular(LB, Lmi_Kmn)
+    c = LBi_Lmi_Kmn @ (beta * Y)
+    return _Forward(
+        beta,
+        Lm,
+        LB,
+        A,
+        backend.solve_triangular(Lm, eye),
+        backend.solve_triangular(LB, eye),
+        LBi_Lmi_Kmn,
+        c,
+    )
 
-    Returns ``(log_marginal, SparseConditionedState)``.
-    """
+
+def _log_marginal(f, Kdiag, Y, backend):
     xp = backend.xp
     N, D = Y.shape
-    M = Z.shape[0]
-    beta = 1.0 / xp.maximum(noise_variance, const_jitter)
-
-    Kmm = rbf_gram(Z, Z, variance, lengthscale, backend) + const_jitter * xp.eye(M, dtype=Z.dtype)
-    Kmn = rbf_gram(Z, X, variance, lengthscale, backend)
-    Lm = backend.cholesky(Kmm)
-
-    tmp = backend.solve_triangular(Lm, Kmn)  # Lm^{-1} Kmn, (M, N)
-    F = tmp * xp.sqrt(beta)
-    LB, A = factor_I_plus_FFt(F, sparse_linalg, backend)
-
-    LBi_tmp = backend.solve_triangular(LB, tmp)  # LB^{-1} Lm^{-1} Kmn
-    c = LBi_tmp @ (beta * Y)  # (M, D)
-    data_fit = xp.sum(c * c)
-    trYYT = xp.sum(Y * Y)
-    psi0_sum = N * variance
-
-    lik_1 = -0.5 * N * D * (xp.log(2.0 * np.pi) - xp.log(beta)) - 0.5 * beta * trYYT
-    lik_2 = -0.5 * D * (beta * psi0_sum - xp.trace(A))
-    lik_3 = -D * xp.sum(xp.log(xp.diagonal(LB)))
-    lik_4 = 0.5 * data_fit
-    lml = lik_1 + lik_2 + lik_3 + lik_4
-
-    # Posterior: woodbury_vector = Lm^{-T} LB^{-T} c ; woodbury_inv = Lm^{-T} (I - B^{-1}) Lm^{-1}
-    wv = backend.solve_triangular(Lm, backend.solve_triangular(LB, c, trans=True), trans=True)
-    LBi = backend.solve_triangular(LB, xp.eye(M, dtype=Z.dtype))  # LB^{-1}
-    Bi = LBi.T @ LBi  # B^{-1}
-    Lmi = backend.solve_triangular(Lm, xp.eye(M, dtype=Z.dtype))
-    winv = Lmi.T @ (xp.eye(M, dtype=Z.dtype) - Bi) @ Lmi
-    return lml, SparseConditionedState(Lm, LB, wv, winv)
+    lik_1 = -0.5 * N * D * (xp.log(2.0 * np.pi) - xp.log(f.beta)) - 0.5 * f.beta * xp.sum(Y * Y)
+    lik_2 = -0.5 * D * (f.beta * xp.sum(Kdiag) - xp.trace(f.A))
+    lik_3 = -D * xp.sum(xp.log(xp.diagonal(f.LB)))
+    lik_4 = 0.5 * xp.sum(f.c * f.c)
+    return lik_1 + lik_2 + lik_3 + lik_4
 
 
-def predict(state, Xnew, Z, variance, lengthscale, backend=NUMPY):
-    """Latent predictive mean ``(Nnew, D)`` and variance ``(Nnew,)``."""
+def _state(f, backend):
+    wv = backend.solve_triangular(f.Lm, backend.solve_triangular(f.LB, f.c, trans=True), trans=True)
+    eye = backend.xp.eye(f.Lm.shape[0], dtype=f.Lm.dtype)
+    winv = f.Lmi.T @ (eye - f.LBi.T @ f.LBi) @ f.Lmi
+    return SparseConditionedState(f.Lm, f.LB, wv, winv)
+
+
+def _gradients(f, state, Kmn, Kdiag, Y, backend):
     xp = backend.xp
-    Kx = rbf_gram(Xnew, Z, variance, lengthscale, backend)
-    mean = Kx @ state.woodbury_vector
-    var = variance - xp.sum((Kx @ state.woodbury_inv) * Kx, axis=1)
+    N, D = Y.shape
+    M = f.Lm.shape[0]
+    eye = xp.eye(M, dtype=f.Lm.dtype)
+    beta = f.beta
+    VVT = beta * Y
+    delit = f.c @ f.c.T
+    data_fit = xp.trace(delit)
+    DBi = f.LBi.T @ (D * eye + delit) @ f.LBi  # D*B^{-1} + B^{-1} P B^{-1}
+    B = eye + f.A
+
+    dL_dKmm = f.Lmi.T @ (-0.5 * DBi - 0.5 * D * B + D * eye) @ f.Lmi
+    dL_dpsi2 = beta * 0.5 * (f.Lmi.T @ (D * eye - DBi) @ f.Lmi)
+    dL_dKnm = VVT @ state.woodbury_vector.T + 2.0 * Kmn.T @ dL_dpsi2
+    dL_dKdiag = xp.ones(N, dtype=Kmn.dtype) * (-0.5 * D * beta)
+
+    trYYT = xp.sum(Y * Y)
+    dL_dnoise = -0.5 * N * D * beta + 0.5 * trYYT * beta**2
+    dL_dnoise = dL_dnoise + 0.5 * D * (xp.sum(Kdiag) * beta**2 - xp.trace(f.A) * beta)
+    dL_dnoise = dL_dnoise + beta * (0.5 * xp.sum(f.A * DBi) - data_fit)
+    return SparseGradients(dL_dKmm, dL_dKnm, dL_dKdiag, dL_dnoise, f.LBi_Lmi_Kmn)
+
+
+def condition(Kmm, Kmn, Kdiag, Y, noise_variance, sparse_linalg="stable", const_jitter=1e-8, backend=NUMPY):
+    """Collapsed sparse log marginal likelihood and conditioned state.
+
+    ``Kmm`` is the raw inducing covariance (this function adds ``const_jitter``
+    to its diagonal), ``Kmn`` is ``(M, N)``, ``Kdiag`` is ``(N,)``.
+    Returns ``(log_marginal, SparseConditionedState)``.
+    """
+    f = _forward(Kmm, Kmn, Y, noise_variance, sparse_linalg, const_jitter, backend)
+    return _log_marginal(f, Kdiag, Y, backend), _state(f, backend)
+
+
+def condition_with_gradients(
+    Kmm, Kmn, Kdiag, Y, noise_variance, sparse_linalg="stable", const_jitter=1e-8, backend=NUMPY
+):
+    """As ``condition``, plus the hand-written gradients (``VarDTC``'s grad_dict).
+
+    Returns ``(log_marginal, SparseConditionedState, SparseGradients)``.
+    """
+    f = _forward(Kmm, Kmn, Y, noise_variance, sparse_linalg, const_jitter, backend)
+    state = _state(f, backend)
+    return _log_marginal(f, Kdiag, Y, backend), state, _gradients(f, state, Kmn, Kdiag, Y, backend)
+
+
+def predict(state, Kxz, Kxx_diag, backend=NUMPY):
+    """Latent predictive mean ``(Nnew, D)`` and variance ``(Nnew,)``.
+
+    ``Kxz`` is ``(Nnew, M)`` and ``Kxx_diag`` is ``(Nnew,)``.
+    """
+    xp = backend.xp
+    mean = Kxz @ state.woodbury_vector
+    var = Kxx_diag - xp.sum((Kxz @ state.woodbury_inv) * Kxz, axis=1)
     return mean, var

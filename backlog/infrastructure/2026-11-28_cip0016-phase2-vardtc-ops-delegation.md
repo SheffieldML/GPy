@@ -1,7 +1,7 @@
 ---
 id: 2026-11-28_cip0016-phase2-vardtc-ops-delegation
 title: "CIP-0016 Phase 2 — kernel-agnostic VarDTC ops with gradients, then delegate"
-status: In Progress
+status: Completed
 priority: High
 created: "2026-11-28"
 last_updated: "2026-11-28"
@@ -30,11 +30,11 @@ Phase 1 showed that the collapsed sparse objective runs under NumPy and JAX from
 
 ## Acceptance Criteria
 
-- [ ] `condition` accepts `Kmm`, `Kmn`, `Kdiag`; no kernel code inside the ops module
-- [ ] Pure gradient functions match `VarDTC` (values) and `jax.grad` (gated)
-- [ ] `VarDTC.inference` delegates for the qualifying case; all existing sparse tests pass unchanged
-- [ ] Legacy path covered by a test that forces it
-- [ ] Posterior (`woodbury_vector`, `woodbury_inv`) and log marginal unchanged within the corpus tolerances
+- [x] `condition` accepts `Kmm`, `Kmn`, `Kdiag`; no kernel code inside the ops module
+- [x] Pure gradient functions match `VarDTC` (values) and `jax.grad` (gated)
+- [x] `VarDTC.inference` delegates for the qualifying case; all existing sparse tests pass unchanged
+- [x] Legacy path covered by a test that forces it
+- [x] Posterior (`woodbury_vector`, `woodbury_inv`) and log marginal unchanged within the corpus tolerances
 
 ## Implementation Notes
 
@@ -49,3 +49,6 @@ See `cip/cip0016/notes/phase1-sparse-probe.md` for the barrier table and the `Ba
 ### 2026-11-28
 
 Task created In Progress, stacked on the Phase 1 pull request.
+
+### 2026-11-28
+Implemented. `var_dtc_ops` is kernel-agnostic (takes Kmm/Kmn/Kdiag) and returns the VarDTC gradients; `VarDTC.inference` delegates for certain inputs, homoscedastic noise, default precision, no cached Lm/dL_dKmm and stable/lq, with a `LinAlgError` fallback to the legacy jitchol path. `VarDTC.use_pure_ops = False` forces the legacy path. `dL_dm` is still computed in the wrapper so the open bug (#1343) is not changed by this refactor. The baseline in `scripts/ops_audit_baseline.json` gains one recorded R6 departure (the NumPy backend binds scipy).

@@ -2,6 +2,7 @@
   "description": "CIP-0016 ops-module audit baseline; regenerate with scripts/ops_audit.py --write-baseline",
   "modules": [
     "GPy/inference/latent_function_inference/exact_gp_ops.py",
+    "GPy/inference/latent_function_inference/var_dtc_ops.py",
     "GPy/kern/src/coregionalize_ops.py",
     "GPy/kern/src/rbf_ops.py",
     "GPy/kern/src/stationary_cov_ops.py",
@@ -40,6 +41,14 @@
       "kind": "dict-return",
       "function": "rbf_log_marginal",
       "source": "return log_marginal, {\"K\": K, \"dL_dK\": dL_dK, \"alpha\": alpha, \"woodbury_chol\": LW, \"Wi\": Wi}",
+      "count": 1
+    },
+    {
+      "file": "GPy/inference/latent_function_inference/var_dtc_ops.py",
+      "rule": "R6",
+      "kind": "scipy-import",
+      "function": "<module>",
+      "source": "import scipy.linalg",
       "count": 1
     },
     {

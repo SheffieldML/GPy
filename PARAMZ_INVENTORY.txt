@@ -23,8 +23,8 @@ notification _trigger_params_changed      no         0         0         1      
 notification add_observer                 no         0         1         1         1       3
 notification parameters_changed           no         0         1        58         9      68
 notification remove_observer              no         0         2         1         0       3
-vendor       paramz                      yes         0        17         2         4      23
-total                                               16        71       428        70     585
+vendor       paramz                      yes         0        16         2         4      22
+total                                               16        70       428        70     584
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -52,7 +52,7 @@ GPy/kern/src/psi_comp/__init__.py:65  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:101  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:126  Cache_this  (class, name)
 
-[layer] 71 uses
+[layer] 70 uses
 GPy/core/parameterization/__init__.py:19  Param  (class, import)
 GPy/core/parameterization/__init__.py:20  Parameterized  (class, import)
 GPy/core/parameterization/__init__.py:24  Cache_this  (class, import)
@@ -65,14 +65,13 @@ GPy/core/parameterization/__init__.py:31  paramz  (vendor, import)
 GPy/core/parameterization/__init__.py:32  ObsAr  (class, import)
 GPy/core/parameterization/__init__.py:33  paramz  (vendor, import)
 GPy/core/parameterization/__init__.py:34  paramz  (vendor, import)
-GPy/core/parameterization/caching.py:21  paramz  (vendor, import)
-GPy/core/parameterization/caching.py:24  Cacher  (class, definition)
-GPy/core/parameterization/caching.py:108  remove_observer  (notification, attribute)
-GPy/core/parameterization/caching.py:135  add_observer  (notification, attribute)
-GPy/core/parameterization/caching.py:180  remove_observer  (notification, attribute)
-GPy/core/parameterization/caching.py:189  Cacher  (class, name)
-GPy/core/parameterization/caching.py:229  Cache_this  (class, definition)
-GPy/core/parameterization/caching.py:249  Cacher  (class, name)
+GPy/core/parameterization/caching.py:25  Cacher  (class, definition)
+GPy/core/parameterization/caching.py:111  remove_observer  (notification, attribute)
+GPy/core/parameterization/caching.py:138  add_observer  (notification, attribute)
+GPy/core/parameterization/caching.py:183  remove_observer  (notification, attribute)
+GPy/core/parameterization/caching.py:192  Cacher  (class, name)
+GPy/core/parameterization/caching.py:232  Cache_this  (class, definition)
+GPy/core/parameterization/caching.py:252  Cacher  (class, name)
 GPy/core/parameterization/observable_array.py:11  ObsAr  (class, import)
 GPy/core/parameterization/observable_array.py:11  paramz  (vendor, import)
 GPy/core/parameterization/param.py:4  Param  (class, import)

@@ -33,6 +33,8 @@ Delete `_paramz`, its bootstrap script and the observer code. Deprecated names g
 
 Pickles from 1.16 and 1.20 must still load (decision 4).
 
+Carried from Phase 4c: `Cache_this` no longer imports paramz, but its invalidation for `ObsAr` and `Param` inputs still uses observer hooks. Removing them makes a direct in-place write such as `m.Z[0, 0] = 0.9` leave a cached `K(Z)` stale (`GPy/testing/test_cip0017_caching.py` fails with the hooks disabled). Replacing the array class must include a version bump (or equivalent) on every in-place mutator, and the caching tests must still pass.
+
 ## Related
 
 - CIP: [CIP-0017](../../cip/cip0017.md)

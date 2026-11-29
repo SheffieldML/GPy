@@ -10,7 +10,7 @@ related_cips:
 - "0017"
 owner: Neil Lawrence
 dependencies:
-- 2026-11-29_cip0017-phase3-pure-constraints
+- 2026-11-29_cip0017-phase3b-ties
 tags:
 - backlog
 - cip0017

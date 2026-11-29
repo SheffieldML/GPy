@@ -15,6 +15,7 @@ import GPy
 from GPy.core.parameterization.parameter_tree import (
     _HELD_TREE,
     _PARAMZ_TRANSFORM_GRADIENTS,
+    CHECK_PARAMETER_TREE,
 )
 
 
@@ -83,6 +84,7 @@ def test_optimiser_write_keeps_the_held_tree():
     _assert_same_transform(m, rng)
 
 
+@pytest.mark.skipif(CHECK_PARAMETER_TREE, reason="check mode reads the held tree to verify it, so it is built on read")
 def test_held_tree_is_built_lazily_and_not_on_read():
     m = _gp()
     _ = m.optimizer_array

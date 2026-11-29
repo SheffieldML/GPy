@@ -556,7 +556,7 @@ scripts/optimiser_call_bench.py:77  paramz  (vendor, name)
 scripts/repro_param_array_save_load.py:99  _trigger_params_changed  (notification, attribute)
 
 [test] 70 uses
-GPy/testing/test_cip0017_held_tree.py:105  Param  (class, attribute)
+GPy/testing/test_cip0017_held_tree.py:107  Param  (class, attribute)
 GPy/testing/test_gp.py:79  Param  (class, import)
 GPy/testing/test_gp.py:87  Param  (class, name)
 GPy/testing/test_gp.py:155  _trigger_params_changed  (notification, attribute)

@@ -194,6 +194,7 @@ class ParameterTree:
         "_free_index",
         "_plan",
         "_stored_values",
+        "_offsets",
     )
 
     def __init__(self, root: Node, aliases: Optional[Mapping[str, str]] = None):
@@ -226,6 +227,7 @@ class ParameterTree:
         ``transform_gradients`` then does no per-call index construction.
         """
         offsets = np.cumsum([0] + [leaf.size for leaf in self._leaves]).astype(np.intp)
+        self._offsets = offsets
         self._stored_values = _readonly(
             np.concatenate([leaf.values for leaf in self._leaves]) if self._leaves else np.zeros(0)
         )
@@ -323,23 +325,40 @@ class ParameterTree:
             return np.zeros(0, dtype=bool)
         return np.concatenate(parts)
 
-    def unconstrained(self) -> np.ndarray:
-        """Every entry of each owner in the unconstrained space, fixed entries included."""
+    def unconstrained(self, values=None) -> np.ndarray:
+        """Every entry of each owner in the unconstrained space, fixed entries included.
+
+        ``values`` is a constrained vector in the tree's layout; ``None`` uses the
+        tree's own values.
+        """
+        values = self._stored_values if values is None else self._layout_values(values)
         parts = []
         for position in self._owned:
             leaf = self._effective[position]
-            unconstrained = leaf.values.copy()
+            start = self._offsets[position]
+            current = values[start : start + leaf.size]
+            unconstrained = current.copy()
             for transformation, indices in leaf.transforms:
                 # Same expression as paramz's optimizer_array getter.
-                unconstrained[indices] = transformation.finv(leaf.values[indices])
+                unconstrained[indices] = transformation.finv(current[indices])
             parts.append(unconstrained)
         if not parts:
             return np.zeros(0)
         return np.concatenate(parts)
 
-    def flatten(self) -> np.ndarray:
-        """The optimiser vector: one entry per owner, unconstrained, fixed entries removed."""
-        return self.unconstrained()[self._free_mask()]
+    def flatten(self, values=None) -> np.ndarray:
+        """The optimiser vector: one entry per owner, unconstrained, fixed entries removed.
+
+        ``values=None`` uses the tree's own values. Pass ``param_array`` to read
+        the current values of a held tree, which keeps its structure only.
+        """
+        return self.unconstrained(values)[self._free_mask()]
+
+    def _layout_values(self, values) -> np.ndarray:
+        values = np.asarray(values, dtype=np.float64)
+        if values.shape != (self.size,):
+            raise ValueError(f"expected values of shape ({self.size},), got {values.shape}")
+        return values
 
     def _constrained_flat(self, vector=None) -> list:
         """Flat constrained values per stored leaf, in leaf order.
@@ -665,7 +684,12 @@ class ParameterTreeMixin(ParameterTreeInvalidation):
         values = _PARAMZ_OPTIMIZER_ARRAY.fget(self)
         # Skip the check while paramz is still constructing the object.
         if CHECK_PARAMETER_TREE and self.__dict__.get("_param_array_") is not None:
-            expected = self.parameter_tree.flatten()
+            # At the root, check the held tree (the structure the optimiser uses).
+            # A sub-object's optimiser vector is its own, so it gets a fresh snapshot.
+            if _held_root(self) is self:
+                expected = self._held_parameter_tree().flatten(values=self.param_array)
+            else:
+                expected = self.parameter_tree.flatten()
             if expected.tobytes() != np.asarray(values).tobytes():
                 raise AssertionError(
                     f"parameter tree disagrees with optimizer_array on "

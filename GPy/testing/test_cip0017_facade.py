@@ -55,7 +55,7 @@ def _paramz_view(m):
 def _assert_facade_matches_model(m):
     held = m._held_parameter_tree()
     assert _describe(held) == _describe(ParameterTree.from_model(m))
-    assert held.flatten().tobytes() == m.optimizer_array.tobytes()
+    assert held.flatten(values=m.param_array).tobytes() == m.optimizer_array.tobytes()
     assert {row[0]: row[2:] for row in _describe(held)} == {row[0]: row[2:] for row in _paramz_view(m)}
 
 
@@ -92,6 +92,55 @@ def test_documented_mutation_leaves_a_facade_that_matches_the_model(name):
     _assert_facade_matches_model(m)  # before: held and built trees agree
     MUTATIONS[name](m)
     _assert_facade_matches_model(m)  # after: the rebuilt tree describes the model
+
+
+INDEXED_WRITES = {
+    "index_write_child": lambda m: m.kern.Mat32.lengthscale.__setitem__(0, 2.0),
+    "slice_write_child": lambda m: m.kern.rbf.variance.__setitem__(slice(None), 3.0),
+    "mask_write_fixed": lambda m: (
+        m.kern.rbf.lengthscale.fix(),
+        m.kern.rbf.lengthscale.__setitem__(np.array([True, False]), 0.7),
+    ),
+    "regex_write_model": lambda m: m.__setitem__(".*variance", 3.0),
+    "index_write_then_constrain": lambda m: (
+        m.likelihood.variance.__setitem__(0, 0.5),
+        m.likelihood.variance.constrain_positive(),
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(INDEXED_WRITES))
+def test_indexed_write_leaves_a_facade_that_matches_the_model(name):
+    m = _model()
+    _assert_facade_matches_model(m)
+    INDEXED_WRITES[name](m)
+    _assert_facade_matches_model(m)
+
+
+@pytest.mark.parametrize("name", sorted(INDEXED_WRITES))
+def test_indexed_write_gives_the_optimiser_gradient_of_the_new_values(name):
+    m = _model()
+    INDEXED_WRITES[name](m)
+    x = m.optimizer_array.copy()
+    _, analytic = m._objective_grads(x)
+    numeric = np.zeros_like(x)
+    eps = 1e-6
+    for i in range(x.size):
+        step = np.zeros_like(x)
+        step[i] = eps
+        numeric[i] = (m._objective(x + step) - m._objective(x - step)) / (2 * eps)
+    np.testing.assert_allclose(analytic, numeric, rtol=1e-4, atol=1e-6)
+
+
+def test_held_tree_reads_live_values_after_an_indexed_write():
+    # The held tree keeps its structure across value writes; its stored values
+    # are a snapshot, so the optimiser vector must come from the live values.
+    m = _model()
+    held = m._held_parameter_tree()
+    m.kern.Mat32.lengthscale.__setitem__(0, 2.0)
+    assert m._held_parameter_tree() is held
+    fresh = ParameterTree.from_model(m)
+    assert held.flatten(values=m.param_array).tobytes() == fresh.flatten().tobytes()
 
 
 def test_mutations_keep_the_optimiser_vector_length_in_step_with_the_tree():

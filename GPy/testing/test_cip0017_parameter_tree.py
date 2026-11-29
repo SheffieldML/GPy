@@ -135,7 +135,7 @@ def test_check_mode_passes_through_model_changes(monkeypatch):
 def test_check_mode_detects_a_disagreeing_tree(monkeypatch):
     monkeypatch.setattr(parameter_tree_module, "CHECK_PARAMETER_TREE", True)
     m = _gp()
-    monkeypatch.setattr(ParameterTree, "flatten", lambda self: np.zeros(1))
+    monkeypatch.setattr(ParameterTree, "flatten", lambda self, values=None: np.zeros(1))
     with pytest.raises(AssertionError):
         _ = m.optimizer_array
 

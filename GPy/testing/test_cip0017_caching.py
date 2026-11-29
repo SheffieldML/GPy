@@ -25,7 +25,7 @@ def _fresh_rbf(kern):
 
 
 def test_caching_module_does_not_import_paramz():
-    source = pathlib.Path(caching.__file__).read_text()
+    source = pathlib.Path(caching.__file__).read_text(encoding="utf-8")
     imported = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.ImportFrom) and node.module:

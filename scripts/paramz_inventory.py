@@ -153,11 +153,11 @@ def public_symbols(api_text: str):
 
 
 def collect(root: pathlib.Path = ROOT):
-    api_text = (root / "API_INVENTORY.txt").read_text()
+    api_text = (root / "API_INVENTORY.txt").read_text(encoding="utf-8")
     evidence = public_symbols(api_text)
     rows = []
     for relative, path in _source_files(root):
-        for line, symbol, kind in find_uses(path.read_text()):
+        for line, symbol, kind in find_uses(path.read_text(encoding="utf-8")):
             rows.append((_category(relative), relative, line, symbol, kind, SYMBOL_GROUP[symbol]))
     return rows, evidence
 
@@ -209,11 +209,11 @@ def main(argv=None) -> int:
 
     current = build()
     if args.write:
-        SNAPSHOT.write_text(current)
+        SNAPSHOT.write_text(current, encoding="utf-8")
         print(f"wrote {SNAPSHOT.name}")
         return 0
     if args.check:
-        recorded = SNAPSHOT.read_text() if SNAPSHOT.exists() else ""
+        recorded = SNAPSHOT.read_text(encoding="utf-8") if SNAPSHOT.exists() else ""
         if recorded == current:
             print("PARAMZ_INVENTORY.txt is up to date")
             return 0

@@ -23,7 +23,7 @@ def test_inventory_is_deterministic():
 
 def test_public_subset_matches_api_inventory():
     inv = _load()
-    evidence = inv.public_symbols((inv.ROOT / "API_INVENTORY.txt").read_text())
+    evidence = inv.public_symbols((inv.ROOT / "API_INVENTORY.txt").read_text(encoding="utf-8"))
     assert set(evidence) == EXPECTED_PUBLIC
     for symbol, (number, text) in evidence.items():
         if number:  # named in API_INVENTORY.txt, so the cited line really contains it
@@ -52,7 +52,7 @@ def test_check_reports_a_stale_snapshot(tmp_path, monkeypatch, capsys):
     inv = _load()
     snap = tmp_path / "PARAMZ_INVENTORY.txt"
     monkeypatch.setattr(inv, "SNAPSHOT", snap)
-    snap.write_text(inv.build() + "stale\n")
+    snap.write_text(inv.build() + "stale\n", encoding="utf-8")
     assert inv.main(["--check"]) == 1
     assert "stale" in capsys.readouterr().out
     assert inv.main(["--write"]) == 0
@@ -62,4 +62,4 @@ def test_check_reports_a_stale_snapshot(tmp_path, monkeypatch, capsys):
 def test_checked_in_snapshot_is_current():
     inv = _load()
     assert inv.SNAPSHOT.exists(), "run: python scripts/paramz_inventory.py --write"
-    assert inv.SNAPSHOT.read_text() == inv.build(), "PARAMZ_INVENTORY.txt is stale; run --write"
+    assert inv.SNAPSHOT.read_text(encoding="utf-8") == inv.build(), "PARAMZ_INVENTORY.txt is stale; run --write"

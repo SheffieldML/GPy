@@ -10,7 +10,7 @@ import numpy as np
 
 from typing import Any, NamedTuple
 
-from ...util.backend import NUMPY, Backend
+from ...util.backend import NUMPY, Backend, as_f64
 
 log_2_pi = np.log(2 * np.pi)
 
@@ -41,19 +41,21 @@ def log_marginal_and_gradients(K, Y, noise_variance, jitter=1e-8, backend: Backe
     Wi : ndarray, shape (N, N)
         Inverse of ``K + noise + jitter``.
     """
-    K = np.asarray(K, dtype=np.float64)
-    Y = np.asarray(Y, dtype=np.float64)
+    xp = backend.xp
+    K = as_f64(backend, K)
+    Y = as_f64(backend, Y)
     if Y.ndim == 1:
         Y = Y[:, None]
-    xp = backend.xp
-    Ky = K + (np.asarray(noise_variance, dtype=np.float64) + jitter) * xp.eye(K.shape[0])
+    # Broadcasting, not first-element extraction: noise may be per-observation.
+    Ky = K + (as_f64(backend, noise_variance) + jitter) * xp.eye(K.shape[0])
     LW = backend.cholesky(Ky)
     Wi = backend.chol_inverse(LW)
     alpha = backend.cho_solve(LW, Y)
     W_logdet = 2.0 * xp.sum(xp.log(xp.diagonal(LW)))
     log_marginal = 0.5 * (-Y.size * log_2_pi - Y.shape[1] * W_logdet - xp.sum(alpha * Y))
     dL_dK = 0.5 * (alpha @ alpha.T - Y.shape[1] * Wi)
-    return float(log_marginal), dL_dK, alpha, LW, Wi
+    # Not wrapped in float(): that would fail on a JAX tracer. NumPy returns np.float64.
+    return log_marginal, dL_dK, alpha, LW, Wi
 
 
 class ExactExtras(NamedTuple):
@@ -66,7 +68,7 @@ class ExactExtras(NamedTuple):
     Wi: Any
 
 
-def rbf_log_marginal(X, Y, kernel_variance, lengthscale, noise_variance, ARD=False, X2=None):
+def rbf_log_marginal(X, Y, kernel_variance, lengthscale, noise_variance, ARD=False, X2=None, backend: Backend = NUMPY):
     """Exact GP LML for an RBF prior using only ndarray inputs.
 
     Suitable as a Stage 2 / Stage 2T seed: no GPy model or ``Param`` required.
@@ -75,6 +77,6 @@ def rbf_log_marginal(X, Y, kernel_variance, lengthscale, noise_variance, ARD=Fal
 
     if X2 is not None:
         raise ValueError("training LML uses a single design matrix X")
-    K = rbf_ops.K(X, kernel_variance, lengthscale, X2=None, ARD=ARD)
-    log_marginal, dL_dK, alpha, LW, Wi = log_marginal_and_gradients(K, Y, noise_variance)
+    K = rbf_ops.K(X, kernel_variance, lengthscale, X2=None, ARD=ARD, backend=backend)
+    log_marginal, dL_dK, alpha, LW, Wi = log_marginal_and_gradients(K, Y, noise_variance, backend=backend)
     return log_marginal, ExactExtras(K, dL_dK, alpha, LW, Wi)

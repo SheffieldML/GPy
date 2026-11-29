@@ -63,6 +63,31 @@ jobs:
       - name: pytest
         run: uv run pytest GPy/testing
 
+  # CIP-0016: JAX parity for the ops layer. Canary cell only (Ubuntu, Python 3.11,
+  # the package floor). JAX is in the `jax` dependency group, not the runtime.
+  jax-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install lib with the jax group
+        run: uv sync --group jax
+
+      - name: JAX must not be imported by GPy
+        run: uv run python -c "import sys, GPy; assert 'jax' not in sys.modules, 'import GPy imported jax'"
+
+      # Fail rather than skip if JAX is missing: the parity tests importorskip JAX.
+      - name: JAX parity tests
+        run: |
+          uv run python -c "import jax, jaxlib; print('jax', jax.__version__)"
+          uv run pytest GPy/testing/test_cip0016_sparse_probe.py GPy/testing/test_cip0016_phase2_ops_parity.py GPy/testing/test_cip0017_jax_tree.py -rs
+
   # CIP-0011: numerical stability suite (separate from GPy/testing). One cell;
   # xfail(strict=True) so XPASS fails until CIP-0012 removes the marker.
   numerical-stability:

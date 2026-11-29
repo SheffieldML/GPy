@@ -69,6 +69,10 @@ dev = [
     "ruff==0.17.6",
     "pytest-cov>=7.1.0",
 ]
+# CIP-0016: JAX checks for the ops layer. Test-only; `import GPy` must not import JAX.
+jax = [
+    "jax>=0.10.2",
+]
 
 # uv installs the `dev` group by default; extras stay opt-in via --extra.
 [tool.uv]

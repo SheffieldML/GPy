@@ -245,14 +245,15 @@ class TestCoregionalizeReduce:
             coregionalize_ops.gradient_reduce(self.dL, self.index[:2, 0], self.index2[:, 0], self.D)
         with pytest.raises(ValueError, match="output_dim"):
             coregionalize_ops.gradient_reduce(self.dL, self.index[:, 0], self.index2[:, 0], 0)
-        bad_index = self.index[:, 0].copy()
-        bad_index[0] = self.D
+        # Index range is checked by the kernel wrapper, not the ops layer (CIP-0016 rule R3).
+        bad_index = self.index.copy()
+        bad_index[0, 0] = self.D
         with pytest.raises(ValueError, match="index values"):
-            coregionalize_ops.gradient_reduce(self.dL, bad_index, self.index2[:, 0], self.D)
-        bad_index2 = self.index2[:, 0].copy()
-        bad_index2[0] = -1
+            self.k._gradient_reduce_blas(self.dL, bad_index, self.index2)
+        bad_index2 = self.index2.copy()
+        bad_index2[0, 0] = -1
         with pytest.raises(ValueError, match="index2 values"):
-            coregionalize_ops.gradient_reduce(self.dL, self.index[:, 0], bad_index2, self.D)
+            self.k._gradient_reduce_blas(self.dL, self.index, bad_index2)
 
     def test_removed_cython_reduce_stubs_raise(self):
         with pytest.raises(ImportError, match="Phase 2"):

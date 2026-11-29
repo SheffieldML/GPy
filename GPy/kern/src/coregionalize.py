@@ -116,9 +116,23 @@ class Coregionalize(Kern):
                 dL_dK_small[j, i] = tmp1[:, index2 == j].sum()
         return dL_dK_small
 
+    def _check_index_range(self, index, index2):
+        """Value checks that the ops layer does not make (CIP-0016 rule R3).
+
+        A negative index wraps silently in NumPy and clamps silently under JAX,
+        so this runs before any ops call.
+        """
+        D = self.output_dim
+        if index.min(initial=0) < 0 or index.max(initial=0) >= D:
+            raise ValueError("index values out of range for output_dim")
+        if index2.min(initial=0) < 0 or index2.max(initial=0) >= D:
+            raise ValueError("index2 values out of range for output_dim")
+
     def _gradient_reduce_blas(self, dL_dK, index, index2):
         """CIP-000E default: one-hot ``(O.T @ dL @ O2).T``."""
-        return coregionalize_ops.gradient_reduce(dL_dK, index[:, 0], index2[:, 0], self.output_dim)
+        index, index2 = index[:, 0].astype(int), index2[:, 0].astype(int)
+        self._check_index_range(index, index2)
+        return coregionalize_ops.gradient_reduce(dL_dK, index, index2, self.output_dim)
 
     def _gradient_reduce_cython(self, dL_dK, index, index2):
         raise ImportError("coregionalize_cython removed in CIP-000E Phase 2")

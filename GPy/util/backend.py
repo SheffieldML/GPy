@@ -45,3 +45,22 @@ def _chol_inverse(L):
 
 
 NUMPY = Backend(np, jitchol, _solve_triangular, np.linalg.qr, _cho_solve, _chol_inverse)
+
+
+def as_f64(backend, x):
+    """``x`` as a float64 array in ``backend``'s namespace.
+
+    Traced values stay traced: never use ``np.asarray`` or ``float`` on an
+    argument that may be a JAX tracer (CIP-0016 rules R3 and R4).
+    """
+    return backend.xp.asarray(x, dtype=backend.xp.float64)
+
+
+def as_scalar(backend, x):
+    """The first element of ``x`` as a 0-d float64 array in ``backend``'s namespace.
+
+    Parameter values (variances, lengthscales, noise) arrive as one-element arrays,
+    or as Python floats. Keeping the result an array lets ``jax.grad`` see through it.
+    """
+    xp = backend.xp
+    return xp.reshape(xp.asarray(x, dtype=xp.float64), (-1,))[0]

@@ -42,8 +42,17 @@ def change_plotting_library(lib, **kwargs):
         if lib == "matplotlib":
             import matplotlib
             from .matplot_dep.plot_definitions import MatplotlibPlots
+            import warnings
+
+            with warnings.catch_warnings():
+                # GPy itself imports the deprecated viewers; only direct users should be warned.
+                warnings.filterwarnings(
+                    "ignore",
+                    message=r"GPy\.plotting\.matplot_dep\.visualize is deprecated",
+                    category=FutureWarning,
+                )
+                from .matplot_dep import visualize  # noqa: F401
             from .matplot_dep import (
-                visualize,
                 mapping_plots,
                 priors_plots,
                 ssgplvm,
@@ -162,14 +171,9 @@ def inject_plotting():
         Kern.plot_covariance = gpy_plot.kernel_plots.plot_covariance
 
         def deprecate_plot(self, *args, **kwargs):
-            import warnings
+            from ..util.deprecation import warn_deprecated
 
-            warnings.warn(
-                DeprecationWarning(
-                    "Kern.plot is being deprecated and will not be available in the 1.0 release. Use Kern.plot_covariance instead"
-                ),
-                stacklevel=2,
-            )
+            warn_deprecated("kern-plot")
             return self.plot_covariance(*args, **kwargs)
 
         Kern.plot = deprecate_plot

@@ -3,7 +3,8 @@
 
 import datetime as dt
 from scipy import optimize
-from warnings import warn
+
+from ...util.deprecation import warn_deprecated
 
 # try:
 #    import rasmussens_minimize as rasm
@@ -232,11 +233,7 @@ class opt_simplex(Optimizer):
 class opt_SCG(Optimizer):
     def __init__(self, *args, **kwargs):
         if "max_f_eval" in kwargs:
-            warn(
-                "max_f_eval deprecated for SCG optimizer: use max_iters instead!\nIgnoring max_f_eval!",
-                FutureWarning,
-                stacklevel=2,
-            )
+            warn_deprecated("scg-max-f-eval")
         Optimizer.__init__(self, *args, **kwargs)
 
         self.opt_name = "Scaled Conjugate Gradients"

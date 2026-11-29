@@ -3,13 +3,14 @@
 
 from paramz import Parameterized
 from .priorizable import Priorizable
+from .parameter_tree import ParameterTreeMixin
 
 import logging
 
 logger = logging.getLogger("parameters changed meta")
 
 
-class Parameterized(Parameterized, Priorizable):
+class Parameterized(ParameterTreeMixin, Parameterized, Priorizable):
     """
     Parameterized class
 

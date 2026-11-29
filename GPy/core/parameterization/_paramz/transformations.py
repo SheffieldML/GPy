@@ -160,9 +160,11 @@ class NegativeExponent(Exponent):
     def f(self, x):
         return -Exponent.f(self, x)
     def finv(self, f):
-        return -Exponent.finv(self, -f)
+        return Exponent.finv(self, -f)  # log(-f)
     def gradfactor(self, f, df):
-        return -Exponent.gradfactor(self, f, df)
+        return Exponent.gradfactor(self, f, df)  # df/dx = f, so no sign change
+    def log_jacobian(self, model_param):
+        return np.log(-model_param)  # log|f|; Exponent's np.log(f) is NaN for f < 0
     def initialize(self, f):
         return -Exponent.initialize(self, f) #np.abs(f)
     def __str__(self):

@@ -25,6 +25,10 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Ready
 
+- [CIP-0017 Phase 5 remove the vendored paramz and aliases](infrastructure/2026-11-29_cip0017-phase5-remove-vendor.md)
+
+- [CIP-0017 Phase 4 switch the model layer off paramz](infrastructure/2026-11-29_cip0017-phase4-model-layer.md)
+
 - [CIP-0010 deprecate the MPI and GPU psi-statistics paths](infrastructure/2026-11-28_cip0010-deprecate-mpi-gpu.md)
 
 - [CIP-000D — deprecate orphaned LFM1 kernel and schedule removal](infrastructure/2026-11-13_cip000D-deprecate-lfm1.md)
@@ -33,6 +37,8 @@ This file provides an overview of all current backlog items organized by categor
 
 
 ### In Progress
+
+- [CIP-0017 Phase 2 gradient combination on the parameter tree](infrastructure/2026-11-29_cip0017-phase2-gradient-tree.md)
 
 - [CIP-000E — Cholesky Murray blocked soak and multicore confirmation](infrastructure/2026-11-16_cip000E-cholesky-murray-soak.md)
 
@@ -92,15 +98,15 @@ This file provides an overview of all current backlog items organized by categor
 
 ## Recently Completed Tasks
 
-- [Priorizable.set_prior unconditionally overwrites existing compatible parameter transforms](bugs/2026-11-29_set-prior-overwrites-transform.md)
+- [CIP-0017 Phase 4a: hold the tree as model state; optimiser on the tree](infrastructure/2026-11-29_cip0017-phase4a-optimiser-on-held-tree.md)
 
-- [EQ_ODE1 lnDifErf has a sign error when 0 < z1 < z2, zeroing K_fu and Kdiag](bugs/2026-11-29_eq-ode1-lndiferf-sign-bug.md)
+- [CIP-0017 Phase 4b2: indexed writes and regex indexing through the facade](infrastructure/2026-11-29_cip0017-phase4b2-indexed-mutation.md)
 
-- [Laplace mode finding fails with scipy BracketError during hyperparameter optimisation](bugs/2026-11-28_laplace-brent-bracket-failure.md)
+- [CIP-0017 Phase 3b ties (tie_to on the parameter tree)](infrastructure/2026-11-29_cip0017-phase3b-ties.md)
 
-- [MRD shared-latent MiniBatch wiring ELBO slightly below fresh views](bugs/2026-11-20_mrd-shared-latent-elbo.md)
+- [CIP-0017 Phase 4b: the facade is the only mutation point](infrastructure/2026-11-29_cip0017-phase4b-facade-only-mutation.md)
 
-- [CIP-0016 Phase 1 — sparse probe (CIP-0010 experiment 2)](infrastructure/2026-11-28_cip0016-phase1-sparse-probe.md)
+- [CIP-0017 Phase 0 paramz and observer inventory](infrastructure/2026-11-29_cip0017-phase0-inventory.md)
 
 
 ## Recently Abandoned Tasks

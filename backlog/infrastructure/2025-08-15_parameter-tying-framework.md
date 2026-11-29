@@ -116,3 +116,7 @@ Created CIP-0002: Parameter Tying Framework for GPy with community-focused appro
 - Presented multiple potential approaches without prescribing solutions
 - Added community discussion points and open questions
 - Created framework for community input and decision-making
+
+### 2026-11-29
+
+Superseded by CIP-0017 (decision on 2026-11-29). Tying is delivered by CIP-0017 Phase 3b, task `2026-11-29_cip0017-phase3b-ties`. Close this task when Phase 3b lands.

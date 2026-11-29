@@ -52,12 +52,28 @@ class Priorizable(Parameterizable):
         default (``Exponent`` becoming ``Logexp``) would change the unconstrained
         density, its mode and any integration done in unconstrained space
         (backlog bug ``set-prior-overwrites-transform``). Fixed entries are not
-        touched when the transform is kept. Otherwise the default is applied as
-        before.
+        touched when the transform is kept. Otherwise the default is applied, and
+        fixed entries keep both their fixed status and their values.
         """
         if self._has_compatible_transform(domain):
             return
+        # Applying the default constraint unfixes entries and rewrites their values
+        # (``initialize`` takes the absolute value). Keep the fixed entries fixed.
+        fixed = self._fixed_local_indices()
+        if fixed.size == 0:
+            constrain(warning)
+            return
+        fixed_values = np.array(self[fixed], copy=True)
         constrain(warning)
+        self[fixed] = fixed_values
+        self[fixed].fix(warning=False)
+
+    def _fixed_local_indices(self):
+        """Indices, into this handle's values, of the entries that are fixed."""
+        fixed_flags = [
+            any(c is __fixed__ for c in con) for con in self.constraints.properties_for(self._raveled_index())
+        ]
+        return np.flatnonzero(fixed_flags)
 
     def _has_compatible_transform(self, domain):
         """True when every unfixed entry has exactly one transform, of ``domain``, and there is at least one."""

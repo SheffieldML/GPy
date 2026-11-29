@@ -26,21 +26,8 @@ NEGATIVE_TRANSFORMS = [NegativeLogexp(), NegativeExponent()]
 ALL_TRANSFORMS = POSITIVE_TRANSFORMS + NEGATIVE_TRANSFORMS + [Logistic(0.1, 5.0)]
 
 
-NEGATIVE_EXPONENT_BUG = (
-    "NegativeExponent gradfactor, finv and log_jacobian are wrong; "
-    "see backlog/bugs/2026-11-29_negative-exponent-sign-error.md"
-)
-
-
-def _cases(transformations):
-    """Parametrise over transforms, marking the known-broken NegativeExponent as xfail."""
-    cases = []
-    for transformation in transformations:
-        marks = ()
-        if isinstance(transformation, NegativeExponent):
-            marks = (pytest.mark.xfail(strict=True, reason=NEGATIVE_EXPONENT_BUG),)
-        cases.append(pytest.param(transformation, id=type(transformation).__name__, marks=marks))
-    return cases
+def _ids(transformations):
+    return [type(t).__name__ for t in transformations]
 
 
 def _kinds(param):
@@ -57,7 +44,7 @@ def _constrained(tree, vector):
     return np.concatenate([value.ravel() for value in tree.unflatten(vector).values()])
 
 
-@pytest.mark.parametrize("transformation", _cases(ALL_TRANSFORMS))
+@pytest.mark.parametrize("transformation", ALL_TRANSFORMS, ids=_ids(ALL_TRANSFORMS))
 def test_gradfactor_is_the_derivative_of_each_transform(transformation):
     rng = np.random.RandomState(0)
     u = rng.uniform(0.2, 1.5, size=6)
@@ -67,7 +54,7 @@ def test_gradfactor_is_the_derivative_of_each_transform(transformation):
     np.testing.assert_allclose(transformation.gradfactor(theta, np.ones_like(theta)), numerical, rtol=1e-5, atol=1e-8)
 
 
-@pytest.mark.parametrize("transformation", _cases(ALL_TRANSFORMS))
+@pytest.mark.parametrize("transformation", ALL_TRANSFORMS, ids=_ids(ALL_TRANSFORMS))
 def test_chain_rule_matches_finite_differences_per_constraint_type(transformation):
     rng = np.random.RandomState(1)
     k = GPy.kern.RBF(2, ARD=True)
@@ -90,7 +77,17 @@ def test_chain_rule_matches_finite_differences_per_constraint_type(transformatio
     np.testing.assert_allclose(tree.transform_gradients(g), numerical, rtol=1e-5, atol=1e-8)
 
 
-@pytest.mark.parametrize("transformation", _cases(POSITIVE_TRANSFORMS))
+def test_negative_exponent_inverts_and_has_a_finite_log_jacobian():
+    # Regression for backlog bug negative-exponent-sign-error.
+    u = np.array([-0.5, 0.3, 1.2])
+    transformation = NegativeExponent()
+    f = transformation.f(u)
+    np.testing.assert_allclose(transformation.finv(f), u, rtol=1e-12, atol=1e-12)
+    assert np.all(np.isfinite(transformation.log_jacobian(f)))
+    np.testing.assert_allclose(transformation.log_jacobian(f), np.log(-f), rtol=1e-12)
+
+
+@pytest.mark.parametrize("transformation", POSITIVE_TRANSFORMS, ids=_ids(POSITIVE_TRANSFORMS))
 def test_log_prior_and_gradient_match_paramz_for_positive_transforms(transformation):
     rng = np.random.RandomState(2)
     k = GPy.kern.RBF(2, ARD=True)
@@ -104,7 +101,7 @@ def test_log_prior_and_gradient_match_paramz_for_positive_transforms(transformat
     np.testing.assert_allclose(tree.log_prior_gradient(), k._log_prior_gradients(), rtol=1e-12, atol=1e-12)
 
 
-@pytest.mark.parametrize("transformation", _cases(NEGATIVE_TRANSFORMS))
+@pytest.mark.parametrize("transformation", NEGATIVE_TRANSFORMS, ids=_ids(NEGATIVE_TRANSFORMS))
 def test_log_prior_and_gradient_match_paramz_for_negative_transforms(transformation):
     rng = np.random.RandomState(3)
     k = GPy.kern.RBF(2, ARD=True)
@@ -191,6 +188,30 @@ def test_incompatible_transform_still_gets_the_default(caplog):
     k.lengthscale.constrain(Logistic(0.1, 5.0))
     k.lengthscale.set_prior(GPy.priors.Gamma(2.0, 1.0), warning=False)
     assert _kinds(k.lengthscale) == {Logexp: [0]}
+
+
+def test_fixed_entry_stays_fixed_when_the_default_is_applied():
+    # A negative fixed value: Logexp.initialize would take its absolute value if it were rewritten.
+    k = GPy.kern.RBF(2, ARD=True)
+    k.lengthscale.unconstrain()
+    k.lengthscale[[0]] = -0.5
+    k.lengthscale[[0]].fix()
+    k.lengthscale.set_prior(GPy.priors.Gamma(2.0, 1.0), warning=False)
+    assert _kinds(k.lengthscale) == {Logexp: [0, 1], "fixed": [0]}
+    assert k.lengthscale.values[0] == -0.5
+    # Only the variance and the second lengthscale are free.
+    assert k.optimizer_array.size == 2
+
+
+def test_fixed_entry_stays_fixed_when_an_incompatible_transform_is_replaced():
+    k = GPy.kern.RBF(2, ARD=True)
+    k.lengthscale.unconstrain()
+    k.lengthscale.constrain_bounded(0.1, 5.0, warning=False)
+    k.lengthscale[[0]] = 2.0
+    k.lengthscale[[0]].fix()
+    k.lengthscale.set_prior(GPy.priors.Gamma(2.0, 1.0), warning=False)
+    assert _kinds(k.lengthscale) == {Logexp: [0, 1], "fixed": [0]}
+    assert k.lengthscale.values[0] == 2.0
 
 
 def test_unconstrained_parameter_still_gets_the_default():

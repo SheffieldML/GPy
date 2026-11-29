@@ -82,4 +82,4 @@ Task created with Proposed status after discovering the silent `Exponent` → `L
 
 Fixed in CIP-0017 Phase 3. `set_prior` now keeps a compatible transform (all unfixed elements carry exactly one transform whose domain matches the prior's). Otherwise it calls `constrain_positive` / `constrain_negative` as before. Tests: `GPy/testing/test_cip0017_priors_constraints.py`. Six of the new bug tests fail on the previous `priorizable.py`.
 
-Kept as they were: the fall-through path still calls `constrain_positive` / `constrain_negative`, which unfixes a fixed entry (pre-existing). Open question for Neil whether this should keep fixed entries fixed too.
+The fall-through path (no compatible transform) still applies the default, but now keeps fixed entries fixed with their values. Previously `constrain_positive` unfixed them and `initialize` rewrote their values. Decided by Neil (2026-11-29). Tests: `test_fixed_entry_stays_fixed_when_*`.

@@ -17,14 +17,14 @@ class        paramz_load                 yes         2         0         0      
 index        _add_to_index_operations     no         0         1         0         0       1
 index        _highest_parent_             no         0         0         3         0       3
 index        _parent_index_               no         0         5        11         0      16
-index        _raveled_index               no         0         5         2         0       7
+index        _raveled_index               no         0         6         2         0       8
 index        _remove_from_index_operations   no         0         1         0         0       1
 notification _trigger_params_changed      no         0         0         1         7       8
 notification add_observer                 no         0         1         1         1       3
 notification parameters_changed           no         0         1        58         9      68
 notification remove_observer              no         0         2         1         0       3
 vendor       paramz                      yes         0        17         0         4      21
-total                                               16        69       426        69     580
+total                                               16        70       426        69     581
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -52,7 +52,7 @@ GPy/kern/src/psi_comp/__init__.py:65  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:101  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:126  Cache_this  (class, name)
 
-[layer] 69 uses
+[layer] 70 uses
 GPy/core/parameterization/__init__.py:19  Param  (class, import)
 GPy/core/parameterization/__init__.py:20  Parameterized  (class, import)
 GPy/core/parameterization/__init__.py:24  Cache_this  (class, import)
@@ -94,7 +94,8 @@ GPy/core/parameterization/priorizable.py:5  paramz  (vendor, import)
 GPy/core/parameterization/priorizable.py:13  paramz  (vendor, import)
 GPy/core/parameterization/priorizable.py:33  _add_to_index_operations  (index, attribute)
 GPy/core/parameterization/priorizable.py:42  _raveled_index  (index, attribute)
-GPy/core/parameterization/priorizable.py:52  _remove_from_index_operations  (index, attribute)
+GPy/core/parameterization/priorizable.py:65  _raveled_index  (index, attribute)
+GPy/core/parameterization/priorizable.py:78  _remove_from_index_operations  (index, attribute)
 GPy/core/parameterization/priors.py:760  Parameterized  (class, import)
 GPy/core/parameterization/priors.py:761  Param  (class, import)
 GPy/core/parameterization/priors.py:764  Parameterized  (class, name)

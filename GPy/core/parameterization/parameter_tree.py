@@ -42,7 +42,8 @@ class Leaf:
 
     ``transforms`` holds ``(transformation, local_indices)`` pairs for every
     constraint except fixing, in paramz order. ``fixed`` is a boolean mask over
-    the flat values.
+    the flat values. ``priors`` holds ``(prior, local_indices)`` pairs (CIP-0017
+    Phase 3).
     """
 
     name: str
@@ -50,6 +51,7 @@ class Leaf:
     values: np.ndarray
     transforms: tuple[tuple[object, np.ndarray], ...]
     fixed: np.ndarray
+    priors: tuple[tuple[object, np.ndarray], ...] = ()
 
     @property
     def size(self) -> int:
@@ -74,12 +76,14 @@ def _leaf(param) -> Leaf:
             fixed[indices] = True
         else:
             transforms.append((transformation, _readonly(indices.copy())))
+    priors = tuple((prior, _readonly(np.asarray(indices, dtype=int).copy())) for prior, indices in param.priors.items())
     return Leaf(
         name=param.hierarchy_name(),
         shape=tuple(np.shape(param.values)),
         values=_readonly(values),
         transforms=tuple(transforms),
         fixed=_readonly(fixed),
+        priors=priors,
     )
 
 
@@ -165,18 +169,22 @@ class ParameterTree:
         """The optimiser vector: unconstrained, fixed entries removed."""
         return self.unconstrained()[self._free_mask()]
 
-    def unflatten(self, vector) -> dict:
-        """Constrained values for each leaf, keyed by name, from an optimiser vector.
+    def _constrained_flat(self, vector=None) -> list:
+        """Flat constrained values per leaf, in leaf order.
 
-        Fixed entries keep their current values. The tree itself is not changed.
+        ``vector=None`` gives the tree's own values. Otherwise ``vector`` is an
+        optimiser vector: fixed entries keep their values and the transforms map
+        the rest. The tree is not changed.
         """
+        if vector is None:
+            return [leaf.values for leaf in self._leaves]
         vector = np.asarray(vector)
         free = self._free_mask()
         if vector.shape != (int(free.sum()),):
             raise ValueError(f"expected a vector of length {int(free.sum())}, got shape {vector.shape}")
         full = self.unconstrained()
         full[free] = vector
-        out = {}
+        out = []
         offset = 0
         for leaf in self._leaves:
             segment = full[offset : offset + leaf.size]
@@ -185,8 +193,59 @@ class ParameterTree:
             for transformation, indices in leaf.transforms:
                 values[indices] = transformation.f(segment[indices])
             values[leaf.fixed] = leaf.values[leaf.fixed]
-            out[leaf.name] = values.reshape(leaf.shape)
+            out.append(values)
         return out
+
+    def unflatten(self, vector) -> dict:
+        """Constrained values for each leaf, keyed by name, from an optimiser vector.
+
+        Fixed entries keep their current values. The tree itself is not changed.
+        """
+        return {
+            leaf.name: values.reshape(leaf.shape)
+            for leaf, values in zip(self._leaves, self._constrained_flat(vector), strict=True)
+        }
+
+    def log_prior(self, vector=None) -> float:
+        """Log prior density, including the log Jacobian of each transform on a priored entry.
+
+        Evaluated at the tree's own values, or at the constrained values of an
+        optimiser ``vector``. The convention is paramz's ``log_prior``.
+        """
+        total = 0.0
+        for leaf, values in zip(self._leaves, self._constrained_flat(vector), strict=True):
+            priored = np.zeros(leaf.size, dtype=bool)
+            for prior, indices in leaf.priors:
+                total += prior.lnpdf(values[indices]).sum()
+                priored[indices] = True
+            for transformation, indices in leaf.transforms:
+                # One element at a time, as paramz does: some transforms return a scalar
+                # fallback for array input.
+                for index in indices[priored[indices]]:
+                    total += transformation.log_jacobian(values[index])
+        return total
+
+    def log_prior_gradient(self, vector=None) -> np.ndarray:
+        """Gradient of :meth:`log_prior` with respect to each constrained value.
+
+        Fixed entries are included, in leaf order. As in paramz's
+        ``_log_prior_gradients``, the transform's chain rule is applied
+        afterwards, by :meth:`transform_gradients`.
+        """
+        parts = []
+        for leaf, values in zip(self._leaves, self._constrained_flat(vector), strict=True):
+            grad = np.zeros(leaf.size)
+            priored = np.zeros(leaf.size, dtype=bool)
+            for prior, indices in leaf.priors:
+                grad[indices] = prior.lnpdf_grad(values[indices])
+                priored[indices] = True
+            for transformation, indices in leaf.transforms:
+                for index in indices[priored[indices]]:
+                    grad[index] += transformation.log_jacobian_grad(values[index])
+            parts.append(grad)
+        if not parts:
+            return np.zeros(0)
+        return np.concatenate(parts)
 
     def split(self, flat) -> tuple[np.ndarray, ...]:
         """Cut a flat vector, in leaf order and including fixed entries, into one segment per leaf."""

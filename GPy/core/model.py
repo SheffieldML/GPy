@@ -1,7 +1,7 @@
 # Copyright (c) 2012-2014, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 from .parameterization.priorizable import Priorizable
-from .parameterization.parameter_tree import ParameterTreeMixin
+from .parameterization.parameter_tree import _TIE_ALIASES, ParameterTreeMixin
 from .parameterization import ParamzModel
 import multiprocessing as mp
 import numpy as np
@@ -198,10 +198,11 @@ class Model(ParameterTreeMixin, ParamzModel, Priorizable):
         """
         It is used by the public method to_dict to create json serializable dictionary.
         """
-        if self._has_ties():
-            raise NotImplementedError("a model with tied parameters cannot be saved yet; untie them first")
         input_dict = {}
         input_dict["name"] = self.name
+        if self._has_ties():
+            # Tied member -> owner, with full names, as the tree stores them.
+            input_dict["tied_parameters"] = dict(self.__dict__[_TIE_ALIASES])
         return input_dict
 
     def to_dict(self):
@@ -227,8 +228,13 @@ class Model(ParameterTreeMixin, ParamzModel, Priorizable):
         input_dict["name"] = str(input_dict["name"])
         import GPy  # noqa: F401 — needed for eval of serialized class paths
 
+        ties = input_dict.pop("tied_parameters", None)
         model_class = eval(model_class)
-        return model_class._build_from_input_dict(input_dict, data)
+        model = model_class._build_from_input_dict(input_dict, data)
+        for member, owner in (ties or {}).items():
+            # Each tie is re-applied in saved order; the owner is never itself a member.
+            model._edit_ties(lambda tree, member=member, owner=owner: tree.tie_to(member, owner))
+        return model
 
     @staticmethod
     def _build_from_input_dict(model_class, input_dict, data=None):

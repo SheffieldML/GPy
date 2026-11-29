@@ -48,7 +48,9 @@ Implemented:
 - The tree's `values=` threading (`unflatten`, `log_prior`, `log_prior_gradient`) reads live values, so a held tree serves every optimiser call.
 - Ties are stored on the root and survive rebuilds of the held tree. The root's optimiser getter and setter, `log_prior`, `_log_prior_gradients` and the gradient transform go through the tree when ties exist. Untied models keep the paramz path.
 - `Model.tie_to`, `untie`, `fix(name)` and `unfix(name)` (group-wide, optional `indices`). `fix()` with no name is unchanged.
-- Refused: unlinking a tied component, and `to_dict` on a tied model. Shape mismatches and unknown names raise.
+- Refused: unlinking a tied component. Shape mismatches and unknown names raise.
+- Saving: `to_dict` writes a `tied_parameters` map (member to owner, full names) only when ties exist, so untied dictionaries are unchanged. `Model.from_dict` pops the map before construction and re-applies each tie after it. Round-trip tests cover exact and sparse models.
+- Found while testing saves: `to_dict` does not save fixed flags. An untied sparse model with `inducing_inputs` fixed reloads with its inducing inputs free. This predates ties and is not fixed here.
 - Tests: `GPy/testing/test_cip0017_model_ties.py` (NumPy only), and `GPy/testing/test_cip0017_jax_tree.py` (JAX, skipped without it). The JAX test passes at strict tolerance for the sparse model. For the exact model it uses looser tolerances (value 1e-7, gradient 1e-6 relative). The exact inference in GPy differs from a plain Cholesky formula by about 5e-7 in the value and 2e-8 in the gradient, so these bounds are GPy's numerics, not the tree.
 
 Found while probing: a prior on a tied group was counted twice by paramz's `log_prior`, which sums the model's own prior index. The tree path counts it once.

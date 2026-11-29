@@ -4,6 +4,7 @@ These tests use only NumPy. The JAX check of the same vectors is in
 ``test_cip0017_jax_tree.py``.
 """
 
+import json
 import pickle
 
 import numpy as np
@@ -118,12 +119,26 @@ def test_tie_to_unknown_name_is_refused(model):
         model.tie_to("rbf.no_such_parameter", "rbf.variance")
 
 
-def test_tied_model_cannot_be_saved_until_untied(model):
+def test_tied_model_round_trips_through_json(model):
+    # to_dict does not yet save fixed flags, so restore the inducing-input fix on the
+    # reloaded model before comparing optimiser vectors (see the note in the summary).
     model.tie_to("Gaussian_noise.variance", "rbf.variance")
-    with pytest.raises(NotImplementedError, match="untie"):
-        model.to_dict()
-    model.untie("Gaussian_noise.variance")
-    model.to_dict()
+    saved = json.loads(json.dumps(model.to_dict()))
+    prefix = model.hierarchy_name()
+    assert saved["tied_parameters"] == {prefix + ".Gaussian_noise.variance": prefix + ".rbf.variance"}
+    loaded = GPy.core.model.Model.from_dict(saved)
+    if hasattr(model, "inducing_inputs") and model.inducing_inputs.is_fixed:
+        loaded.inducing_inputs.fix()
+    assert loaded.__dict__["_tie_aliases_"] == model.__dict__["_tie_aliases_"]
+    assert loaded.optimizer_array.size == model.optimizer_array.size
+    assert loaded.log_likelihood() == pytest.approx(model.log_likelihood(), rel=1e-12)
+    x = model.optimizer_array.copy()
+    np.testing.assert_allclose(loaded._objective_grads(x)[1], model._objective_grads(x)[1], rtol=1e-12)
+    assert loaded.Gaussian_noise.variance.values == pytest.approx(loaded.rbf.variance.values)
+
+
+def test_untied_model_saves_without_tie_entry(model):
+    assert "tied_parameters" not in model.to_dict()
 
 
 def test_unlinking_a_tied_component_is_refused():

@@ -585,10 +585,28 @@ _STRUCTURE_MUTATORS = (
 )
 
 
+# paramz's bare unconstrain does not notify the model, so its cached optimiser
+# vector keeps the old transform (see test_cip0017_facade.py). The facade updates
+# after these, as ``constrain`` does.
+_REFRESH_AFTER = frozenset(
+    {"unconstrain", "unconstrain_fixed", "unconstrain_positive", "unconstrain_negative", "unconstrain_bounded"}
+)
+
+
 def _mutator(name):
     def method(self, *args, **kwargs):
         self._drop_held_parameter_tree()
-        return getattr(super(ParameterTreeInvalidation, self), name)(*args, **kwargs)
+        # Nested mutator calls (paramz's constrain calls unconstrain on itself) do
+        # not refresh: the outermost call does.
+        depth = self.__dict__.get("_mutator_depth_", 0)
+        self.__dict__["_mutator_depth_"] = depth + 1
+        try:
+            result = getattr(super(ParameterTreeInvalidation, self), name)(*args, **kwargs)
+        finally:
+            self.__dict__["_mutator_depth_"] = depth
+        if depth == 0 and name in _REFRESH_AFTER:
+            self.trigger_update()
+        return result
 
     method.__name__ = name
     method.__doc__ = f"Drop the held parameter tree, then call paramz's ``{name}``."

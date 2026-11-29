@@ -22,8 +22,8 @@ class TestExactGPLML:
         kv, ls, noise = 1.2, 0.8, 0.05
         lml, extras = exact_gp_ops.rbf_log_marginal(X, Y, kv, ls, noise)
         assert np.isfinite(lml)
-        assert extras["K"].shape == (15, 15)
-        assert extras["dL_dK"].shape == (15, 15)
+        assert extras.K.shape == (15, 15)
+        assert extras.dL_dK.shape == (15, 15)
 
     def test_lml_and_dL_dK_match_gpy_model(self):
         rng = _rng(1)
@@ -43,7 +43,7 @@ class TestExactGPLML:
             m.kern, m.X, m.likelihood, m.Y_normalized, m.mean_function, m.Y_metadata
         )
         np.testing.assert_allclose(log_marginal, lml_model, rtol=1e-10, atol=1e-10)
-        np.testing.assert_allclose(extras["dL_dK"], grad_dict["dL_dK"], rtol=1e-9, atol=1e-9)
+        np.testing.assert_allclose(extras.dL_dK, grad_dict["dL_dK"], rtol=1e-9, atol=1e-9)
 
 
 class TestGaussianLikelihoodOps:

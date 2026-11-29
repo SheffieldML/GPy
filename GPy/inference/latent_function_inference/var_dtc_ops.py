@@ -16,29 +16,12 @@ hand-written gradients stay the reference (rule R8).
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import numpy as np
-import scipy.linalg
 
+from GPy.util.backend import NUMPY, Backend  # noqa: F401  (re-exported: Backend, NUMPY)
 from GPy.util.sparse_linalg import parse_sparse_linalg
-
-
-class Backend(NamedTuple):
-    """The thin array and linear-algebra layer (CIP-0016 rule R6)."""
-
-    xp: Any
-    cholesky: Callable  # lower factor, ``L @ L.T == A``
-    solve_triangular: Callable  # ``(L, B, trans=False)`` for lower-triangular ``L``
-    qr: Callable  # reduced QR, ``Q, R = qr(A)``
-
-
-def _np_solve_triangular(L, B, trans=False):
-    return scipy.linalg.solve_triangular(L, B, lower=True, trans=1 if trans else 0)
-
-
-NUMPY = Backend(np, np.linalg.cholesky, _np_solve_triangular, np.linalg.qr)
 
 
 class SparseConditionedState(NamedTuple):

@@ -10,38 +10,5 @@
     "GPy/likelihoods/gaussian_ops.py",
     "GPy/util/sparse_linalg.py"
   ],
-  "findings": [
-    {
-      "file": "GPy/inference/latent_function_inference/exact_gp_ops.py",
-      "rule": "R6",
-      "kind": "gpy-linalg-wrapper-import",
-      "function": "<module>",
-      "source": "from ...util.linalg import dpotrs, pdinv, tdot",
-      "count": 1
-    },
-    {
-      "file": "GPy/inference/latent_function_inference/exact_gp_ops.py",
-      "rule": "R7",
-      "kind": "dict-return",
-      "function": "rbf_log_marginal",
-      "source": "return log_marginal, {\"K\": K, \"dL_dK\": dL_dK, \"alpha\": alpha, \"woodbury_chol\": LW, \"Wi\": Wi}",
-      "count": 1
-    },
-    {
-      "file": "GPy/inference/latent_function_inference/var_dtc_ops.py",
-      "rule": "R6",
-      "kind": "scipy-import",
-      "function": "<module>",
-      "source": "import scipy.linalg",
-      "count": 1
-    },
-    {
-      "file": "GPy/util/sparse_linalg.py",
-      "rule": "R6",
-      "kind": "gpy-linalg-wrapper-import",
-      "function": "factor_I_plus_AA",
-      "source": "from .linalg import jitchol",
-      "count": 1
-    }
-  ]
+  "findings": []
 }

@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from ...util.linalg import dpotrs, pdinv, tdot
+from typing import Any, NamedTuple
+
+from ...util.backend import NUMPY, Backend
 
 log_2_pi = np.log(2 * np.pi)
 
 
-def log_marginal_and_gradients(K, Y, noise_variance, jitter=1e-8):
+def log_marginal_and_gradients(K, Y, noise_variance, jitter=1e-8, backend: Backend = NUMPY):
     """Exact GP log marginal likelihood and kernel gradients from plain arrays.
 
     Parameters
@@ -43,12 +45,25 @@ def log_marginal_and_gradients(K, Y, noise_variance, jitter=1e-8):
     Y = np.asarray(Y, dtype=np.float64)
     if Y.ndim == 1:
         Y = Y[:, None]
-    Ky = K + (np.asarray(noise_variance, dtype=np.float64) + jitter) * np.eye(K.shape[0])
-    Wi, LW, _LWi, W_logdet = pdinv(Ky)
-    alpha, _ = dpotrs(LW, Y, lower=1)
-    log_marginal = 0.5 * (-Y.size * log_2_pi - Y.shape[1] * W_logdet - np.sum(alpha * Y))
-    dL_dK = 0.5 * (tdot(alpha) - Y.shape[1] * Wi)
+    xp = backend.xp
+    Ky = K + (np.asarray(noise_variance, dtype=np.float64) + jitter) * xp.eye(K.shape[0])
+    LW = backend.cholesky(Ky)
+    Wi = backend.chol_inverse(LW)
+    alpha = backend.cho_solve(LW, Y)
+    W_logdet = 2.0 * xp.sum(xp.log(xp.diagonal(LW)))
+    log_marginal = 0.5 * (-Y.size * log_2_pi - Y.shape[1] * W_logdet - xp.sum(alpha * Y))
+    dL_dK = 0.5 * (alpha @ alpha.T - Y.shape[1] * Wi)
     return float(log_marginal), dL_dK, alpha, LW, Wi
+
+
+class ExactExtras(NamedTuple):
+    """Intermediates returned alongside the exact-GP log marginal (CIP-0016 rule R7)."""
+
+    K: Any
+    dL_dK: Any
+    alpha: Any
+    woodbury_chol: Any
+    Wi: Any
 
 
 def rbf_log_marginal(X, Y, kernel_variance, lengthscale, noise_variance, ARD=False, X2=None):
@@ -62,4 +77,4 @@ def rbf_log_marginal(X, Y, kernel_variance, lengthscale, noise_variance, ARD=Fal
         raise ValueError("training LML uses a single design matrix X")
     K = rbf_ops.K(X, kernel_variance, lengthscale, X2=None, ARD=ARD)
     log_marginal, dL_dK, alpha, LW, Wi = log_marginal_and_gradients(K, Y, noise_variance)
-    return log_marginal, {"K": K, "dL_dK": dL_dK, "alpha": alpha, "woodbury_chol": LW, "Wi": Wi}
+    return log_marginal, ExactExtras(K, dL_dK, alpha, LW, Wi)

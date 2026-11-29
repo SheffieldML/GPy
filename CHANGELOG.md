@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+* CIP-0017: accepted, with the five open design questions decided and phased into backlog tasks. Phase 0 adds `scripts/paramz_inventory.py` and `PARAMZ_INVENTORY.txt`, which record every use of the paramz-backed layer outside the vendored package (576 uses, classified as export, layer, internal or test) and check the public subset against `API_INVENTORY.txt`. No behaviour change
 * CIP-0016: linear algebra for the pure ops goes through one backend layer (``GPy/util/backend.py``, rule R6); the NumPy binding keeps the ``jitchol`` policy, so results are unchanged. ``rbf_log_marginal`` returns a typed ``ExactExtras`` tuple instead of a dict (R7). The ops audit baseline is now empty
 * CIP-0016: ops layer R1 cleanup: coregionalize, RBF kdiag, stationary distance, LQ sign normalisation and exact-GP noise add no longer mutate in place; the ops audit baseline drops from 10 to 4 recorded departures (remaining: R6 linalg wrappers, R7 dict return)
 * sparse GP: `VarDTC` delegates the certain-inputs, homoscedastic case to the pure `var_dtc_ops` (kernel-agnostic, hand gradients checked against `jax.grad` in tests); results unchanged, legacy path kept as fallback and via `VarDTC.use_pure_ops = False` (CIP-0016)

@@ -496,3 +496,111 @@ class TestEQODECoverageCIP000D:
         # EQ_ODE1 Kdiag can be slightly negative from analytic erfcx cancellation;
         # require finite values on the output-index branch.
         assert np.all(np.isfinite(Kd))
+
+    def test_eq_ode2_critical_damping(self):
+        """EQ_ODE2 handles exact and near-critical damping (C^2 == 4B) without NaNs."""
+        from scipy.integrate import dblquad, quad
+
+        # Output 0: critically damped (C=2, B=1); output 1: underdamped; output 2: overdamped
+        k = GPy.kern.EQ_ODE2(
+            input_dim=2,
+            output_dim=3,
+            rank=2,
+            W=np.array([[1.1, -0.5], [0.7, 0.9], [-0.4, 1.2]]),
+            lengthscale=np.array([1.4, 0.9]),
+            C=np.array([2.0, 1.0, 3.0]),
+            B=np.array([1.0, 2.0, 1.0]),
+        )
+        X_out = np.array([[0.5, 0.0], [4.0, 0.0], [2.5, 1.0], [3.0, 2.0]])
+        X_lat = np.array([[0.3, 3.0], [2.3, 3.0], [1.5, 4.0], [3.5, 4.0]])
+
+        K_fu = k.K(X_out, X_lat)
+        K_diag = k.Kdiag(X_out)
+        assert np.all(np.isfinite(K_fu))
+        assert np.all(np.isfinite(K_diag))
+
+        # Check critically damped output 0 against quadrature
+        for i, t in [(0, 0.5), (1, 4.0)]:
+            for j, (z, q) in enumerate([(0.3, 0), (2.3, 0), (1.5, 1), (3.5, 1)]):
+                S = k.W.values[0, q]
+                l = k.lengthscale.values[q]
+                expected, _ = quad(
+                    lambda tau, t=t, z=z, S=S, l=l: (
+                        S * (t - tau) * np.exp(-(t - tau)) * np.exp(-(((tau - z) / l) ** 2))
+                    ),
+                    0.0,
+                    t,
+                )
+                np.testing.assert_allclose(K_fu[i, j], expected, rtol=1e-10, atol=1e-10)
+            exp_diag = 0.0
+            for q in range(2):
+                S = k.W.values[0, q]
+                l = k.lengthscale.values[q]
+                val_q, _ = dblquad(
+                    lambda tau2, tau1, t=t, S=S, l=l: (
+                        S**2
+                        * (t - tau1)
+                        * (t - tau2)
+                        * np.exp(-(2 * t - tau1 - tau2))
+                        * np.exp(-(((tau1 - tau2) / l) ** 2))
+                    ),
+                    0.0,
+                    t,
+                    0.0,
+                    t,
+                )
+                exp_diag += val_q
+            np.testing.assert_allclose(K_diag[i], exp_diag, rtol=1e-9, atol=1e-9)
+
+        # Finite-difference checks for K_fu, Kdiag, and K_uf gradients at critical damping
+        rng = np.random.default_rng(11)
+        dL_dKfu = rng.standard_normal(K_fu.shape)
+        dL_dKdiag = rng.standard_normal(K_diag.shape)
+        eps = 1e-5
+
+        k.update_gradients_full(dL_dKfu, X_out, X_lat)
+        for param in (k.lengthscale, k.W, k.C, k.B):
+            analytic = param.gradient.copy()
+            vals = param.values.copy()
+            numeric = np.zeros_like(analytic)
+            for idx in np.ndindex(vals.shape):
+                v = vals.copy()
+                v[idx] += eps
+                param[:] = v
+                fp = np.sum(dL_dKfu * k.K(X_out, X_lat))
+                v = vals.copy()
+                v[idx] -= eps
+                param[:] = v
+                fm = np.sum(dL_dKfu * k.K(X_out, X_lat))
+                param[:] = vals
+                numeric[idx] = (fp - fm) / (2 * eps)
+            np.testing.assert_allclose(analytic, numeric, rtol=1e-6, atol=1e-6)
+
+        k.update_gradients_diag(dL_dKdiag, X_out)
+        for param in (k.lengthscale, k.W, k.C, k.B):
+            analytic = param.gradient.copy()
+            vals = param.values.copy()
+            numeric = np.zeros_like(analytic)
+            for idx in np.ndindex(vals.shape):
+                v = vals.copy()
+                v[idx] += eps
+                param[:] = v
+                fp = np.sum(dL_dKdiag * k.Kdiag(X_out))
+                v = vals.copy()
+                v[idx] -= eps
+                param[:] = v
+                fm = np.sum(dL_dKdiag * k.Kdiag(X_out))
+                param[:] = vals
+                numeric[idx] = (fp - fm) / (2 * eps)
+            np.testing.assert_allclose(analytic, numeric, rtol=1e-6, atol=1e-6)
+
+        dL_dKuf = dL_dKfu.T
+        gZ = k.gradients_X(dL_dKuf, X_lat, X_out)[:, 0]
+        num_gZ = np.zeros_like(gZ)
+        for j in range(X_lat.shape[0]):
+            Xp = X_lat.copy()
+            Xp[j, 0] += eps
+            Xm = X_lat.copy()
+            Xm[j, 0] -= eps
+            num_gZ[j] = (np.sum(dL_dKuf * k.K(Xp, X_out)) - np.sum(dL_dKuf * k.K(Xm, X_out))) / (2 * eps)
+        np.testing.assert_allclose(gZ, num_gZ, rtol=1e-6, atol=1e-6)

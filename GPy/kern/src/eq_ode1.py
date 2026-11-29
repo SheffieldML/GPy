@@ -713,79 +713,63 @@ def lnDifErf(z1, z2):
 
     Args:
         z1: First argument (scalar or array)
-        z2: Second argument (scalar or array, assumed to be positive)
+        z2: Second argument (scalar or array)
 
     Returns:
         log(abs(erf(z1) - erf(z2)))
     """
-    # Convert to numpy arrays if scalars
-    z1 = np.asarray(z1)
-    z2 = np.asarray(z2)
+    is_scalar = np.ndim(z1) == 0 and np.ndim(z2) == 0
+    z1_arr, z2_arr = np.broadcast_arrays(np.asarray(z1, dtype=float), np.asarray(z2, dtype=float))
 
-    # Handle scalar inputs
-    if z1.ndim == 0 and z2.ndim == 0:
-        # Scalar case
-        if z1 == z2:
+    if is_scalar:
+        x1 = float(z1_arr)
+        x2 = float(z2_arr)
+        if x1 == x2:
             return -np.inf
-        elif (z1 * z2) < 0:
-            # Different signs
-            diff = np.abs(erf(z1) - erf(z2))
-            return np.log(np.maximum(diff, 1e-300))
-        elif z1 > 0 and z2 > 0:
-            # Both positive
-            diff = erfcx(z2) - erfcx(z1) * np.exp(z2**2 - z1**2)
-            return np.log(np.maximum(diff, 1e-300)) - z2**2
-        elif z1 < 0 and z2 < 0:
-            # Both negative
-            diff = erfcx(-z1) - erfcx(-z2) * np.exp(z1**2 - z2**2)
-            return np.log(np.maximum(diff, 1e-300)) - z1**2
-        else:
-            # One or both zero
-            diff = np.abs(erf(z1) - erf(z2))
-            return np.log(np.maximum(diff, 1e-300))
+        if x1 * x2 > 0:
+            # Same sign: |erf(x1) - erf(x2)| = erf(b) - erf(a), with 0 < a < b.
+            a = min(abs(x1), abs(x2))
+            b = max(abs(x1), abs(x2))
+            if a >= 0.5:
+                # erf(b) - erf(a) = exp(-a^2) * (erfcx(a) - erfcx(b) * exp(a^2 - b^2));
+                # a < b ensures a^2 - b^2 < 0 (no overflow) and diff > 0.
+                diff = erfcx(a) - erfcx(b) * np.exp(a * a - b * b)
+                return float(np.log(np.maximum(diff, 1e-300)) - a * a)
+            diff = erf(b) - erf(a)
+            return float(np.log(np.maximum(diff, 1e-300)))
+        diff = np.abs(erf(x1) - erf(x2))
+        return float(np.log(np.maximum(diff, 1e-300)))
 
-    # Array case
-    # Initialize result
-    logdiferf = np.zeros(z1.shape)
+    logdiferf = np.empty(z1_arr.shape, dtype=float)
 
-    # Case 1: Arguments of different signs, no problems with loss of accuracy
-    I1 = (z1 * z2) < 0
-    if np.any(I1):
-        diff = np.abs(erf(z1[I1]) - erf(z2[I1]))
-        # Add safeguard for very small differences
-        diff = np.maximum(diff, 1e-300)
-        logdiferf[I1] = np.log(diff)
+    # Case 1: z1 == z2
+    same = z1_arr == z2_arr
+    if np.any(same):
+        logdiferf[same] = -np.inf
 
-    # Case 2: z1 = z2
-    I2 = z1 == z2  # Use exact equality
-    if np.any(I2):
-        logdiferf[I2] = -np.inf
+    # Case 2: Both arguments strictly same sign (both > 0 or both < 0)
+    same_sign = (z1_arr * z2_arr > 0) & ~same
+    if np.any(same_sign):
+        abs1 = np.abs(z1_arr[same_sign])
+        abs2 = np.abs(z2_arr[same_sign])
+        a = np.minimum(abs1, abs2)
+        b = np.maximum(abs1, abs2)
+        res = np.empty_like(a)
+        large = a >= 0.5
+        if np.any(large):
+            a_l = a[large]
+            b_l = b[large]
+            diff = erfcx(a_l) - erfcx(b_l) * np.exp(a_l * a_l - b_l * b_l)
+            res[large] = np.log(np.maximum(diff, 1e-300)) - a_l * a_l
+        if np.any(~large):
+            diff = erf(b[~large]) - erf(a[~large])
+            res[~large] = np.log(np.maximum(diff, 1e-300))
+        logdiferf[same_sign] = res
 
-    # Case 3: Both arguments are positive
-    I3 = (z1 > 0) & (z2 > 0) & ~I1 & ~I2
-    if np.any(I3):
-        # Use erfcx for numerical stability
-        diff = erfcx(z2[I3]) - erfcx(z1[I3]) * np.exp(z2[I3] ** 2 - z1[I3] ** 2)
-        # Add safeguard for very small differences
-        diff = np.maximum(diff, 1e-300)
-        logdiferf[I3] = np.log(diff) - z2[I3] ** 2
-
-    # Case 4: Both arguments are negative
-    I4 = (z1 < 0) & (z2 < 0) & ~I1 & ~I2
-    if np.any(I4):
-        # Use erfcx with negative arguments
-        diff = erfcx(-z1[I4]) - erfcx(-z2[I4]) * np.exp(z1[I4] ** 2 - z2[I4] ** 2)
-        # Add safeguard for very small differences
-        diff = np.maximum(diff, 1e-300)
-        logdiferf[I4] = np.log(diff) - z1[I4] ** 2
-
-    # Case 5: Other cases (one or both zero, mixed signs)
-    I5 = ~I1 & ~I2 & ~I3 & ~I4
-    if np.any(I5):
-        # Use direct erf computation
-        diff = np.abs(erf(z1[I5]) - erf(z2[I5]))
-        # Add safeguard for very small differences
-        diff = np.maximum(diff, 1e-300)
-        logdiferf[I5] = np.log(diff)
+    # Case 3: Opposite signs or one argument is zero
+    other = ~same & ~same_sign
+    if np.any(other):
+        diff = np.abs(erf(z1_arr[other]) - erf(z2_arr[other]))
+        logdiferf[other] = np.log(np.maximum(diff, 1e-300))
 
     return logdiferf

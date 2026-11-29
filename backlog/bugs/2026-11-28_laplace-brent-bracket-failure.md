@@ -1,10 +1,10 @@
 ---
 id: "2026-11-28_laplace-brent-bracket-failure"
 title: "Laplace mode finding fails with scipy BracketError during hyperparameter optimisation"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2026-11-28"
-last_updated: "2026-11-28"
+last_updated: "2026-11-29"
 category: "bugs"
 related_cips: ["0015"]
 owner: "Neil Lawrence"
@@ -77,3 +77,6 @@ Tests in `GPy/testing/test_laplace_line_search.py` (variance 1e-8, two lengthsca
 Checked R-INLA (`gmrflib/approx-inference.c`, mode finder). It has no line search: each iteration takes the Newton step scaled by `min(1, (iter+1) * nr_step_factor)` (1 for Gaussian data) and converges when the RMS change in the mode is below `abserr_step` (0.0005). It stops on NaN, restarts if the error grows more than fourfold, and on non-convergence retries with `nr_step_factor` halved, twice the iterations and a trust region, giving up below a factor of 1e-3. So a flat objective is never a failure there: the step change is simply tiny.
 
 Fix: `_newton_step_size` in `laplace.py` takes the full step when the objective is flat at steps 0 and 1, and otherwise calls `brent`, falling back to the better of step 1 and step 0 if scipy cannot bracket. Both `brent` call sites use it, and the `new_obj < old_obj` check has a round-off tolerance. A scan over variance 1e-10 to 1e6 and lengthscale 1e-3 to 1e8 gives no failures (71 before). Not done: R-INLA's damped restart for genuinely hard modes.
+
+### 2026-11-29
+Marked Completed: fix landed on `main` in commit `53f5c9ce` (`_newton_step_size` in `GPy/inference/latent_function_inference/laplace.py` and `GPy/testing/test_laplace_line_search.py`).

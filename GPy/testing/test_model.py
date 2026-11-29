@@ -508,6 +508,48 @@ class TestMisc:
         m.randomize()
         assert m.checkgrad()
 
+    def test_mrd_shared_latent_elbo_parity(self):
+        rng = np.random.default_rng(0)
+        N, Q, M = 15, 2, 6
+        Y1 = rng.standard_normal((N, 4))
+        Y2 = rng.standard_normal((N, 5))
+        X = rng.standard_normal((N, Q))
+        Xv = np.full((N, Q), 0.25)
+        Z = X[:M].copy()
+        k1 = GPy.kern.RBF(Q, ARD=True)
+        k2 = GPy.kern.RBF(Q, ARD=True)
+
+        mrd = GPy.models.MRD([Y1, Y2], Q, X=X.copy(), X_variance=Xv.copy(), Z=Z.copy(), kernel=[k1.copy(), k2.copy()])
+        # Mutate shared X and Z directly (previously left child views stale)
+        X_new = X * 1.3 + 0.1
+        Xv_new = np.full((N, Q), 0.15)
+        Z_new = Z * 0.8
+        mrd.X.mean[:] = X_new
+        mrd.X.variance[:] = Xv_new
+        mrd.Z[:] = Z_new
+
+        b1 = GPy.models.BayesianGPLVM(Y1, Q, X=X_new.copy(), X_variance=Xv_new.copy(), Z=Z_new.copy(), kernel=k1.copy())
+        b2 = GPy.models.BayesianGPLVM(Y2, Q, X=X_new.copy(), X_variance=Xv_new.copy(), Z=Z_new.copy(), kernel=k2.copy())
+        kl = np.asarray(mrd.variational_prior.KL_divergence(mrd.X)).item()
+        expected = np.asarray(b1.log_likelihood()).item() + np.asarray(b2.log_likelihood()).item() + kl
+        np.testing.assert_allclose(np.asarray(mrd.log_likelihood()).item(), expected, rtol=1e-12, atol=1e-12)
+
+        # Also check when a child view is completely fixed and X changes via trigger_update
+        mrd.bgplvms[0].fix()
+        X_new2 = X_new * 0.7
+        mrd.X.mean[:] = X_new2
+        mrd.trigger_update()
+        b1_2 = GPy.models.BayesianGPLVM(
+            Y1, Q, X=X_new2.copy(), X_variance=Xv_new.copy(), Z=Z_new.copy(), kernel=k1.copy()
+        )
+        b2_2 = GPy.models.BayesianGPLVM(
+            Y2, Q, X=X_new2.copy(), X_variance=Xv_new.copy(), Z=Z_new.copy(), kernel=k2.copy()
+        )
+        kl2 = np.asarray(mrd.variational_prior.KL_divergence(mrd.X)).item()
+        expected2 = np.asarray(b1_2.log_likelihood()).item() + np.asarray(b2_2.log_likelihood()).item() + kl2
+        np.testing.assert_allclose(np.asarray(mrd.log_likelihood()).item(), expected2, rtol=1e-12, atol=1e-12)
+        assert mrd.checkgrad()
+
     def test_model_set_params(self):
         self.setup_method()
 

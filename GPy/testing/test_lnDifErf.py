@@ -2,7 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 import numpy as np
 import pytest
-from scipy.special import erf, erfcx
+from scipy.special import erf
 from ..kern.src.eq_ode1 import lnDifErf
 
 verbose = 0
@@ -91,35 +91,26 @@ class TestLnDifErf:
         assert np.all(np.isfinite(result))
 
     def test_lnDifErf_both_positive(self):
-        """Test lnDifErf when both arguments are positive."""
-        z1 = np.array([0.5, 1.0, 2.0])
-        z2 = np.array([1.0, 1.5, 2.5])
+        """Test lnDifErf when both arguments are positive (both z1 < z2 and z1 > z2)."""
+        z1 = np.array([0.3, 0.5, 1.0, 2.0, 1.2])
+        z2 = np.array([1.2, 1.0, 1.5, 2.5, 0.3])
 
         result = lnDifErf(z1, z2)
+        expected = np.log(np.abs(erf(z1) - erf(z2)))
 
-        # Should be finite
         assert np.all(np.isfinite(result))
-
-        # Verify against direct computation for a simple case
-        # For z1=0.5, z2=1.0, we can compute manually
-        # Use more robust computation to avoid numerical issues
-        diff = erfcx(1.0) - erfcx(0.5) * np.exp(1.0**2 - 0.5**2)
-        if diff > 0:
-            manual_result = np.log(diff) - 1.0**2
-            assert np.abs(result[0] - manual_result) < 1e-10
-        else:
-            # If manual computation fails, just check that result is finite
-            assert np.isfinite(result[0])
+        np.testing.assert_allclose(result, expected, rtol=1e-13, atol=1e-13)
 
     def test_lnDifErf_both_negative(self):
-        """Test lnDifErf when both arguments are negative."""
-        z1 = np.array([-0.5, -1.0, -2.0])
-        z2 = np.array([-1.0, -1.5, -2.5])
+        """Test lnDifErf when both arguments are negative (both z1 < z2 and z1 > z2)."""
+        z1 = np.array([-0.5, -1.0, -2.0, -1.2])
+        z2 = np.array([-1.0, -1.5, -2.5, -0.3])
 
         result = lnDifErf(z1, z2)
+        expected = np.log(np.abs(erf(z1) - erf(z2)))
 
-        # Should be finite
         assert np.all(np.isfinite(result))
+        np.testing.assert_allclose(result, expected, rtol=1e-13, atol=1e-13)
 
     def test_lnDifErf_edge_cases(self):
         """Test lnDifErf with edge cases."""
@@ -201,22 +192,17 @@ class TestLnDifErf:
         assert result.shape == z1.shape
 
     def test_lnDifErf_symmetry_properties(self):
-        """Test symmetry properties of lnDifErf."""
-        z1 = np.array([1.0, 2.0, 3.0])
-        z2 = np.array([0.5, 1.0, 1.5])
+        """Test symmetry properties of lnDifErf: log|erf(z1) - erf(z2)| is symmetric and even."""
+        z1 = np.array([1.0, 2.0, 3.0, 0.3, -1.2, -0.5, 0.0, 100.0])
+        z2 = np.array([0.5, 1.0, 1.5, 1.2, -0.3, 1.0, 0.7, 101.0])
 
         result1 = lnDifErf(z1, z2)
         result2 = lnDifErf(z2, z1)
+        result_neg = lnDifErf(-z1, -z2)
 
-        # Results should be different (not symmetric) but both finite
         assert np.all(np.isfinite(result1))
-        assert np.all(np.isfinite(result2))
-
-        # For different signs, they should be related
-        diff_signs = (z1 * z2) < 0
-        if np.any(diff_signs):
-            # For different signs, lnDifErf(z1, z2) = lnDifErf(z2, z1)
-            assert np.allclose(result1[diff_signs], result2[diff_signs])
+        np.testing.assert_allclose(result1, result2, rtol=1e-14, atol=1e-14)
+        np.testing.assert_allclose(result1, result_neg, rtol=1e-14, atol=1e-14)
 
     def test_lnDifErf_extreme_values(self):
         """Test lnDifErf with extreme values."""
@@ -271,40 +257,117 @@ class TestLnDifErf:
 
 
 def test_lnDifErf_manual_verification():
-    """Manual verification of lnDifErf with known values."""
-    # Test case 1: z1 = 0.5, z2 = 1.0 (both positive)
-    z1 = np.array([0.5])
-    z2 = np.array([1.0])
+    """Manual verification of lnDifErf with known values (scalar and array)."""
+    # Test case 1: 0 < z1 < z2 (regression for sign-clamping bug)
+    for z1_s, z2_s in [(0.3, 1.2), (1.2, 0.3), (-0.3, -1.2), (-1.2, -0.3), (0.5, 1.0), (-0.5, 1.0), (0.0, 0.8)]:
+        expected = np.log(np.abs(erf(z1_s) - erf(z2_s)))
+        np.testing.assert_allclose(lnDifErf(z1_s, z2_s), expected, rtol=1e-13, atol=1e-13)
+        np.testing.assert_allclose(lnDifErf(np.array([z1_s]), np.array([z2_s]))[0], expected, rtol=1e-13, atol=1e-13)
 
-    result = lnDifErf(z1, z2)
+    # Test case 2: z1 = z2 = 1.0 (equal)
+    assert lnDifErf(1.0, 1.0) == -np.inf
+    assert lnDifErf(np.array([1.0]), np.array([1.0]))[0] == -np.inf
 
-    # Manual computation using erfcx with safeguards
-    diff = erfcx(1.0) - erfcx(0.5) * np.exp(1.0**2 - 0.5**2)
-    if diff > 0:
-        manual = np.log(diff) - 1.0**2
-        assert np.abs(result[0] - manual) < 1e-10
-    else:
-        # If manual computation fails, just check that result is finite
-        assert np.isfinite(result[0])
 
-    # Test case 2: z1 = -0.5, z2 = 1.0 (different signs)
-    z1 = np.array([-0.5])
-    z2 = np.array([1.0])
+def test_eq_ode1_kfu_kdiag_and_gradients_against_quadrature():
+    """Regression test: EQ_ODE1 K_fu, Kdiag, and gradients match quadrature when 0 < z1 < z2."""
+    from scipy.integrate import dblquad, quad
+    from ..kern.src.eq_ode1 import EQ_ODE1
 
-    result = lnDifErf(z1, z2)
+    S, lengthscale, decay = 1.1, 1.4, 1.3
+    k = EQ_ODE1(
+        input_dim=2,
+        output_dim=1,
+        rank=1,
+        W=np.array([[S]]),
+        lengthscale=np.array([lengthscale]),
+        decay=np.array([decay]),
+    )
 
-    # Manual computation using erf
-    manual = np.log(np.abs(erf(-0.5) - erf(1.0)))
+    # z = 3.1 < t = 4.0 has z1 = (z - t)/l + B*l/2 = 0.267 > 0 and z2 = z/l + B*l/2 = 3.124 > z1
+    t_vals = [0.5, 2.0, 4.0]
+    z_vals = [0.2, 3.1, 4.8]
+    X_out = np.array([[t, 0.0] for t in t_vals])
+    X_lat = np.array([[z, 1.0] for z in z_vals])
 
-    assert np.abs(result[0] - manual) < 1e-10
+    K_fu = k.K(X_out, X_lat)
+    for i, t in enumerate(t_vals):
+        for j, z in enumerate(z_vals):
+            expected, _ = quad(
+                lambda tau, t=t, z=z: S * np.exp(-decay * (t - tau)) * np.exp(-(((tau - z) / lengthscale) ** 2)),
+                0.0,
+                t,
+            )
+            np.testing.assert_allclose(K_fu[i, j], expected, rtol=1e-12, atol=1e-12)
 
-    # Test case 3: z1 = z2 = 1.0 (equal)
-    z1 = np.array([1.0])
-    z2 = np.array([1.0])
+    K_diag = k.Kdiag(X_out)
+    for i, t in enumerate(t_vals):
+        expected, _ = dblquad(
+            lambda tau2, tau1, t=t: (
+                S**2
+                * np.exp(-decay * (t - tau1))
+                * np.exp(-decay * (t - tau2))
+                * np.exp(-(((tau1 - tau2) / lengthscale) ** 2))
+            ),
+            0.0,
+            t,
+            0.0,
+            t,
+        )
+        np.testing.assert_allclose(K_diag[i], expected, rtol=1e-10, atol=1e-10)
 
-    result = lnDifErf(z1, z2)
+    # Finite-difference checks for K_fu, Kdiag, and K_uf gradients
+    rng = np.random.default_rng(7)
+    dL_dKfu = rng.standard_normal(K_fu.shape)
+    dL_dKdiag = rng.standard_normal(K_diag.shape)
+    eps = 1e-6
 
-    assert result[0] == -np.inf
+    k.update_gradients_full(dL_dKfu, X_out, X_lat)
+    for param in (k.lengthscale, k.decay, k.W):
+        analytic = param.gradient.copy()
+        vals = param.values.copy()
+        numeric = np.zeros_like(analytic)
+        for idx in np.ndindex(vals.shape):
+            v = vals.copy()
+            v[idx] += eps
+            param[:] = v
+            fp = np.sum(dL_dKfu * k.K(X_out, X_lat))
+            v = vals.copy()
+            v[idx] -= eps
+            param[:] = v
+            fm = np.sum(dL_dKfu * k.K(X_out, X_lat))
+            param[:] = vals
+            numeric[idx] = (fp - fm) / (2 * eps)
+        np.testing.assert_allclose(analytic, numeric, rtol=1e-6, atol=1e-7)
+
+    k.update_gradients_diag(dL_dKdiag, X_out)
+    for param in (k.lengthscale, k.decay, k.W):
+        analytic = param.gradient.copy()
+        vals = param.values.copy()
+        numeric = np.zeros_like(analytic)
+        for idx in np.ndindex(vals.shape):
+            v = vals.copy()
+            v[idx] += eps
+            param[:] = v
+            fp = np.sum(dL_dKdiag * k.Kdiag(X_out))
+            v = vals.copy()
+            v[idx] -= eps
+            param[:] = v
+            fm = np.sum(dL_dKdiag * k.Kdiag(X_out))
+            param[:] = vals
+            numeric[idx] = (fp - fm) / (2 * eps)
+        np.testing.assert_allclose(analytic, numeric, rtol=1e-6, atol=1e-7)
+
+    dL_dKuf = dL_dKfu.T
+    gZ = k.gradients_X(dL_dKuf, X_lat, X_out)[:, 0]
+    num_gZ = np.zeros_like(gZ)
+    for j in range(X_lat.shape[0]):
+        Xp = X_lat.copy()
+        Xp[j, 0] += eps
+        Xm = X_lat.copy()
+        Xm[j, 0] -= eps
+        num_gZ[j] = (np.sum(dL_dKuf * k.K(Xp, X_out)) - np.sum(dL_dKuf * k.K(Xm, X_out))) / (2 * eps)
+    np.testing.assert_allclose(gZ, num_gZ, rtol=1e-6, atol=1e-7)
 
 
 if __name__ == "__main__":

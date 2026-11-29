@@ -1,7 +1,7 @@
 ---
 id: "2026-11-29_eq-ode1-lndiferf-sign-bug"
 title: "EQ_ODE1 lnDifErf has a sign error when 0 < z1 < z2, zeroing K_fu and Kdiag"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-11-29"
 last_updated: "2026-11-29"
@@ -63,9 +63,9 @@ In the same Phase 0 cross-check, `EQ_ODE2` agreed with the quadrature definition
 
 ## Acceptance Criteria
 
-- [ ] `lnDifErf(z1, z2)` handles \(0 < z_1 < z_2\) and \(z_1 < z_2 < 0\) without sign-clamping to `1e-300` (e.g. by ordering \(a = \max(z_1, z_2), b = \min(z_1, z_2)\) in the same-sign branches, or factoring out the smaller magnitude so the exponential argument is always \(\le 0\)).
-- [ ] `EQ_ODE1` `K_fu`, `Kdiag`, and parameter gradients match quadrature / finite differences across both \(z_1 < z_2\) and \(z_1 > z_2\), including \(z > t - B\ell^2/2\).
-- [ ] Unit tests cover `lnDifErf` for all sign and ordering combinations and `EQ_ODE1` against a quadrature reference.
+- [x] `lnDifErf(z1, z2)` handles \(0 < z_1 < z_2\) and \(z_1 < z_2 < 0\) without sign-clamping to `1e-300` (e.g. by ordering \(a = \max(z_1, z_2), b = \min(z_1, z_2)\) in the same-sign branches, or factoring out the smaller magnitude so the exponential argument is always \(\le 0\)).
+- [x] `EQ_ODE1` `K_fu`, `Kdiag`, and parameter gradients match quadrature / finite differences across both \(z_1 < z_2\) and \(z_1 > z_2\), including \(z > t - B\ell^2/2\).
+- [x] Unit tests cover `lnDifErf` for all sign and ordering combinations and `EQ_ODE1` against a quadrature reference.
 
 ## Implementation Notes
 
@@ -81,3 +81,6 @@ where \(a^2 - b^2 \le 0\) so the exponential never overflows and the difference 
 
 ### 2026-11-29
 Task created with Proposed status after discovering the bug during GPc CIP-0048 Phase 0.
+
+### 2026-11-29 (completed)
+Fixed `lnDifErf` in `GPy/kern/src/eq_ode1.py` by ordering `a = min(|z1|, |z2|)` and `b = max(|z1|, |z2|)` in the same-sign branch (using `erfcx` for `a >= 0.5` so `a^2 - b^2 < 0` and `erf(b) - erf(a)` for `a < 0.5`). Updated `GPy/testing/test_lnDifErf.py` with symmetry, all sign/ordering combinations, and `EQ_ODE1` `K_fu`/`Kdiag`/gradient checks against quadrature and finite differences. Also fixed `EQ_ODE2` critical damping (`C^2 == 4B`) NaN in `GPy/kern/src/eq_ode2.py` via 4-point symmetric Lagrange interpolation in `B` around `B_0 = C^2 / 4`, with quadrature and gradient tests in `GPy/testing/test_lfm_kernel.py`. Status updated to Completed.

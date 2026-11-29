@@ -8,7 +8,7 @@ group        symbol                      api    export     layer  internal      
 class        Cache_this                   no         5         2       104         3     114
 class        Cacher                       no         0         4        15         7      26
 class        ObsAr                       yes         1         2        12        26      41
-class        Param                       yes         3        15       202        12     232
+class        Param                       yes         3        16       202        12     233
 class        Parameterized               yes         3        10        12         0      25
 class        ParametersChangedMeta        no         0         1         2         0       3
 class        ParamzModel                  no         0         0         2         0       2
@@ -23,8 +23,8 @@ notification _trigger_params_changed      no         0         0         1      
 notification add_observer                 no         0         1         1         1       3
 notification parameters_changed           no         0         1        58         9      68
 notification remove_observer              no         0         2         1         0       3
-vendor       paramz                      yes         0        14         0         4      18
-total                                               16        65       426        69     576
+vendor       paramz                      yes         0        17         0         4      21
+total                                               16        69       426        69     580
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -52,7 +52,7 @@ GPy/kern/src/psi_comp/__init__.py:65  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:101  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:126  Cache_this  (class, name)
 
-[layer] 65 uses
+[layer] 69 uses
 GPy/core/parameterization/__init__.py:19  Param  (class, import)
 GPy/core/parameterization/__init__.py:20  Parameterized  (class, import)
 GPy/core/parameterization/__init__.py:24  Cache_this  (class, import)
@@ -79,12 +79,16 @@ GPy/core/parameterization/param.py:4  Param  (class, import)
 GPy/core/parameterization/param.py:4  paramz  (vendor, import)
 GPy/core/parameterization/param.py:8  Param  (class, definition)
 GPy/core/parameterization/param.py:8  Param  (class, name)
+GPy/core/parameterization/parameter_tree.py:28  Param  (class, import)
+GPy/core/parameterization/parameter_tree.py:28  paramz  (vendor, import)
+GPy/core/parameterization/parameter_tree.py:29  paramz  (vendor, import)
+GPy/core/parameterization/parameter_tree.py:30  paramz  (vendor, import)
 GPy/core/parameterization/parameterized.py:4  Parameterized  (class, import)
 GPy/core/parameterization/parameterized.py:4  paramz  (vendor, import)
-GPy/core/parameterization/parameterized.py:12  Parameterized  (class, definition)
-GPy/core/parameterization/parameterized.py:12  Parameterized  (class, name)
-GPy/core/parameterization/parameterized.py:66  parameters_changed  (notification, definition)
-GPy/core/parameterization/parameterized.py:71  Parameterized  (class, name)
+GPy/core/parameterization/parameterized.py:13  Parameterized  (class, definition)
+GPy/core/parameterization/parameterized.py:13  Parameterized  (class, name)
+GPy/core/parameterization/parameterized.py:67  parameters_changed  (notification, definition)
+GPy/core/parameterization/parameterized.py:72  Parameterized  (class, name)
 GPy/core/parameterization/priorizable.py:4  paramz  (vendor, import)
 GPy/core/parameterization/priorizable.py:5  paramz  (vendor, import)
 GPy/core/parameterization/priorizable.py:13  paramz  (vendor, import)
@@ -136,8 +140,8 @@ GPy/core/gp.py:801  parameters_changed  (notification, attribute)
 GPy/core/gp_grid.py:60  parameters_changed  (notification, definition)
 GPy/core/mapping.py:5  Parameterized  (class, import)
 GPy/core/mapping.py:8  Parameterized  (class, name)
-GPy/core/model.py:4  ParamzModel  (class, import)
-GPy/core/model.py:14  ParamzModel  (class, name)
+GPy/core/model.py:5  ParamzModel  (class, import)
+GPy/core/model.py:15  ParamzModel  (class, name)
 GPy/core/sparse_gp.py:6  Param  (class, import)
 GPy/core/sparse_gp.py:66  Param  (class, name)
 GPy/core/sparse_gp.py:96  Param  (class, name)

@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.16.0 (2026-11-29)
+## v1.16.0rc1 (2026-11-29)
 * release: compatible maintenance line (`release/1.16`) — retains Cython extensions and the external `paramz` dependency; Cython removal, `paramz` removal, and JAX/pytree work continue on `main` for future 1.20 ([Discussion #1321](https://github.com/SheffieldML/GPy/discussions/1321))
 * inference: add opt-in `sparse_linalg` option (`"lq"` | `"stable"` | `"legacy"`) on VarDTC and FITC with Seeger LQ math; default remains `"stable"` for 1.15 compatibility (CIP-0013 / REQ-0004, #1320)
 * inference: add `GPy.inference.hyperparameters.INLAHyperparameters` for INLA-style hyperparameter integration (grid and skew-aware importance sampling) with user guide in `doc/source/tuto_hyperparameter_integration.rst` (CIP-0015)

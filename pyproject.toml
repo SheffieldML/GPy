@@ -1,6 +1,6 @@
 [project]
 name = "gpy"
-version = "1.16.0"
+version = "1.16.0rc1"
 description = "The Gaussian Process Toolbox"
 authors = [{ name = "GPy Authors", email = "gpy.authors@gmail.com" }]
 # soupsieve 4.x (GHSA-mmhr-3c5m-f64f) requires Python >=3.11.5. Older 3.11

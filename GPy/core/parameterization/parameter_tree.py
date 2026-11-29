@@ -181,7 +181,19 @@ class ParameterTree:
     restores the tree exactly.
     """
 
-    __slots__ = ("_root", "_leaves", "_aliases", "_owner", "_owned", "_effective")
+    __slots__ = (
+        "_root",
+        "_leaves",
+        "_aliases",
+        "_owner",
+        "_owned",
+        "_effective",
+        "_n_owned",
+        "_gather",
+        "_identity",
+        "_free_index",
+        "_plan",
+    )
 
     def __init__(self, root: Node, aliases: Optional[Mapping[str, str]] = None):
         self._root = root
@@ -203,6 +215,44 @@ class ParameterTree:
             }
         )
         self._effective = self._build_effective()
+        self._build_gradient_plan()
+
+    def _build_gradient_plan(self) -> None:
+        """Precompute the index structure of :meth:`transform_gradients`.
+
+        The tree is immutable, so the offsets, the owner-sum map, the free
+        entries and each transform's targets are fixed once. Calling
+        ``transform_gradients`` then does no per-call index construction.
+        """
+        owned_start = {}
+        total = 0
+        for position in self._owned:
+            owned_start[position] = total
+            total += self._leaves[position].size
+        self._n_owned = total
+        if self._leaves:
+            gather = np.concatenate(
+                [
+                    owned_start[owner] + np.arange(leaf.size)
+                    for owner, leaf in zip(self._owner, self._leaves, strict=True)
+                ]
+            ).astype(np.intp)
+        else:
+            gather = np.zeros(0, dtype=np.intp)
+        self._gather = _readonly(gather)
+        self._identity = bool(gather.size == total and np.array_equal(gather, np.arange(total)))
+        plan = []
+        free_parts = []
+        for position in self._owned:
+            leaf = self._effective[position]
+            start = owned_start[position]
+            free_parts.append(~np.asarray(leaf.fixed, dtype=bool))
+            for transformation, indices in leaf.transforms:
+                targets = start + np.arange(leaf.size)[indices]
+                plan.append((_readonly(targets), transformation, leaf.values[indices]))
+        free = np.concatenate(free_parts) if free_parts else np.zeros(0, dtype=bool)
+        self._free_index = _readonly(np.flatnonzero(free))
+        self._plan = tuple(plan)
 
     def _build_effective(self) -> tuple:
         """Each leaf as the optimiser sees it: owner's values and constraints, group's fixed mask."""
@@ -383,22 +433,17 @@ class ParameterTree:
         paramz's ``_transform_gradients`` does. Fixed entries are then dropped.
         The input is not modified.
         """
-        segments = self.split(gradient)
-        summed = {}
-        for position, segment in enumerate(segments):
-            owner = self._owner[position]
-            contribution = np.array(segment, dtype=np.float64, copy=True)
-            summed[owner] = contribution if owner not in summed else summed[owner] + contribution
-        parts = []
-        for position in self._owned:
-            leaf = self._effective[position]
-            scaled = summed[position]
-            for transformation, indices in leaf.transforms:
-                scaled[indices] = transformation.gradfactor(leaf.values[indices], scaled[indices])
-            parts.append(scaled)
-        if not parts:
-            return np.zeros(0)
-        return np.concatenate(parts)[self._free_mask()]
+        gradient = np.asarray(gradient, dtype=np.float64)
+        if gradient.shape != (self.size,):
+            raise ValueError(f"expected a vector of length {self.size}, got shape {gradient.shape}")
+        if self._identity:
+            # No ties: every entry is its own owner's, so no summation is needed.
+            owned = np.array(gradient, dtype=np.float64, copy=True)
+        else:
+            owned = np.bincount(self._gather, weights=gradient, minlength=self._n_owned)
+        for targets, transformation, values in self._plan:
+            owned[targets] = transformation.gradfactor(values, owned[targets])
+        return owned[self._free_index]
 
     def tie_to(self, name: str, target: str) -> "ParameterTree":
         """A new tree in which ``name`` joins the group of ``target``.

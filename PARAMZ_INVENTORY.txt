@@ -23,8 +23,8 @@ notification _trigger_params_changed      no         0         0         1      
 notification add_observer                 no         0         1         1         1       3
 notification parameters_changed           no         0         1        58         9      68
 notification remove_observer              no         0         2         1         0       3
-vendor       paramz                      yes         0        17         0         4      21
-total                                               16        71       426        69     582
+vendor       paramz                      yes         0        17         2         4      23
+total                                               16        71       428        69     584
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -125,7 +125,7 @@ GPy/core/parameterization/variational.py:224  _parent_index_  (index, attribute)
 GPy/core/parameterization/variational.py:225  _parent_index_  (index, attribute)
 GPy/core/parameterization/variational.py:226  _parent_index_  (index, attribute)
 
-[internal] 426 uses
+[internal] 428 uses
 GPy/core/gp.py:13  ObsAr  (class, import)
 GPy/core/gp.py:14  Param  (class, import)
 GPy/core/gp.py:24  ObsAr  (class, name)
@@ -551,6 +551,8 @@ GPy/util/warping_functions.py:5  Parameterized  (class, import)
 GPy/util/warping_functions.py:9  Parameterized  (class, name)
 GPy/util/warping_functions.py:112  Param  (class, name)
 GPy/util/warping_functions.py:114  Param  (class, name)
+scripts/optimiser_call_bench.py:61  paramz  (vendor, definition)
+scripts/optimiser_call_bench.py:74  paramz  (vendor, name)
 scripts/repro_param_array_save_load.py:99  _trigger_params_changed  (notification, attribute)
 
 [test] 69 uses

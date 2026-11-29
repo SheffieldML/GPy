@@ -98,8 +98,7 @@ def measure(m, calls=200, rounds=25):
 
 def summarise(times):
     ratios = {
-        name: [t / p for t, p in zip(times[name], times["paramz"])]
-        for name in times if name != "paramz"
+        name: [t / p for t, p in zip(times[name], times["paramz"], strict=True)] for name in times if name != "paramz"
     }
     print(f"  paramz median: {statistics.median(times['paramz']):8.1f} us per call")
     for name, values in ratios.items():
@@ -144,8 +143,10 @@ def transform_cost(m, rounds=25, calls=500):
 
 
 def main():
-    for label, make in [("30-point GP (RBF + White, 4 parameters)", _gp_model),
-                        ("200-point sparse GP (10 inducing points)", _sparse_model)]:
+    for label, make in [
+        ("30-point GP (RBF + White, 4 parameters)", _gp_model),
+        ("200-point sparse GP (10 inducing points)", _sparse_model),
+    ]:
         print(label)
         m = make()
         times = measure(m)

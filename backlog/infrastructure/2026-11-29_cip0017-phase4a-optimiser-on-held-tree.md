@@ -1,7 +1,7 @@
 ---
 id: 2026-11-29_cip0017-phase4a-optimiser-on-held-tree
 title: "CIP-0017 Phase 4a: hold the tree as model state; optimiser on the tree"
-status: Ready
+status: In Progress
 priority: Medium
 created: "2026-11-29"
 last_updated: "2026-11-29"
@@ -43,3 +43,7 @@ Phase 4 decisions 1 and 2 of CIP-0017 apply. The invalidation hook is the design
 ### 2026-11-29
 
 Created Ready when CIP-0017 Phase 4 was split into tasks 4a to 4e.
+
+### 2026-11-29 (step 1: cheaper transform)
+
+Benchmark stabilised: whole-call timings drift 10% to 50% between runs, so the bar is judged on the isolated transform cost (`scripts/optimiser_call_bench.py`, committed `61e317d9`). Before precomputation the held tree added about 36 us (GP, 1.25% of a call) and 35 us (sparse, 0.89%). `ParameterTree` now precomputes its gradient index plan in `__init__`, which brings the added cost to about 7 us and 8 us. Still to do: refresh held values on each optimiser write, invalidation on mutation, wiring into `Model._objective_grads`, whole-call bench, full suite in check mode, inventory review.

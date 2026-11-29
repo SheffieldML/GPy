@@ -348,7 +348,7 @@ GPy.core.Model.log_likelihood(self)  # defined on Model
 GPy.core.Model.objective_function(self)  # defined on Model
 GPy.core.Model.checkgrad(self, verbose=0, step=1e-06, tolerance=0.001, df_tolerance=1e-12)  # defined on Gradcheckable
 GPy.core.Model.randomize(self, rand_gen=None, *args, **kwargs)  # defined on Model
-GPy.core.Model.set_prior(self, prior, warning=True)  # defined on Priorizable
+GPy.core.Model.set_prior(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
 GPy.core.GP.predict(self, Xnew, full_cov=False, Y_metadata=None, kern=None, likelihood=None, include_likelihood=True)  # defined on GP
 GPy.core.GP.predict_noiseless(self, Xnew, full_cov=False, Y_metadata=None, kern=None)  # defined on GP
 GPy.core.GP.predict_quantiles(self, X, quantiles=(2.5, 97.5), Y_metadata=None, kern=None, likelihood=None)  # defined on GP
@@ -363,16 +363,16 @@ GPy.core.GP.load_model(output_filename, data=None)  # defined on Model
 GPy.core.GP.set_XY(self, X=None, Y=None, Y_metadata=None)  # defined on GP
 GPy.core.GP.set_X(self, X)  # defined on GP
 GPy.core.GP.set_Y(self, Y)  # defined on GP
-GPy.core.Parameterized.constrain(self, transform, warning=True, trigger_parent=True)  # defined on Constrainable
-GPy.core.Parameterized.constrain_positive(self, warning=True, trigger_parent=True)  # defined on Constrainable
-GPy.core.Parameterized.constrain_negative(self, warning=True, trigger_parent=True)  # defined on Constrainable
-GPy.core.Parameterized.constrain_bounded(self, lower, upper, warning=True, trigger_parent=True)  # defined on Constrainable
-GPy.core.Parameterized.constrain_fixed(self, value=None, warning=True, trigger_parent=True)  # defined on Constrainable
-GPy.core.Parameterized.fix(self, value=None, warning=True, trigger_parent=True)  # defined on Constrainable
-GPy.core.Parameterized.unfix(self)  # defined on Constrainable
-GPy.core.Parameterized.unconstrain(self, *transforms)  # defined on Constrainable
-GPy.core.Parameterized.set_prior(self, prior, warning=True)  # defined on Priorizable
-GPy.core.Parameterized.unset_priors(self, *priors)  # defined on Priorizable
+GPy.core.Parameterized.constrain(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.constrain_positive(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.constrain_negative(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.constrain_bounded(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.constrain_fixed(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.fix(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.unfix(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.unconstrain(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.set_prior(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
+GPy.core.Parameterized.unset_priors(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
 GPy.core.Parameterized.parameter_names(self, add_self=False, adjust_for_printing=False, recursive=True, intermediate=False)  # defined on OptimizationHandlable
 GPy.core.Parameterized.__getitem__(self, name, paramlist=None)  # defined on Parameterized
 GPy.core.Parameterized.__setitem__(self, name, value, paramlist=None)  # defined on Parameterized

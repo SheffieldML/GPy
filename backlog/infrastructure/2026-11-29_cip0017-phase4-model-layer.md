@@ -46,3 +46,7 @@ Created Ready when CIP-0017 was accepted. Blocked on decisions recorded in Phase
 ### 2026-11-29 (later)
 
 Decisions recorded in CIP-0017; task is no longer blocked.
+
+### 2026-11-29 (split)
+
+Split into tasks 4a to 4e, done in order, with a speed bar of within 2% of paramz (CIP-0017 Phase 4 decisions 4 and 5). This umbrella task stays open until all five are complete.

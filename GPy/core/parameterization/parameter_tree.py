@@ -193,6 +193,7 @@ class ParameterTree:
         "_identity",
         "_free_index",
         "_plan",
+        "_stored_values",
     )
 
     def __init__(self, root: Node, aliases: Optional[Mapping[str, str]] = None):
@@ -224,6 +225,10 @@ class ParameterTree:
         entries and each transform's targets are fixed once. Calling
         ``transform_gradients`` then does no per-call index construction.
         """
+        offsets = np.cumsum([0] + [leaf.size for leaf in self._leaves]).astype(np.intp)
+        self._stored_values = _readonly(
+            np.concatenate([leaf.values for leaf in self._leaves]) if self._leaves else np.zeros(0)
+        )
         owned_start = {}
         total = 0
         for position in self._owned:
@@ -241,6 +246,14 @@ class ParameterTree:
             gather = np.zeros(0, dtype=np.intp)
         self._gather = _readonly(gather)
         self._identity = bool(gather.size == total and np.array_equal(gather, np.arange(total)))
+        # Position in the stored vector of each owned entry, in owned order.
+        owned_source = (
+            np.concatenate(
+                [offsets[position] + np.arange(self._leaves[position].size) for position in self._owned]
+            ).astype(np.intp)
+            if self._owned
+            else np.zeros(0, dtype=np.intp)
+        )
         plan = []
         free_parts = []
         for position in self._owned:
@@ -249,7 +262,7 @@ class ParameterTree:
             free_parts.append(~np.asarray(leaf.fixed, dtype=bool))
             for transformation, indices in leaf.transforms:
                 targets = start + np.arange(leaf.size)[indices]
-                plan.append((_readonly(targets), transformation, leaf.values[indices]))
+                plan.append((_readonly(targets), transformation, _readonly(owned_source[targets])))
         free = np.concatenate(free_parts) if free_parts else np.zeros(0, dtype=bool)
         self._free_index = _readonly(np.flatnonzero(free))
         self._plan = tuple(plan)
@@ -423,7 +436,7 @@ class ParameterTree:
         bounds = np.cumsum([0] + [leaf.size for leaf in self._leaves])
         return tuple(flat[start:stop] for start, stop in zip(bounds[:-1], bounds[1:], strict=True))
 
-    def transform_gradients(self, gradient) -> np.ndarray:
+    def transform_gradients(self, gradient, values=None) -> np.ndarray:
         """Chain rule from constrained-space gradients to the optimiser vector.
 
         ``gradient`` holds dL/d(value) for every stored entry, fixed ones and
@@ -432,17 +445,28 @@ class ParameterTree:
         owner, the constraint's ``gradfactor`` scales the entries it covers, as
         paramz's ``_transform_gradients`` does. Fixed entries are then dropped.
         The input is not modified.
+
+        ``values`` are the constrained values in leaf order, as the model's
+        ``param_array`` holds them. ``None`` uses the values the tree was built
+        with. Passing the live values lets a held tree serve every optimiser
+        call: values change on each write, structure does not.
         """
         gradient = np.asarray(gradient, dtype=np.float64)
         if gradient.shape != (self.size,):
             raise ValueError(f"expected a vector of length {self.size}, got shape {gradient.shape}")
+        if values is None:
+            values = self._stored_values
+        else:
+            values = np.asarray(values, dtype=np.float64)
+            if values.shape != (self.size,):
+                raise ValueError(f"expected values of length {self.size}, got shape {values.shape}")
         if self._identity:
             # No ties: every entry is its own owner's, so no summation is needed.
             owned = np.array(gradient, dtype=np.float64, copy=True)
         else:
             owned = np.bincount(self._gather, weights=gradient, minlength=self._n_owned)
-        for targets, transformation, values in self._plan:
-            owned[targets] = transformation.gradfactor(values, owned[targets])
+        for targets, transformation, sources in self._plan:
+            owned[targets] = transformation.gradfactor(values[sources], owned[targets])
         return owned[self._free_index]
 
     def tie_to(self, name: str, target: str) -> "ParameterTree":
@@ -503,36 +527,120 @@ class ParameterTree:
 
         return ParameterTree(_map_leaves(self._root, update), dict(self._aliases))
 
-    # CIP-0017 Phase 1: when set, every read of ``optimizer_array`` is compared with
 
-
-# the parameter tree, bit-for-bit. Enabled in the test suite via the environment.
+# CIP-0017 Phase 1: when set, every read of ``optimizer_array`` is compared with
+# the parameter tree, bit-for-bit, and every optimiser gradient transform with
+# paramz's. Enabled in the test suite via the environment.
 CHECK_PARAMETER_TREE = os.environ.get("GPY_CHECK_PARAMETER_TREE", "") == "1"
 
 _PARAMZ_OPTIMIZER_ARRAY = OptimizationHandlable.optimizer_array
-# Reference for the Phase 2 tests. The optimiser still calls paramz's method until
-# Phase 4, because building a tree per call slows small models (see the CIP).
+# paramz's gradient transform, kept as the reference for the tree's (check mode and
+# sub-objects that are not the root model).
 _PARAMZ_TRANSFORM_GRADIENTS = OptimizationHandlable._transform_gradients
 
+# Attributes stored in a root object's ``__dict__``.
+_HELD_TREE = "_held_parameter_tree_"
+_WRITING_OPTIMIZER_ARRAY = "_writing_optimizer_array_"
 
-class ParameterTreeMixin:
-    """Adds a cached :attr:`parameter_tree` to paramz models and parameterized objects.
 
-    Place this first in the bases, so that its ``optimizer_array`` property
-    takes precedence over paramz's. The tree is built on each access; see
-    :attr:`parameter_tree`.
+def _held_root(obj):
+    """The root of ``obj``'s paramz hierarchy: the object that holds the tree."""
+    root = getattr(obj, "_highest_parent_", None)
+    return obj if root is None else root
+
+
+class ParameterTreeInvalidation:
+    """Drops the root's held parameter tree when a mutation may change its structure.
+
+    The held tree depends on constraints, fixes, priors and the parameter layout,
+    but not on values. Each method below drops the held tree and then calls paramz.
+    Optimiser writes are exempt, as they change values only (see
+    :meth:`ParameterTreeMixin.optimizer_array`). Check mode catches a mutation
+    that is missed: the held transform then disagrees with paramz's.
+    """
+
+    def _drop_held_parameter_tree(self):
+        root = _held_root(self)
+        if root.__dict__.get(_WRITING_OPTIMIZER_ARRAY):
+            return
+        root.__dict__.pop(_HELD_TREE, None)
+
+
+_STRUCTURE_MUTATORS = (
+    "trigger_update",
+    "constrain",
+    "unconstrain",
+    "constrain_fixed",
+    "unconstrain_fixed",
+    "constrain_positive",
+    "constrain_negative",
+    "constrain_bounded",
+    "unconstrain_positive",
+    "unconstrain_negative",
+    "unconstrain_bounded",
+    "fix",
+    "unfix",
+    "set_prior",
+    "unset_priors",
+)
+
+
+def _mutator(name):
+    def method(self, *args, **kwargs):
+        self._drop_held_parameter_tree()
+        return getattr(super(ParameterTreeInvalidation, self), name)(*args, **kwargs)
+
+    method.__name__ = name
+    method.__doc__ = f"Drop the held parameter tree, then call paramz's ``{name}``."
+    return method
+
+
+for _name in _STRUCTURE_MUTATORS:
+    setattr(ParameterTreeInvalidation, _name, _mutator(_name))
+
+
+class ParameterTreeMixin(ParameterTreeInvalidation):
+    """Adds the parameter tree to paramz models and parameterized objects.
+
+    Place this first in the bases, so that its ``optimizer_array`` and
+    ``_transform_gradients`` take precedence over paramz's.
+
+    The root object holds one tree, built on first use and dropped by any
+    structural mutation (see :class:`ParameterTreeInvalidation`). The optimiser's
+    gradient transform reads the live ``param_array`` values, so optimiser writes
+    do not rebuild the tree.
     """
 
     @property
     def parameter_tree(self) -> ParameterTree:
         """A fresh snapshot of this object's parameters.
 
-        Not cached. ``_cache_version`` is not a sound cache key: GP and sparse GP
-        override ``parameters_changed`` without calling ``super``, so the version
-        does not move when their parameters change. The facade benchmark
+        Not held. Use the optimiser path (``_transform_gradients``) for repeated
+        work: it reuses the held tree. The facade benchmark
         (``scripts/parameter_tree_facade_bench.py``) measures the cost of building.
         """
         return ParameterTree.from_model(self)
+
+    def _held_parameter_tree(self) -> ParameterTree:
+        """The root's held tree, built from the current structure if it is not held."""
+        root = _held_root(self)
+        tree = root.__dict__.get(_HELD_TREE)
+        if tree is None:
+            tree = ParameterTree.from_model(root)
+            root.__dict__[_HELD_TREE] = tree
+        return tree
+
+    def link_parameter(self, *args, **kwargs):
+        self._drop_held_parameter_tree()
+        return super().link_parameter(*args, **kwargs)
+
+    def link_parameters(self, *args, **kwargs):
+        self._drop_held_parameter_tree()
+        return super().link_parameters(*args, **kwargs)
+
+    def unlink_parameter(self, *args, **kwargs):
+        self._drop_held_parameter_tree()
+        return super().unlink_parameter(*args, **kwargs)
 
     @property
     def optimizer_array(self):
@@ -549,4 +657,30 @@ class ParameterTreeMixin:
 
     @optimizer_array.setter
     def optimizer_array(self, p):
-        _PARAMZ_OPTIMIZER_ARRAY.fset(self, p)
+        # An optimiser write changes values, not structure: flag it so the
+        # triggered updates keep the held tree.
+        root = _held_root(self)
+        previous = root.__dict__.get(_WRITING_OPTIMIZER_ARRAY, False)
+        root.__dict__[_WRITING_OPTIMIZER_ARRAY] = True
+        try:
+            _PARAMZ_OPTIMIZER_ARRAY.fset(self, p)
+        finally:
+            root.__dict__[_WRITING_OPTIMIZER_ARRAY] = previous
+
+    def _transform_gradients(self, g):
+        """The optimiser's chain rule: from the held tree for the root model.
+
+        Sub-objects keep paramz's method. In check mode the result is compared
+        bit-for-bit with paramz's.
+        """
+        if _held_root(self) is not self:
+            return _PARAMZ_TRANSFORM_GRADIENTS(self, g)
+        held = self._held_parameter_tree().transform_gradients(g, values=self.param_array)
+        if CHECK_PARAMETER_TREE:
+            expected = _PARAMZ_TRANSFORM_GRADIENTS(self, np.array(g, dtype=np.float64, copy=True))
+            if np.asarray(expected).tobytes() != held.tobytes():
+                raise AssertionError(
+                    f"held parameter tree disagrees with paramz's gradient transform on "
+                    f"{self.hierarchy_name()}: {expected!r} != {held!r}"
+                )
+        return held

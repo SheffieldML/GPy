@@ -8,7 +8,7 @@ group        symbol                      api    export     layer  internal      
 class        Cache_this                   no         5         2       104         3     114
 class        Cacher                       no         0         4        15         7      26
 class        ObsAr                       yes         1         2        12        26      41
-class        Param                       yes         3        16       202        12     233
+class        Param                       yes         3        16       202        13     234
 class        Parameterized               yes         3        10        12         0      25
 class        ParametersChangedMeta        no         0         1         2         0       3
 class        ParamzModel                  no         0         0         2         0       2
@@ -24,7 +24,7 @@ notification add_observer                 no         0         1         1      
 notification parameters_changed           no         0         1        58         9      68
 notification remove_observer              no         0         2         1         0       3
 vendor       paramz                      yes         0        17         2         4      23
-total                                               16        71       428        69     584
+total                                               16        71       428        70     585
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -77,8 +77,8 @@ GPy/core/parameterization/observable_array.py:11  ObsAr  (class, import)
 GPy/core/parameterization/observable_array.py:11  paramz  (vendor, import)
 GPy/core/parameterization/param.py:4  Param  (class, import)
 GPy/core/parameterization/param.py:4  paramz  (vendor, import)
-GPy/core/parameterization/param.py:8  Param  (class, definition)
-GPy/core/parameterization/param.py:8  Param  (class, name)
+GPy/core/parameterization/param.py:9  Param  (class, definition)
+GPy/core/parameterization/param.py:9  Param  (class, name)
 GPy/core/parameterization/parameter_tree.py:31  Param  (class, import)
 GPy/core/parameterization/parameter_tree.py:31  paramz  (vendor, import)
 GPy/core/parameterization/parameter_tree.py:32  paramz  (vendor, import)
@@ -551,11 +551,12 @@ GPy/util/warping_functions.py:5  Parameterized  (class, import)
 GPy/util/warping_functions.py:9  Parameterized  (class, name)
 GPy/util/warping_functions.py:112  Param  (class, name)
 GPy/util/warping_functions.py:114  Param  (class, name)
-scripts/optimiser_call_bench.py:61  paramz  (vendor, definition)
-scripts/optimiser_call_bench.py:74  paramz  (vendor, name)
+scripts/optimiser_call_bench.py:62  paramz  (vendor, definition)
+scripts/optimiser_call_bench.py:77  paramz  (vendor, name)
 scripts/repro_param_array_save_load.py:99  _trigger_params_changed  (notification, attribute)
 
-[test] 69 uses
+[test] 70 uses
+GPy/testing/test_cip0017_held_tree.py:105  Param  (class, attribute)
 GPy/testing/test_gp.py:79  Param  (class, import)
 GPy/testing/test_gp.py:87  Param  (class, name)
 GPy/testing/test_gp.py:155  _trigger_params_changed  (notification, attribute)

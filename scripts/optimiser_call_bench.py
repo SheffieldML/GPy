@@ -14,12 +14,12 @@ only meaningful when the spread is well below the bar.
 
 Variants, each one optimiser call at the point ``x``:
 
-* ``paramz``: ``m._objective_grads(x)``, as the optimiser calls it today.
-* ``held``: the same, with paramz's ``_transform_gradients`` replaced by
-  ``ParameterTree.transform_gradients`` on a tree built once (Phase 4a's cost
-  model: the tree is held, not rebuilt per call).
+* ``paramz``: one optimiser call with paramz's own ``_transform_gradients``
+  (the baseline the bar is measured against).
+* ``held``: ``m._objective_grads(x)``, the optimiser's path now: the root's held
+  tree transforms the gradient, reading the live values.
 * ``fresh``: as ``held``, but the tree is rebuilt from the model on every call
-  (the Phase 2 routing, kept for comparison).
+  (the Phase 2 routing, kept as the cost of not holding the tree).
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ import time
 import numpy as np
 
 import GPy
-from GPy.core.parameterization.parameter_tree import ParameterTree
+from GPy.core.parameterization.parameter_tree import ParameterTree, _PARAMZ_TRANSFORM_GRADIENTS
 
 
 def _gp_model(seed=0, n=30):
@@ -55,28 +55,30 @@ def _sparse_model(seed=1, n=200, M=10):
     return m
 
 
-def _variants(m, held):
+def _variants(m):
     x = m.optimizer_array.copy()
+    buf = np.empty(m.param_array.size)
 
     def paramz():
-        m._objective_grads(x)
-
-    def held_call():
         m.optimizer_array = x
         m.objective_function()
-        held.transform_gradients(m.objective_function_gradients())
+        # paramz's transform works in place, so the gradient is copied first.
+        np.copyto(buf, m.objective_function_gradients())
+        _PARAMZ_TRANSFORM_GRADIENTS(m, buf)
+
+    def held_call():
+        m._objective_grads(x)
 
     def fresh_call():
         m.optimizer_array = x
         m.objective_function()
-        ParameterTree.from_model(m).transform_gradients(m.objective_function_gradients())
+        ParameterTree.from_model(m).transform_gradients(m.objective_function_gradients(), values=m.param_array)
 
     return {"paramz": paramz, "held": held_call, "fresh": fresh_call}
 
 
 def measure(m, calls=200, rounds=25):
-    held = ParameterTree.from_model(m)
-    variants = _variants(m, held)
+    variants = _variants(m)
     for fn in variants.values():  # warm up
         for _ in range(20):
             fn()
@@ -118,11 +120,12 @@ def transform_cost(m, rounds=25, calls=500):
     the minimum over rounds is reported (the least-disturbed estimate). The
     overhead is the added transform time divided by paramz's median whole call.
     """
-    held = ParameterTree.from_model(m)
+    held = m._held_parameter_tree()
     x = m.optimizer_array.copy()
     m.optimizer_array = x
     m.objective_function()
     g = m.objective_function_gradients().copy()
+    buf = np.empty_like(g)
     paramz_t, held_t = [], []
     gc_was_enabled = gc.isenabled()
     gc.disable()
@@ -130,11 +133,12 @@ def transform_cost(m, rounds=25, calls=500):
         for _ in range(rounds):
             start = time.perf_counter_ns()
             for _ in range(calls):
-                m._transform_gradients(g)
+                np.copyto(buf, g)
+                _PARAMZ_TRANSFORM_GRADIENTS(m, buf)
             paramz_t.append((time.perf_counter_ns() - start) / calls / 1e3)
             start = time.perf_counter_ns()
             for _ in range(calls):
-                held.transform_gradients(g)
+                held.transform_gradients(g, values=m.param_array)
             held_t.append((time.perf_counter_ns() - start) / calls / 1e3)
     finally:
         if gc_was_enabled:

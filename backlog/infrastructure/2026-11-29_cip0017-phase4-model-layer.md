@@ -27,11 +27,11 @@ tags:
 
 - [ ] Full suite green
 - [ ] JAX `grad` of the log likelihood with respect to the tree matches hand gradients for the exact and sparse models (gated on JAX)
-- [ ] Decisions on `messages=True`, `parameters_changed` and `Cache_this` recorded in the CIP
+- [x] Decisions on `messages=True`, `parameters_changed` and `Cache_this` recorded in the CIP
 
 ## Implementation Notes
 
-Needs the three decisions in CIP-0017 Phase 0 results before work starts.
+The three decisions are recorded in CIP-0017 Phase 4 decisions: callback for `messages=True`, `parameters_changed` kept as the hook, `Cache_this` in scope.
 
 ## Related
 
@@ -42,3 +42,7 @@ Needs the three decisions in CIP-0017 Phase 0 results before work starts.
 ### 2026-11-29
 
 Created Ready when CIP-0017 was accepted. Blocked on decisions recorded in Phase 0 results.
+
+### 2026-11-29 (later)
+
+Decisions recorded in CIP-0017; task is no longer blocked.

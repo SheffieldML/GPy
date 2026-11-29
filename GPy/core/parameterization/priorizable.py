@@ -35,9 +35,19 @@ class Priorizable(Parameterizable):
         from .domains import _REAL, _POSITIVE, _NEGATIVE
 
         if prior.domain is _POSITIVE:
-            self.constrain_positive(warning)
+            rav_i = self._raveled_index()
+            if not all(
+                any(isinstance(c, Transformation) and c.domain is _POSITIVE for c in con)
+                for con in self.constraints.properties_for(rav_i)
+            ):
+                self.constrain_positive(warning)
         elif prior.domain is _NEGATIVE:
-            self.constrain_negative(warning)
+            rav_i = self._raveled_index()
+            if not all(
+                any(isinstance(c, Transformation) and c.domain is _NEGATIVE for c in con)
+                for con in self.constraints.properties_for(rav_i)
+            ):
+                self.constrain_negative(warning)
         elif prior.domain is _REAL:
             rav_i = self._raveled_index()
             assert all(

@@ -35,15 +35,57 @@ class Priorizable(Parameterizable):
         from .domains import _REAL, _POSITIVE, _NEGATIVE
 
         if prior.domain is _POSITIVE:
-            self.constrain_positive(warning)
+            self._constrain_for_prior(_POSITIVE, self.constrain_positive, warning)
         elif prior.domain is _NEGATIVE:
-            self.constrain_negative(warning)
+            self._constrain_for_prior(_NEGATIVE, self.constrain_negative, warning)
         elif prior.domain is _REAL:
             rav_i = self._raveled_index()
             assert all(
                 all(False if c is __fixed__ else c.domain is _REAL for c in con)
                 for con in self.constraints.properties_for(rav_i)
             ), "Domain of prior and constraint have to match, please unconstrain if you REALLY wish to use this prior"
+
+    def _constrain_for_prior(self, domain, constrain, warning):
+        """Apply the constraint for a prior on ``domain``, unless one already fits.
+
+        An existing transform of the same domain is kept. Replacing it with the
+        default (``Exponent`` becoming ``Logexp``) would change the unconstrained
+        density, its mode and any integration done in unconstrained space
+        (backlog bug ``set-prior-overwrites-transform``). Fixed entries are not
+        touched when the transform is kept. Otherwise the default is applied, and
+        fixed entries keep both their fixed status and their values.
+        """
+        if self._has_compatible_transform(domain):
+            return
+        # Applying the default constraint unfixes entries and rewrites their values
+        # (``initialize`` takes the absolute value). Keep the fixed entries fixed.
+        fixed = self._fixed_local_indices()
+        if fixed.size == 0:
+            constrain(warning)
+            return
+        fixed_values = np.array(self[fixed], copy=True)
+        constrain(warning)
+        self[fixed] = fixed_values
+        self[fixed].fix(warning=False)
+
+    def _fixed_local_indices(self):
+        """Indices, into this handle's values, of the entries that are fixed."""
+        fixed_flags = [
+            any(c is __fixed__ for c in con) for con in self.constraints.properties_for(self._raveled_index())
+        ]
+        return np.flatnonzero(fixed_flags)
+
+    def _has_compatible_transform(self, domain):
+        """True when every unfixed entry has exactly one transform, of ``domain``, and there is at least one."""
+        matched = False
+        for con in self.constraints.properties_for(self._raveled_index()):
+            if any(c is __fixed__ for c in con):
+                continue
+            transforms = [c for c in con if isinstance(c, Transformation)]
+            if len(transforms) != 1 or transforms[0].domain is not domain:
+                return False
+            matched = True
+        return matched
 
     def unset_priors(self, *priors):
         """

@@ -1,7 +1,7 @@
 ---
 id: "2026-11-29_set-prior-overwrites-transform"
 title: "Priorizable.set_prior unconditionally overwrites existing compatible parameter transforms"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2026-11-29"
 last_updated: "2026-11-29"
@@ -57,10 +57,10 @@ print(k.lengthscale.constraints)
 
 ## Acceptance Criteria
 
-- [ ] When `prior.domain` is `_POSITIVE` (or `_NEGATIVE`) and all elements of the parameter already have a constraint whose `domain` matches `prior.domain` (excluding `__fixed__` if appropriate), `set_prior` preserves the existing transform instead of overwriting it with `Logexp` / `NegativeLogexp`.
-- [ ] When the parameter is unconstrained or has a constraint with an incompatible domain, `set_prior` continues to apply `constrain_positive` / `constrain_negative` (with `warning` behaviour preserved).
-- [ ] Unit tests in `GPy/testing` cover `Exponent` + positive prior (both orders) and verify the existing transform is kept and `optimizer_array` maps through `exp`.
-- [ ] Existing parameterization, prior, and INLA tests pass.
+- [x] When `prior.domain` is `_POSITIVE` (or `_NEGATIVE`) and all elements of the parameter already have a constraint whose `domain` matches `prior.domain` (excluding `__fixed__` if appropriate), `set_prior` preserves the existing transform instead of overwriting it with `Logexp` / `NegativeLogexp`.
+- [x] When the parameter is unconstrained or has a constraint with an incompatible domain, `set_prior` continues to apply `constrain_positive` / `constrain_negative` (with `warning` behaviour preserved).
+- [x] Unit tests in `GPy/testing` cover `Exponent` + positive prior (both orders) and verify the existing transform is kept and `optimizer_array` maps through `exp`.
+- [x] Existing parameterization, prior, and INLA tests pass.
 
 ## Implementation Notes
 
@@ -77,3 +77,9 @@ print(k.lengthscale.constraints)
 ### 2026-11-29
 
 Task created with Proposed status after discovering the silent `Exponent` → `Logexp` reset during the GPc CIP-0044 vs GPy CIP-0015 benchmark comparison.
+
+### 2026-11-29 (fixed)
+
+Fixed in CIP-0017 Phase 3. `set_prior` now keeps a compatible transform (all unfixed elements carry exactly one transform whose domain matches the prior's). Otherwise it calls `constrain_positive` / `constrain_negative` as before. Tests: `GPy/testing/test_cip0017_priors_constraints.py`. Six of the new bug tests fail on the previous `priorizable.py`.
+
+The fall-through path (no compatible transform) still applies the default, but now keeps fixed entries fixed with their values. Previously `constrain_positive` unfixed them and `initialize` rewrote their values. Decided by Neil (2026-11-29). Tests: `test_fixed_entry_stays_fixed_when_*`.

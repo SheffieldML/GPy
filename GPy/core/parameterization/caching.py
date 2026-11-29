@@ -7,7 +7,10 @@
 # CIP-000F Stage 3: GPy-owned Cache_this / Cacher.
 # - ndarray arguments are cacheable (ObsAr no longer required)
 # - owner ``_cache_version`` is part of the cache id (invalidation without observers)
-# - Observable inputs still receive observer hooks when present
+# - Inputs with ``add_observer`` (paramz's observable interface) still receive observer
+#   hooks. This module does not import paramz (CIP-0017 Phase 4c). The observers
+#   carry in-place writes to ObsAr and Param inputs, so they stay until the array
+#   class is replaced (CIP-0017 Phase 5).
 
 import collections
 import contextlib
@@ -17,8 +20,6 @@ from numbers import Number
 from pickle import PickleError
 
 from decorator import decorate
-
-from paramz.core.observable import Observable
 
 
 class Cacher:
@@ -81,7 +82,9 @@ class Cacher:
     def _is_cacheable(b):
         if b is None or isinstance(b, (Number, str)):
             return True
-        if isinstance(b, Observable):
+        # Observable inputs (paramz's ``Observable``, duck typed so that this module
+        # does not import paramz; see the header).
+        if hasattr(b, "add_observer"):
             return True
         # Stage 3: plain ndarrays (replacing ObsAr as the data container)
         try:

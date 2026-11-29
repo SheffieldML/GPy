@@ -1,6 +1,7 @@
 # Copyright (c) 2012-2014, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 from .parameterization.priorizable import Priorizable
+from .parameterization.parameter_tree import _TIE_ALIASES, ParameterTreeMixin
 from .parameterization import ParamzModel
 import multiprocessing as mp
 import numpy as np
@@ -11,7 +12,7 @@ def _opt_wrapper(args):
     return model.optimize(**kwargs)
 
 
-class Model(ParamzModel, Priorizable):
+class Model(ParameterTreeMixin, ParamzModel, Priorizable):
     def __init__(self, name):
         super(Model, self).__init__(name)  # Parameterized.__init__(self)
 
@@ -77,8 +78,11 @@ class Model(ParamzModel, Priorizable):
             verbose=messages,
             ipython_notebook=ipython_notebook,
             clear_after_finish=clear_after_finish,
-        ):
-            opt.run(start, f_fp=self._objective_grads, f=self._objective, fp=self._grads)
+        ) as progress:
+            f_fp, f, fp = self._objective_grads, self._objective, self._grads
+            if progress.verbose:
+                f_fp, f, fp = progress.reporting(f_fp), progress.reporting(f), progress.reporting(fp)
+            opt.run(start, f_fp=f_fp, f=f, fp=fp)
 
         self.optimizer_array = opt.x_opt
         self.optimization_runs.append(opt)
@@ -152,12 +156,53 @@ class Model(ParamzModel, Priorizable):
             self.optimizer_array = initial_parameters
         return self.optimization_runs
 
+    def tie_to(self, name, target):
+        """Tie parameter ``name`` to ``target``: both then share one value.
+
+        Names are relative to this model, for example ``'rbf.variance'``. The
+        tied parameters must have the same shape, transform and constraints, and
+        they must not be on the same tie already. The member takes its target's
+        current value. The optimiser then sees one entry for the group, and a
+        prior on the group is counted once.
+        """
+        self._edit_ties(lambda tree: tree.tie_to(self._qualified(name), self._qualified(target)))
+
+    def untie(self, name):
+        """Remove the tie that makes parameter ``name`` a member, keeping its current value.
+
+        Parameters that other ties point at must be untied first.
+        """
+        self._edit_ties(lambda tree: tree.untie(self._qualified(name)))
+
+    def fix(self, *args, **kwargs):
+        """Fix parameters: ``fix()`` fixes the model, as in paramz.
+
+        ``fix(name, indices=None)`` fixes the named parameter, and every parameter
+        tied to it, at ``indices`` (all entries by default).
+        """
+        if args and isinstance(args[0], str):
+            return self._set_named_fixed(args[0], kwargs.pop("indices", None), True)
+        return super().fix(*args, **kwargs)
+
+    def unfix(self, *args, **kwargs):
+        """Unfix parameters: ``unfix()`` unfixes the model, as in paramz.
+
+        ``unfix(name, indices=None)`` unfixes the named parameter, and every
+        parameter tied to it, at ``indices``.
+        """
+        if args and isinstance(args[0], str):
+            return self._set_named_fixed(args[0], kwargs.pop("indices", None), False)
+        return super().unfix(*args, **kwargs)
+
     def _save_to_input_dict(self):
         """
         It is used by the public method to_dict to create json serializable dictionary.
         """
         input_dict = {}
         input_dict["name"] = self.name
+        if self._has_ties():
+            # Tied member -> owner, with full names, as the tree stores them.
+            input_dict["tied_parameters"] = dict(self.__dict__[_TIE_ALIASES])
         return input_dict
 
     def to_dict(self):
@@ -183,8 +228,13 @@ class Model(ParamzModel, Priorizable):
         input_dict["name"] = str(input_dict["name"])
         import GPy  # noqa: F401 — needed for eval of serialized class paths
 
+        ties = input_dict.pop("tied_parameters", None)
         model_class = eval(model_class)
-        return model_class._build_from_input_dict(input_dict, data)
+        model = model_class._build_from_input_dict(input_dict, data)
+        for member, owner in (ties or {}).items():
+            # Each tie is re-applied in saved order; the owner is never itself a member.
+            model._edit_ties(lambda tree, member=member, owner=owner: tree.tie_to(member, owner))
+        return model
 
     @staticmethod
     def _build_from_input_dict(model_class, input_dict, data=None):

@@ -51,7 +51,6 @@ class VerboseOptimization:
             self.len_maxiters = len(str(int(maxiters)))
             self.opt_name = opt.opt_name
             self.opt = opt
-            self.model.add_observer(self, self.print_status)
             self.status = "running"
             self.clear = clear_after_finish
 
@@ -191,7 +190,23 @@ class VerboseOptimization:
             )  # print 'Iteration:', iteration, ' Objective:', fnow, '  Scale:', beta, '\r',
             sys.stdout.flush()
 
-    def print_status(self, me, which=None):
+    def reporting(self, evaluate):
+        """Wrap an optimiser-facing evaluation so it is reported once it returns.
+
+        This replaces the paramz observer that used to print from inside the
+        ``optimizer_array`` setter (CIP-0017 Phase 4d). That observer ran before
+        the new point was evaluated, so each row showed the previous evaluation.
+        Reporting after the call shows the point that was just evaluated.
+        """
+
+        def wrapped(x):
+            result = evaluate(x)
+            self.report()
+            return result
+
+        return wrapped
+
+    def report(self):
         self.update()
 
         t = time.time()
@@ -221,7 +236,6 @@ class VerboseOptimization:
             self.status = self.opt.status
 
             self.stop = time.time()
-            self.model.remove_observer(self)
             self.print_out(self.stop - self.start)
 
             if not self.ipython_notebook:

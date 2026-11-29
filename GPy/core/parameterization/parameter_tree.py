@@ -188,12 +188,43 @@ class ParameterTree:
             out[leaf.name] = values.reshape(leaf.shape)
         return out
 
+    def split(self, flat) -> tuple[np.ndarray, ...]:
+        """Cut a flat vector, in leaf order and including fixed entries, into one segment per leaf."""
+        flat = np.asarray(flat)
+        if flat.shape != (self.size,):
+            raise ValueError(f"expected a vector of length {self.size}, got shape {flat.shape}")
+        bounds = np.cumsum([0] + [leaf.size for leaf in self._leaves])
+        return tuple(flat[start:stop] for start, stop in zip(bounds[:-1], bounds[1:], strict=True))
+
+    def transform_gradients(self, gradient) -> np.ndarray:
+        """Chain rule from constrained-space gradients to the optimiser vector.
+
+        ``gradient`` holds dL/d(value) for every entry, fixed ones included, in
+        leaf order. For each leaf and each constraint, the constraint's
+        ``gradfactor`` scales the entries it covers, as paramz's
+        ``_transform_gradients`` does. Fixed entries are then dropped. The
+        input is not modified.
+        """
+        segments = self.split(gradient)
+        parts = []
+        for leaf, segment in zip(self._leaves, segments, strict=True):
+            scaled = np.array(segment, dtype=np.float64, copy=True)
+            for transformation, indices in leaf.transforms:
+                scaled[indices] = transformation.gradfactor(leaf.values[indices], scaled[indices])
+            parts.append(scaled)
+        if not parts:
+            return np.zeros(0)
+        return np.concatenate(parts)[self._free_mask()]
+
 
 # CIP-0017 Phase 1: when set, every read of ``optimizer_array`` is compared with
 # the parameter tree, bit-for-bit. Enabled in the test suite via the environment.
 CHECK_PARAMETER_TREE = os.environ.get("GPY_CHECK_PARAMETER_TREE", "") == "1"
 
 _PARAMZ_OPTIMIZER_ARRAY = OptimizationHandlable.optimizer_array
+# Reference for the Phase 2 tests. The optimiser still calls paramz's method until
+# Phase 4, because building a tree per call slows small models (see the CIP).
+_PARAMZ_TRANSFORM_GRADIENTS = OptimizationHandlable._transform_gradients
 
 
 class ParameterTreeMixin:

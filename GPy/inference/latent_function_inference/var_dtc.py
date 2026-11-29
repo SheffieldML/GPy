@@ -273,7 +273,9 @@ class VarDTC(LatentFunctionInference):
         Cpsi1Vf, _ = dtrtrs(Lm, tmp, lower=1, trans=1)
 
         # data fit and derivative of L w.r.t. Kmm
-        dL_dm = -_LBi_Lmi_psi1.T.dot(_LBi_Lmi_psi1.dot(VVT_factor)) + VVT_factor
+        # The Woodbury correction needs beta^2 overall: beta from VVT_factor and
+        # one more beta because _LBi_Lmi_psi1 is built from the unscaled psi1.
+        dL_dm = -precision * _LBi_Lmi_psi1.T.dot(_LBi_Lmi_psi1.dot(VVT_factor)) + VVT_factor
 
         delit = tdot(_LBi_Lmi_psi1Vf)
         data_fit = np.trace(delit)

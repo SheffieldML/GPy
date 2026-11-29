@@ -103,3 +103,59 @@ class TestMF:
         k = GPy.kern.RBF(1) + GPy.kern.White(1, 1e-4)
         m = GPy.core.SVGP(X, Y, Z=Z, kernel=k, likelihood=lik, mean_function=mf)
         assert m.checkgrad()
+
+
+class TestSparseMeanFunctionGradient:
+    """Mean-function gradients of VarDTC must be correct for any noise variance.
+
+    Regression test for GitHub issue #1343: dL_dm was only correct when the
+    Gaussian noise variance was 1.
+    """
+
+    @staticmethod
+    def _build(noise_var, mean_function, input_dim=1, output_dim=1):
+        rng = np.random.RandomState(0)
+        N, M = 30, 8
+        X = rng.uniform(-2, 2, (N, input_dim))
+        Y = X.dot(rng.randn(input_dim, output_dim)) + 0.3 + 0.1 * rng.randn(N, output_dim)
+        Z = rng.uniform(-2, 2, (M, input_dim))
+        m = GPy.models.SparseGPRegression(X, Y, Z=Z, kernel=GPy.kern.RBF(input_dim), mean_function=mean_function)
+        m.likelihood.variance = noise_var
+        m.inducing_inputs.fix()
+        return m
+
+    def _check(self, noise_var, mean_function, **kwargs):
+        """Compare analytic and central finite-difference gradients of the
+        mean-function parameters (deterministic, unlike randomised checkgrad)."""
+        m = self._build(noise_var, mean_function, **kwargs)
+        names = m.parameter_names_flat(include_fixed=True)
+        idx = [i for i, n in enumerate(names) if "map" in n]
+        assert idx, names
+        analytic = m.gradient.copy()
+        p0 = m.param_array.copy()
+        h = 1e-6
+        for i in idx:
+            m.param_array[:] = p0
+            m.param_array[i] = p0[i] + h
+            m._trigger_params_changed()
+            lp = np.asarray(m.log_likelihood()).item()
+            m.param_array[i] = p0[i] - h
+            m._trigger_params_changed()
+            lm = np.asarray(m.log_likelihood()).item()
+            fd = (lp - lm) / (2 * h)
+            np.testing.assert_allclose(analytic[i], fd, rtol=1e-4, atol=1e-6, err_msg=names[i])
+        m.param_array[:] = p0
+        m._trigger_params_changed()
+
+    def test_constant_noise_variances(self):
+        for noise_var in [1.0, 0.1, 0.01]:
+            self._check(noise_var, GPy.mappings.Constant(1, 1, value=0.2))
+
+    def test_linear_noise_variances(self):
+        for noise_var in [1.0, 0.1, 0.01]:
+            self._check(noise_var, GPy.mappings.Linear(1, 1))
+
+    def test_additive_multioutput(self):
+        for noise_var in [0.1, 0.01]:
+            mf = GPy.mappings.Additive(GPy.mappings.Linear(2, 2), GPy.mappings.Constant(2, 2, value=0.2))
+            self._check(noise_var, mf, input_dim=2, output_dim=2)

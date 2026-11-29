@@ -1,14 +1,19 @@
 """Pure NumPy/BLAS primitives for coregionalize reductions (CIP-000E).
 
 Array-in / array-out helpers with no ``Kern`` / ``paramz`` coupling.
+
+Index values are not inspected here (CIP-0016 rule R3). A value-range check
+would branch on array contents, and under JAX an out-of-range one-hot gather
+clamps silently. The kernel wrapper ``Coregionalize._check_index_range`` runs
+that check before this function is called.
 """
 
 from __future__ import annotations
 
-import numpy as np
+from ...util.backend import NUMPY, Backend, as_f64
 
 
-def gradient_reduce(dL_dK, index, index2, output_dim):
+def gradient_reduce(dL_dK, index, index2, output_dim, backend: Backend = NUMPY):
     """Reduce a full ``dL_dK`` onto the ``output_dim × output_dim`` B-space.
 
     Implements the CIP-cited one-hot form matching GPy's historical layout::
@@ -24,19 +29,24 @@ def gradient_reduce(dL_dK, index, index2, output_dim):
     ----------
     dL_dK : array_like, shape (N, M)
     index : array_like, shape (N,)
-        Integer output indices for rows of ``dL_dK``.
+        Integer output indices for rows of ``dL_dK``. Values must lie in
+        ``[0, output_dim)``; the caller checks this.
     index2 : array_like, shape (M,)
-        Integer output indices for columns of ``dL_dK``.
+        Integer output indices for columns of ``dL_dK``. Same requirement.
     output_dim : int
         Number of outputs ``D``.
+    backend : Backend
+        Array namespace (default NumPy).
 
     Returns
     -------
-    out : ndarray, shape (D, D)
+    out : array, shape (D, D)
     """
-    dL_dK = np.asarray(dL_dK, dtype=np.float64)
-    index = np.asarray(index, dtype=np.intp).ravel()
-    index2 = np.asarray(index2, dtype=np.intp).ravel()
+    xp = backend.xp
+    dL_dK = as_f64(backend, dL_dK)
+    # GPy stores index columns as floats; the one-hot gather needs integers.
+    index = xp.reshape(xp.asarray(index), (-1,)).astype(int)
+    index2 = xp.reshape(xp.asarray(index2), (-1,)).astype(int)
     D = int(output_dim)
     if dL_dK.ndim != 2:
         raise ValueError("dL_dK must be 2-D")
@@ -45,12 +55,8 @@ def gradient_reduce(dL_dK, index, index2, output_dim):
         raise ValueError("index / index2 length must match dL_dK shape")
     if D < 1:
         raise ValueError("output_dim must be >= 1")
-    if index.min(initial=0) < 0 or index.max(initial=0) >= D:
-        raise ValueError("index values out of range for output_dim")
-    if index2.min(initial=0) < 0 or index2.max(initial=0) >= D:
-        raise ValueError("index2 values out of range for output_dim")
 
-    eye = np.eye(D, dtype=np.float64)
-    O = eye[np.asarray(index, dtype=int)]
-    O2 = eye[np.asarray(index2, dtype=int)]
+    eye = xp.eye(D, dtype=xp.float64)
+    O = eye[index]
+    O2 = eye[index2]
     return (O.T @ dL_dK @ O2).T

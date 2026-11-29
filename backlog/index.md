@@ -25,6 +25,8 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Ready
 
+- [CIP-0010 deprecate the MPI and GPU psi-statistics paths](infrastructure/2026-11-28_cip0010-deprecate-mpi-gpu.md)
+
 - [CIP-000D — deprecate orphaned LFM1 kernel and schedule removal](infrastructure/2026-11-13_cip000D-deprecate-lfm1.md)
 
 - [Design parameter tying framework for GPy multioutput kernels](infrastructure/2025-08-15_parameter-tying-framework.md)
@@ -64,6 +66,8 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Proposed
 
+- [Add per-output delay parameter delta to EQ_ODE1 (matching GPmat SIM)](features/2026-11-29_eq-ode1-delay-parameter.md)
+
 - [Feature request inventory (champion before implementing)](features/2026-10-11_feature-request-inventory.md)
 
 
@@ -81,8 +85,6 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Proposed
 
-- [Laplace mode finding fails with scipy BracketError during hyperparameter optimisation](bugs/2026-11-28_laplace-brent-bracket-failure.md)
-
 - [MRD shared-latent MiniBatch wiring ELBO slightly below fresh views](bugs/2026-11-20_mrd-shared-latent-elbo.md)
 
 
@@ -90,15 +92,15 @@ This file provides an overview of all current backlog items organized by categor
 
 ## Recently Completed Tasks
 
-- [Make the exact Gaussian inference noise jitter configurable](features/2026-11-27_exact-gaussian-jitter.md)
+- [Priorizable.set_prior unconditionally overwrites existing compatible parameter transforms](bugs/2026-11-29_set-prior-overwrites-transform.md)
 
-- [Make the Kuu jitter of VarDTC and FITC a constructor option](features/2026-11-27_sparse-kuu-jitter.md)
+- [EQ_ODE1 lnDifErf has a sign error when 0 < z1 < z2, zeroing K_fu and Kdiag](bugs/2026-11-29_eq-ode1-lndiferf-sign-bug.md)
 
-- [CIP-000C — migrate contributor packaging from Poetry to uv](infrastructure/2026-11-13_cip000C-uv-packaging-cutover.md)
+- [Laplace mode finding fails with scipy BracketError during hyperparameter optimisation](bugs/2026-11-28_laplace-brent-bracket-failure.md)
 
-- [CIP-000F Stage 4 — paramz core decision (Accept A vendor; 1.20 line)](infrastructure/2026-11-21_cip000F-stage4-paramz-core-decision.md)
+- [CIP-0016 Phase 1 — sparse probe (CIP-0010 experiment 2)](infrastructure/2026-11-28_cip0016-phase1-sparse-probe.md)
 
-- [CIP-000F Stage 2T — experimental JAX LML assessment (out of package)](infrastructure/2026-11-21_cip000F-stage2t-jax-assessment.md)
+- [CIP-0016 Phase 2 — kernel-agnostic VarDTC ops with gradients, then delegate](infrastructure/2026-11-28_cip0016-phase2-vardtc-ops-delegation.md)
 
 
 ## Recently Abandoned Tasks

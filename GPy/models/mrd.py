@@ -191,12 +191,10 @@ class MRD(BayesianGPLVMMiniBatch):
             # Count the shared q(X) KL once across V views: each child
             # contributes (1/V) of the KL so ∑_v L_v = ∑ VarDTC − KL.
             spgp.kl_factr = 1.0 / len(Ynames)
-            # Rebind children onto the parent's shared X/Z. Standalone
-            # BayesianGPLVMMiniBatch with kl_factr=1 matches BayesianGPLVM;
-            # after this unlink/del/rebind, each child's VarDTC term can sit
-            # slightly below a fresh MiniBatch with the same Y/kern/noise/
-            # latents (ELBO parity quirk — grads still train; see backlog
-            # 2026-11-20_mrd-shared-latent-elbo).
+            # Rebind children onto the parent's shared X/Z. Because X and Z
+            # are unlinked from the children, MRD._parameters_changed_notification
+            # propagates direct X/Z updates (and updates into fixed child views)
+            # down to each child so child VarDTC terms stay in sync.
             spgp.unlink_parameter(spgp.Z)
             spgp.unlink_parameter(spgp.X)
             del spgp.Z
@@ -212,6 +210,33 @@ class MRD(BayesianGPLVMMiniBatch):
         self.likelihood = b.likelihood
 
         self.logger.info("init done")
+
+    def _parameters_changed_notification(self, me, which=None):
+        """
+        Propagate direct updates of shared ``X`` / ``Z`` (or updates when a
+        child view is completely fixed) to every child view before summing
+        their log marginal likelihoods and gradients.
+        """
+        if hasattr(self, "bgplvms"):
+            if which is self or which is None:
+                for b in self.bgplvms:
+                    if b.is_fixed:
+                        b.parameters_changed()
+            else:
+                # Determine whether the changed parameter belongs to a child view.
+                # If not (e.g. shared self.X, self.X.mean, self.X.variance, or self.Z),
+                # every child view must recompute its VarDTC bound and gradients.
+                p = which
+                in_child = False
+                while p is not None and p is not self:
+                    if any(p is b for b in self.bgplvms):
+                        in_child = True
+                        break
+                    p = getattr(p, "_parent_", None)
+                if not in_child:
+                    for b in self.bgplvms:
+                        b.parameters_changed()
+        super(MRD, self)._parameters_changed_notification(me, which)
 
     def parameters_changed(self):
         self._log_marginal_likelihood = 0

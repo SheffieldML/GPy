@@ -57,7 +57,7 @@ class SparseGradients(NamedTuple):
     dL_dKnm: Any  # (N, M), derivative with respect to ``Kmn.T``
     dL_dKdiag: Any  # (N,)
     dL_dnoise: Any  # scalar, derivative with respect to the noise variance
-    LBi_Lmi_Kmn: Any  # (M, N) whitened features, for the mean-function term
+    dL_dm: Any  # (N, D), derivative with respect to the mean function values
 
 
 class _Forward(NamedTuple):
@@ -150,11 +150,15 @@ def _gradients(f, state, Kmn, Kdiag, Y, backend):
     dL_dKnm = VVT @ state.woodbury_vector.T + 2.0 * Kmn.T @ dL_dpsi2
     dL_dKdiag = xp.ones(N, dtype=Kmn.dtype) * (-0.5 * D * beta)
 
+    # The Woodbury correction carries beta^2 (VVT has one beta; whitened features are built
+    # from the unscaled Kmn), matching the fix for #1343.
+    dL_dm = -beta * f.LBi_Lmi_Kmn.T @ (f.LBi_Lmi_Kmn @ VVT) + VVT
+
     trYYT = xp.sum(Y * Y)
     dL_dnoise = -0.5 * N * D * beta + 0.5 * trYYT * beta**2
     dL_dnoise = dL_dnoise + 0.5 * D * (xp.sum(Kdiag) * beta**2 - xp.trace(f.A) * beta)
     dL_dnoise = dL_dnoise + beta * (0.5 * xp.sum(f.A * DBi) - data_fit)
-    return SparseGradients(dL_dKmm, dL_dKnm, dL_dKdiag, dL_dnoise, f.LBi_Lmi_Kmn)
+    return SparseGradients(dL_dKmm, dL_dKnm, dL_dKdiag, dL_dnoise, dL_dm)
 
 
 def condition(Kmm, Kmn, Kdiag, Y, noise_variance, sparse_linalg="stable", const_jitter=1e-8, backend=NUMPY):

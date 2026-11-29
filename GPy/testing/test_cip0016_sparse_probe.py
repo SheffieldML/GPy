@@ -172,6 +172,9 @@ def test_hand_gradients_match_jax_grad(mode):
         return ops.condition(Kmm, Kmn, Kd, Yj, s2, sparse_linalg=mode, backend=be)[0]
 
     gKmm, gKmn, gKd, gs2 = jax.grad(f, argnums=(0, 1, 2, 3))(Kmm, Kmn, Kd, 0.05)
+    # dL_dm is the derivative with respect to a mean subtracted from Y, so it is -dL/dY.
+    gY = jax.grad(lambda Yv: ops.condition(Kmm, Kmn, Kd, Yv, 0.05, sparse_linalg=mode, backend=be)[0])(Yj)
+    np.testing.assert_allclose(g.dL_dm, -np.asarray(gY), rtol=1e-8, atol=1e-10)
     np.testing.assert_allclose(g.dL_dKmm, np.asarray(gKmm), rtol=1e-8, atol=1e-10)
     np.testing.assert_allclose(g.dL_dKnm, np.asarray(gKmn).T, rtol=1e-8, atol=1e-10)
     np.testing.assert_allclose(g.dL_dKdiag, np.asarray(gKd), rtol=1e-8, atol=1e-10)

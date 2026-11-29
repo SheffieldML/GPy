@@ -136,9 +136,6 @@ class VarDTC(LatentFunctionInference):
         )
         # Legacy returns the log marginal with the shape of the (1, 1) precision.
         log_marginal = np.reshape(log_marginal, precision.shape)
-        # The mean-function term stays here: it is the one gradient VarDTC has always
-        # computed from the whitened features directly (see backlog bug on dL_dm).
-        dL_dm = -g.LBi_Lmi_Kmn.T.dot(g.LBi_Lmi_Kmn.dot(VVT_factor)) + VVT_factor
         dL_dR = None if likelihood.size == 0 else g.dL_dnoise
         dL_dthetaL = likelihood.exact_inference_gradients(dL_dR, Y_metadata)
         grad_dict = {
@@ -146,7 +143,7 @@ class VarDTC(LatentFunctionInference):
             "dL_dKdiag": g.dL_dKdiag,
             "dL_dKnm": g.dL_dKnm,
             "dL_dthetaL": dL_dthetaL,
-            "dL_dm": dL_dm,
+            "dL_dm": g.dL_dm,
         }
         Kmm = Kmm_raw.copy()
         diag.add(Kmm, self.const_jitter)
@@ -273,7 +270,9 @@ class VarDTC(LatentFunctionInference):
         Cpsi1Vf, _ = dtrtrs(Lm, tmp, lower=1, trans=1)
 
         # data fit and derivative of L w.r.t. Kmm
-        dL_dm = -_LBi_Lmi_psi1.T.dot(_LBi_Lmi_psi1.dot(VVT_factor)) + VVT_factor
+        # The Woodbury correction needs beta^2 overall: beta from VVT_factor and
+        # one more beta because _LBi_Lmi_psi1 is built from the unscaled psi1.
+        dL_dm = -precision * _LBi_Lmi_psi1.T.dot(_LBi_Lmi_psi1.dot(VVT_factor)) + VVT_factor
 
         delit = tdot(_LBi_Lmi_psi1Vf)
         data_fit = np.trace(delit)

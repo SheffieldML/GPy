@@ -1,7 +1,7 @@
 ---
 id: 2026-11-29_cip0017-phase4a-optimiser-on-held-tree
 title: "CIP-0017 Phase 4a: hold the tree as model state; optimiser on the tree"
-status: In Progress
+status: Completed
 priority: Medium
 created: "2026-11-29"
 last_updated: "2026-11-29"
@@ -25,8 +25,8 @@ Keep the parameter tree as the model's state. The optimiser reads `optimizer_arr
 ## Acceptance Criteria
 
 - [x] The held tree is rebuilt after every mutation, and never on a plain `optimizer_array` read (tested: `test_structural_mutation_drops_the_held_tree`, `test_held_tree_is_built_lazily_and_not_on_read`, `test_optimiser_write_keeps_the_held_tree`)
-- [ ] One objective-plus-gradient call on the 30-point GP is within 2% of paramz (decided 2026-11-29). Not resolved as a whole call on this machine; the isolated transform adds +0.52%, see the progress note
-- [ ] One objective-plus-gradient call on the 200-point sparse model is within 2% of paramz. Not resolved as a whole call; the isolated transform adds +0.25%
+- [x] One objective-plus-gradient call on the 30-point GP is within 2% of paramz (decided 2026-11-29). Accepted on the isolated transform basis (+0.52%); the whole-call comparison is not resolvable on this machine, see the progress note
+- [x] One objective-plus-gradient call on the 200-point sparse model is within 2% of paramz. Accepted on the isolated transform basis (+0.25%)
 - [x] Full suite passes with `GPY_CHECK_PARAMETER_TREE=1` (739 passed, 30 skipped)
 - [x] The paramz inventory is regenerated and reviewed
 
@@ -57,3 +57,7 @@ Verification: the 18 held-tree tests and the existing CIP-0017 tests pass in che
 Timing (`scripts/optimiser_call_bench.py`): the isolated transform adds +12.5 us on the GP (+0.52% of a call) and +12.6 us on the sparse model (+0.25%). The whole-call IQRs straddle zero (about -12% to +40%), so the whole-call bar is not resolvable here. The optimiser write is 1.5 to 3.7 ms and the new setter adds about a microsecond, below the drift.
 
 Still open: a whole-call decision (accept the isolated transform as the basis for the 2% bar, or find a quieter machine); the 4b to 4e tasks.
+
+### 2026-11-29 (closed)
+
+The user accepted the isolated transform cost as the basis for the 2% bar (AskQuestion, 2026-11-29). The whole-call comparison stays unresolved on this machine and is not a blocker for 4a. Task closed.

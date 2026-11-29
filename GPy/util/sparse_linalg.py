@@ -8,6 +8,8 @@ LQ factorisation follows Seeger et al. (2017) / GPc CIP-001B.
 
 from __future__ import annotations
 
+from .backend import NUMPY
+
 import numpy as np
 
 
@@ -99,9 +101,7 @@ def factor_I_plus_AA(features: np.ndarray, mode: str):
     m = F.shape[0]
     A = F @ F.T
     if mode == "stable":
-        from .linalg import jitchol
-
-        L = jitchol(np.eye(m) + A)
+        L = NUMPY.cholesky(np.eye(m) + A)
         return L, A, None
     if mode == "lq":
         W = np.hstack([np.eye(m), F])

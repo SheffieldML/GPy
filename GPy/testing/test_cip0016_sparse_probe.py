@@ -119,16 +119,21 @@ def test_delegation_is_used_and_can_be_disabled(monkeypatch):
     assert not calls
 
 
-def test_linalg_error_falls_back_to_legacy_jitchol():
-    # Duplicated inducing inputs and no jitter: Kmm is singular, ops raise, legacy retries with jitter.
+def test_singular_kmm_delegated_matches_legacy():
+    # Duplicated inducing inputs and no jitter: Kmm is singular. The shared jitchol
+    # policy (NUMPY backend) adds jitter in both paths, so they must agree.
     X, Y, _ = _problem()
     Z = np.zeros((4, 1))
     k = GPy.kern.RBF(1)
     lik = GPy.likelihoods.Gaussian(variance=0.05)
-    inf = GPy.inference.latent_function_inference.VarDTC(const_jitter=0.0)
-    post, lml, gd = inf.inference(k, X, Z, lik, Y)
-    assert np.isfinite(lml)
-    assert np.all(np.isfinite(gd["dL_dKmm"]))
+    out = {}
+    for use in (True, False):
+        inf = GPy.inference.latent_function_inference.VarDTC(const_jitter=0.0)
+        inf.use_pure_ops = use
+        _, lml, gd = inf.inference(k, X, Z, lik, Y)
+        out[use] = (lml, gd["dL_dKmm"])
+    np.testing.assert_allclose(out[True][0], out[False][0], rtol=1e-8)
+    np.testing.assert_allclose(out[True][1], out[False][1], rtol=1e-6, atol=1e-8)
 
 
 # ---- JAX parity (gated) -----------------------------------------------------
@@ -143,7 +148,14 @@ def _jax_backend():
     def solve_tri(L, B, trans=False):
         return jsl.solve_triangular(L, B, lower=True, trans=1 if trans else 0)
 
-    return jax, jnp, ops.Backend(jnp, jnp.linalg.cholesky, solve_tri, jnp.linalg.qr)
+    def cho_solve(L, B):
+        return jsl.cho_solve((L, True), B)
+
+    def chol_inverse(L):
+        return jsl.cho_solve((L, True), jnp.eye(L.shape[0], dtype=L.dtype))
+
+    be = ops.Backend(jnp, jnp.linalg.cholesky, solve_tri, jnp.linalg.qr, cho_solve, chol_inverse)
+    return jax, jnp, be
 
 
 def _jnp_args(jnp, X, Y, Z, v, ell):

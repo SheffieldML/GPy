@@ -5,7 +5,7 @@
 import numpy as np
 from scipy.special import gammaln, digamma
 from ...util.linalg import pdinv
-from ...util.deprecation import warn_deprecated
+from ...util.deprecation import warn_deprecated as _warn_deprecated
 from .domains import _REAL, _POSITIVE, _NEGATIVE
 import weakref
 
@@ -270,7 +270,7 @@ class MultivariateGaussian(Prior):
 
 
 def gamma_from_EV(E, V):
-    warn_deprecated("gamma-from-ev")
+    _warn_deprecated("gamma-from-ev")
     return Gamma.from_EV(E, V)
 
 

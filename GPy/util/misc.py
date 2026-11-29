@@ -134,9 +134,7 @@ def kmm_init(X, m=10):
 def param_to_array(*param):
     """
     Convert an arbitrary number of parameters to :class:ndarray class objects.
-    This is for converting parameter objects to numpy arrays, when using
-    scipy.weave.inline routine.  In scipy.weave.blitz there is no automatic
-    array detection (even when the array inherits from :class:ndarray)
+    This is for converting parameter objects to numpy arrays.
     """
     from .deprecation import warn_deprecated
 

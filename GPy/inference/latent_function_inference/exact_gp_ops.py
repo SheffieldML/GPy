@@ -9,7 +9,6 @@ from __future__ import annotations
 import numpy as np
 
 from ...util.linalg import dpotrs, pdinv, tdot
-from ...util import diag
 
 log_2_pi = np.log(2 * np.pi)
 
@@ -44,8 +43,7 @@ def log_marginal_and_gradients(K, Y, noise_variance, jitter=1e-8):
     Y = np.asarray(Y, dtype=np.float64)
     if Y.ndim == 1:
         Y = Y[:, None]
-    Ky = K.copy()
-    diag.add(Ky, np.asarray(noise_variance, dtype=np.float64) + jitter)
+    Ky = K + (np.asarray(noise_variance, dtype=np.float64) + jitter) * np.eye(K.shape[0])
     Wi, LW, _LWi, W_logdet = pdinv(Ky)
     alpha, _ = dpotrs(LW, Y, lower=1)
     log_marginal = 0.5 * (-Y.size * log_2_pi - Y.shape[1] * W_logdet - np.sum(alpha * Y))

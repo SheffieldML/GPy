@@ -101,7 +101,7 @@ def unscaled_dist(X, X2=None):
     if X2 is None:
         X2 = X
         r2 = np.sum((X[:, None, :] - X2[None, :, :]) ** 2, axis=-1)
-        np.fill_diagonal(r2, 0.0)
+        r2 = np.where(np.eye(r2.shape[0], dtype=bool), 0.0, r2)
         r2 = np.clip(r2, 0.0, np.inf)
         return np.sqrt(r2)
     X2 = np.asarray(X2, dtype=np.float64)

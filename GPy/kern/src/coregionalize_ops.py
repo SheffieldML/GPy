@@ -50,8 +50,7 @@ def gradient_reduce(dL_dK, index, index2, output_dim):
     if index2.min(initial=0) < 0 or index2.max(initial=0) >= D:
         raise ValueError("index2 values out of range for output_dim")
 
-    O = np.zeros((N, D), dtype=np.float64)
-    O[np.arange(N), index] = 1.0
-    O2 = np.zeros((M, D), dtype=np.float64)
-    O2[np.arange(M), index2] = 1.0
+    eye = np.eye(D, dtype=np.float64)
+    O = eye[np.asarray(index, dtype=int)]
+    O2 = eye[np.asarray(index2, dtype=int)]
     return (O.T @ dL_dK @ O2).T

@@ -50,7 +50,7 @@ def lq_factor(W: np.ndarray, normalize_signs: bool = True):
     Q = np.ascontiguousarray(Qr.T)
     if normalize_signs:
         s = np.sign(np.diag(L))
-        s[s == 0.0] = 1.0
+        s = np.where(s == 0.0, 1.0, s)
         L = L * s[:, None]
         Q = s[:, None] * Q
     return L, Q

@@ -287,9 +287,9 @@ class ParameterTree:
         )
 
     @classmethod
-    def from_model(cls, model) -> "ParameterTree":
-        """Snapshot the parameters of ``model`` (a paramz ``Parameterized``)."""
-        return cls(_build(model))
+    def from_model(cls, model, aliases=None) -> "ParameterTree":
+        """Snapshot the parameters of ``model`` (a paramz ``Parameterized``), with ``aliases`` as ties."""
+        return cls(_build(model), aliases)
 
     def __reduce__(self):
         return (_rebuild, (self._root, dict(self._aliases)))
@@ -360,20 +360,25 @@ class ParameterTree:
             raise ValueError(f"expected values of shape ({self.size},), got {values.shape}")
         return values
 
-    def _constrained_flat(self, vector=None) -> list:
-        """Flat constrained values per stored leaf, in leaf order.
+    def _constrained_flat(self, vector=None, values=None) -> list:
+        """Flat constrained values per leaf position, in leaf order.
 
-        ``vector=None`` gives the tree's own values. Otherwise ``vector`` is an
-        optimiser vector: fixed entries keep their values and the transforms map
-        the rest. Members receive their owner's values. The tree is not changed.
+        ``vector=None`` gives the values: the tree's own, or ``values`` (the live
+        ``param_array``) when given. Otherwise ``vector`` is an optimiser vector:
+        fixed entries keep their current values and the transforms map the rest.
+        Members receive their owner's values. The tree is not changed.
         """
+        live = self._stored_values if values is None else self._layout_values(values)
         if vector is None:
-            return [leaf.values for leaf in self._effective]
+            return [
+                live[self._offsets[owner] : self._offsets[owner] + self._leaves[owner].size].copy()
+                for owner in self._owner
+            ]
         vector = np.asarray(vector)
         free = self._free_mask()
         if vector.shape != (int(free.sum()),):
             raise ValueError(f"expected a vector of length {int(free.sum())}, got shape {vector.shape}")
-        full = self.unconstrained()
+        full = self.unconstrained(values)
         full[free] = vector
         owner_values = {}
         offset = 0
@@ -381,32 +386,35 @@ class ParameterTree:
             leaf = self._effective[position]
             segment = full[offset : offset + leaf.size]
             offset += leaf.size
-            values = segment.copy()
+            constrained = segment.copy()
             for transformation, indices in leaf.transforms:
-                values[indices] = transformation.f(segment[indices])
-            values[leaf.fixed] = leaf.values[leaf.fixed]
-            owner_values[position] = values
+                constrained[indices] = transformation.f(segment[indices])
+            current = live[self._offsets[position] : self._offsets[position] + leaf.size]
+            constrained[leaf.fixed] = current[leaf.fixed]
+            owner_values[position] = constrained
         return [owner_values[owner].copy() for owner in self._owner]
 
-    def unflatten(self, vector) -> dict:
+    def unflatten(self, vector, values=None) -> dict:
         """Constrained values for each leaf, keyed by name, from an optimiser vector.
 
-        Fixed entries keep their current values. The tree itself is not changed.
+        Fixed entries keep their current values: the tree's own, or ``values``
+        (the live ``param_array``) when given. The tree itself is not changed.
         """
         return {
-            leaf.name: values.reshape(leaf.shape)
-            for leaf, values in zip(self._leaves, self._constrained_flat(vector), strict=True)
+            leaf.name: values_.reshape(leaf.shape)
+            for leaf, values_ in zip(self._leaves, self._constrained_flat(vector, values), strict=True)
         }
 
-    def log_prior(self, vector=None) -> float:
+    def log_prior(self, vector=None, values=None) -> float:
         """Log prior density, including the log Jacobian of each transform on a priored entry.
 
-        Evaluated at the tree's own values, or at the constrained values of an
-        optimiser ``vector``. The convention is paramz's ``log_prior``. A tied
-        group contributes its owner's prior once.
+        Evaluated at the constrained values of an optimiser ``vector``, or else at
+        ``values`` (the live ``param_array``), or else at the tree's own values.
+        The convention is paramz's ``log_prior``. A tied group contributes its
+        owner's prior once.
         """
         total = 0.0
-        values_of = self._constrained_flat(vector)
+        values_of = self._constrained_flat(vector, values)
         for position in self._owned:
             leaf = self._effective[position]
             values = values_of[position]
@@ -421,15 +429,16 @@ class ParameterTree:
                     total += transformation.log_jacobian(values[index])
         return total
 
-    def log_prior_gradient(self, vector=None) -> np.ndarray:
+    def log_prior_gradient(self, vector=None, values=None) -> np.ndarray:
         """Gradient of :meth:`log_prior` with respect to each constrained value.
 
         Fixed entries and tied members are included, in leaf order; members
-        are zero. As in paramz's ``_log_prior_gradients``, the transform's chain
-        rule is applied afterwards, by :meth:`transform_gradients`.
+        are zero. Values are as for :meth:`log_prior`. As in paramz's
+        ``_log_prior_gradients``, the transform's chain rule is applied
+        afterwards, by :meth:`transform_gradients`.
         """
         parts = []
-        values_of = self._constrained_flat(vector)
+        values_of = self._constrained_flat(vector, values)
         for position, leaf in enumerate(self._leaves):
             grad = np.zeros(leaf.size)
             if self._owner[position] == position:
@@ -560,6 +569,9 @@ _PARAMZ_TRANSFORM_GRADIENTS = OptimizationHandlable._transform_gradients
 # Attributes stored in a root object's ``__dict__``.
 _HELD_TREE = "_held_parameter_tree_"
 _WRITING_OPTIMIZER_ARRAY = "_writing_optimizer_array_"
+# The model's ties, as a tie-name to owner-name map. Kept on the root, so it
+# survives the held tree being dropped and rebuilt.
+_TIE_ALIASES = "_tie_aliases_"
 
 
 def _held_root(obj):
@@ -656,16 +668,24 @@ class ParameterTreeMixin(ParameterTreeInvalidation):
         work: it reuses the held tree. The facade benchmark
         (``scripts/parameter_tree_facade_bench.py``) measures the cost of building.
         """
-        return ParameterTree.from_model(self)
+        return ParameterTree.from_model(self, aliases=self.__dict__.get(_TIE_ALIASES))
 
     def _held_parameter_tree(self) -> ParameterTree:
         """The root's held tree, built from the current structure if it is not held."""
         root = _held_root(self)
         tree = root.__dict__.get(_HELD_TREE)
         if tree is None:
-            tree = ParameterTree.from_model(root)
+            tree = ParameterTree.from_model(root, aliases=root.__dict__.get(_TIE_ALIASES))
             root.__dict__[_HELD_TREE] = tree
         return tree
+
+    def _has_ties(self) -> bool:
+        """True when this object is the root and it has model-level ties."""
+        return _held_root(self) is self and bool(self.__dict__.get(_TIE_ALIASES))
+
+    def _qualified(self, name: str) -> str:
+        """A parameter name relative to this model, as the tree stores it."""
+        return f"{self.hierarchy_name()}.{name}"
 
     def link_parameter(self, *args, **kwargs):
         self._drop_held_parameter_tree()
@@ -676,11 +696,55 @@ class ParameterTreeMixin(ParameterTreeInvalidation):
         return super().link_parameters(*args, **kwargs)
 
     def unlink_parameter(self, *args, **kwargs):
+        param = args[0] if args else kwargs["param"]
+        root = _held_root(self)
+        tied = set()
+        for pair in root.__dict__.get(_TIE_ALIASES, {}).items():
+            tied.update(pair)
+        prefix = param.hierarchy_name()
+        if any(name == prefix or name.startswith(prefix + ".") for name in tied):
+            raise ValueError(f"{prefix!r} holds tied parameters; untie them before unlinking")
         self._drop_held_parameter_tree()
         return super().unlink_parameter(*args, **kwargs)
 
+    def _edit_ties(self, edit) -> None:
+        """Replace the root's ties with the aliases of ``edit(tree)``, then sync values.
+
+        A member takes its owner's current value, so the next read agrees with
+        the tied model. Untying keeps each value as it is.
+        """
+        if _held_root(self) is not self:
+            raise ValueError("ties are set on the model, not on a sub-object")
+        new_tree = edit(self._held_parameter_tree())
+        values = np.array(self.param_array, copy=True)
+        offsets = np.cumsum([0] + [leaf.size for leaf in new_tree.leaves])
+        for position, owner in enumerate(new_tree._owner):
+            if owner != position:
+                values[offsets[position] : offsets[position + 1]] = values[offsets[owner] : offsets[owner + 1]]
+        self.__dict__[_TIE_ALIASES] = dict(new_tree.aliases)
+        self._drop_held_parameter_tree()
+        self.param_array.flat = values
+        self.trigger_update()
+
+    def _set_named_fixed(self, name: str, indices, fixed: bool) -> None:
+        """Fix or unfix a parameter and every member tied to it, at the same indices."""
+        tree = self._held_parameter_tree()
+        full = self._qualified(name)
+        owner = tree._owner[tree._leaf_position(full)]
+        members = [leaf.name for position, leaf in enumerate(tree.leaves) if tree._owner[position] == owner]
+        by_name = {param.hierarchy_name(): param for param in self.flattened_parameters}
+        for member in members:
+            param = by_name[member]
+            target = param if indices is None else param[indices]
+            if fixed:
+                target.fix(warning=False)
+            else:
+                target.unfix()
+
     @property
     def optimizer_array(self):
+        if self._has_ties():
+            return self._held_parameter_tree().flatten(values=self.param_array)
         values = _PARAMZ_OPTIMIZER_ARRAY.fget(self)
         # Skip the check while paramz is still constructing the object.
         if CHECK_PARAMETER_TREE and self.__dict__.get("_param_array_") is not None:
@@ -705,20 +769,39 @@ class ParameterTreeMixin(ParameterTreeInvalidation):
         previous = root.__dict__.get(_WRITING_OPTIMIZER_ARRAY, False)
         root.__dict__[_WRITING_OPTIMIZER_ARRAY] = True
         try:
-            _PARAMZ_OPTIMIZER_ARRAY.fset(self, p)
+            if self._has_ties():
+                tree = self._held_parameter_tree()
+                values = tree.unflatten(p, values=self.param_array)
+                self.param_array.flat = np.concatenate([values[leaf.name].ravel() for leaf in tree.leaves])
+                self.trigger_update()
+            else:
+                _PARAMZ_OPTIMIZER_ARRAY.fset(self, p)
         finally:
             root.__dict__[_WRITING_OPTIMIZER_ARRAY] = previous
+
+    def log_prior(self):
+        """The log prior, counting each tied group once when the model has ties."""
+        if self._has_ties():
+            return self._held_parameter_tree().log_prior(values=self.param_array)
+        return super().log_prior()
+
+    def _log_prior_gradients(self):
+        """The prior gradient, counting each tied group once when the model has ties."""
+        if self._has_ties():
+            return self._held_parameter_tree().log_prior_gradient(values=self.param_array)
+        return super()._log_prior_gradients()
 
     def _transform_gradients(self, g):
         """The optimiser's chain rule: from the held tree for the root model.
 
         Sub-objects keep paramz's method. In check mode the result is compared
-        bit-for-bit with paramz's.
+        bit-for-bit with paramz's, except for models with ties, which paramz
+        does not know about.
         """
         if _held_root(self) is not self:
             return _PARAMZ_TRANSFORM_GRADIENTS(self, g)
         held = self._held_parameter_tree().transform_gradients(g, values=self.param_array)
-        if CHECK_PARAMETER_TREE:
+        if CHECK_PARAMETER_TREE and not self._has_ties():
             expected = _PARAMZ_TRANSFORM_GRADIENTS(self, np.array(g, dtype=np.float64, copy=True))
             if np.asarray(expected).tobytes() != held.tobytes():
                 raise AssertionError(

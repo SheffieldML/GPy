@@ -25,8 +25,8 @@ tags:
 
 ## Acceptance Criteria
 
-- [ ] Full suite green
-- [ ] JAX `grad` of the log likelihood with respect to the tree matches hand gradients for the exact and sparse models (gated on JAX)
+- [x] Full suite green (check mode, 830 tests, 2026-11-29; see the 4e progress note)
+- [x] JAX `grad` of the log likelihood with respect to the tree matches hand gradients for the exact and sparse models (gated on JAX; 4e)
 - [x] Decisions on `messages=True`, `parameters_changed` and `Cache_this` recorded in the CIP
 
 ## Implementation Notes
@@ -50,3 +50,7 @@ Decisions recorded in CIP-0017; task is no longer blocked.
 ### 2026-11-29 (split)
 
 Split into tasks 4a to 4e, done in order, with a speed bar of within 2% of paramz (CIP-0017 Phase 4 decisions 4 and 5). This umbrella task stays open until all five are complete.
+
+### 2026-11-29 (4e)
+
+4a to 4e are complete. The two acceptance criteria above are ticked. The task stays Ready: `Parameterized` still inherits from paramz (the vendored base is removed in Phase 5), so the title's "switch off paramz" is not yet met.

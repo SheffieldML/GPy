@@ -156,10 +156,50 @@ class Model(ParameterTreeMixin, ParamzModel, Priorizable):
             self.optimizer_array = initial_parameters
         return self.optimization_runs
 
+    def tie_to(self, name, target):
+        """Tie parameter ``name`` to ``target``: both then share one value.
+
+        Names are relative to this model, for example ``'rbf.variance'``. The
+        tied parameters must have the same shape, transform and constraints, and
+        they must not be on the same tie already. The member takes its target's
+        current value. The optimiser then sees one entry for the group, and a
+        prior on the group is counted once.
+        """
+        self._edit_ties(lambda tree: tree.tie_to(self._qualified(name), self._qualified(target)))
+
+    def untie(self, name):
+        """Remove the tie that makes parameter ``name`` a member, keeping its current value.
+
+        Parameters that other ties point at must be untied first.
+        """
+        self._edit_ties(lambda tree: tree.untie(self._qualified(name)))
+
+    def fix(self, *args, **kwargs):
+        """Fix parameters: ``fix()`` fixes the model, as in paramz.
+
+        ``fix(name, indices=None)`` fixes the named parameter, and every parameter
+        tied to it, at ``indices`` (all entries by default).
+        """
+        if args and isinstance(args[0], str):
+            return self._set_named_fixed(args[0], kwargs.pop("indices", None), True)
+        return super().fix(*args, **kwargs)
+
+    def unfix(self, *args, **kwargs):
+        """Unfix parameters: ``unfix()`` unfixes the model, as in paramz.
+
+        ``unfix(name, indices=None)`` unfixes the named parameter, and every
+        parameter tied to it, at ``indices``.
+        """
+        if args and isinstance(args[0], str):
+            return self._set_named_fixed(args[0], kwargs.pop("indices", None), False)
+        return super().unfix(*args, **kwargs)
+
     def _save_to_input_dict(self):
         """
         It is used by the public method to_dict to create json serializable dictionary.
         """
+        if self._has_ties():
+            raise NotImplementedError("a model with tied parameters cannot be saved yet; untie them first")
         input_dict = {}
         input_dict["name"] = self.name
         return input_dict

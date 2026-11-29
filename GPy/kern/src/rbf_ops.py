@@ -41,9 +41,7 @@ def kdiag(n, variance):
     """Diagonal of an RBF (or any stationary) Gram matrix: constant variance."""
     n = int(n)
     variance = float(np.asarray(variance).reshape(-1)[0])
-    out = np.empty(n, dtype=np.float64)
-    out[:] = variance
-    return out
+    return np.full(n, variance, dtype=np.float64)
 
 
 def K(X, variance, lengthscale, X2=None, ARD=False, max_scaled_r=_MAX_SCALED_R):

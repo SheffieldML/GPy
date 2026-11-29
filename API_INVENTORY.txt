@@ -1,0 +1,380 @@
+# GPy public API inventory (CIP-0010 Workstream B). Generated; do not edit.
+# Regenerate with: python scripts/api_inventory.py --write
+# The rule for "public" is the docstring of scripts/api_inventory.py.
+# Changes here are API changes: update this file in the same PR as the code.
+
+[GPy]
+class GPy.Model(name)
+class GPy.ObsAr(*a, **kw)
+class GPy.Param(name, input_array, default_constraint=None, *a, **kw)
+class GPy.Parameterized(name=None, parameters=[])
+def GPy.load(file_or_path)
+
+[GPy.models]
+class GPy.models.BCGPLVM(Y, input_dim, kernel=None, mapping=None)
+class GPy.models.BayesianGPLVM(Y, input_dim, X=None, X_variance=None, init='PCA', num_inducing=10, Z=None, kernel=None, inference_method=None, likelihood=None, name='bayesian gplvm', mpi_comm=None, normalizer=None, missing_data=False, stochastic=False, batchsize=1, Y_metadata=None)
+class GPy.models.DPBayesianGPLVM(Y, input_dim, X_prior, X=None, X_variance=None, init='PCA', num_inducing=10, Z=None, kernel=None, inference_method=None, likelihood=None, name='bayesian gplvm', mpi_comm=None, normalizer=None, missing_data=False, stochastic=False, batchsize=1)
+class GPy.models.GPClassification(X, Y, kernel=None, Y_metadata=None, mean_function=None, inference_method=None, likelihood=None, normalizer=False)
+class GPy.models.GPCoregionalizedRegression(X_list, Y_list, kernel=None, likelihoods_list=None, name='GPCR', W_rank=1, kernel_name='coreg', normalizer=False)
+class GPy.models.GPHeteroscedasticRegression(X, Y, kernel=None, Y_metadata=None, mean_function=None)
+class GPy.models.GPKroneckerGaussianRegression(X1, X2, Y, kern1, kern2, noise_var=1.0, name='KGPR')
+class GPy.models.GPLVM(Y, input_dim, init='PCA', X=None, kernel=None, name='gplvm', Y_metadata=None, normalizer=False)
+class GPy.models.GPMultioutRegression(X, Y, Xr_dim, kernel=None, kernel_row=None, Z=None, Z_row=None, X_row=None, Xvariance_row=None, num_inducing=(10, 10), qU_var_r_W_dim=None, qU_var_c_W_dim=None, init='GP', name='GPMR')
+class GPy.models.GPMultioutRegressionMD(X, Y, indexD, Xr_dim, kernel=None, kernel_row=None, Z=None, Z_row=None, X_row=None, Xvariance_row=None, num_inducing=(10, 10), qU_var_r_W_dim=None, qU_var_c_W_dim=None, init='GP', heter_noise=False, name='GPMRMD')
+class GPy.models.GPOffsetRegression(X, Y, kernel=None, Y_metadata=None, normalizer=None, noise_var=1.0, mean_function=None)
+class GPy.models.GPRegression(X, Y, kernel=None, Y_metadata=None, normalizer=None, noise_var=1.0, mean_function=None)
+class GPy.models.GPRegressionGrid(X, Y, kernel=None, Y_metadata=None, normalizer=None)
+class GPy.models.GPVariationalGaussianApproximation(X, Y, kernel, likelihood, Y_metadata=None)
+class GPy.models.GradientChecker(f, df, x0, names=None, *args, **kwargs)
+class GPy.models.HessianChecker(f, df, ddf, x0, names=None, *args, **kwargs)
+class GPy.models.IBPLFM(X, Y, input_dim=2, output_dim=1, rank=1, Gamma=None, num_inducing=10, Z=None, kernel=None, inference_method=None, likelihood=None, name='IBP for LFM', alpha=2.0, beta=2.0, connM=None, tau=None, mpi_comm=None, normalizer=False, variational_prior=None, **kwargs)
+class GPy.models.InputWarpedGP(X, Y, kernel=None, normalizer=False, warping_function=None, warping_indices=None, Xmin=None, Xmax=None, epsilon=None)
+class GPy.models.MRD(Ylist, input_dim, X=None, X_variance=None, initx='PCA', initz='permute', num_inducing=10, Z=None, kernel=None, inference_method=None, likelihoods=None, name='mrd', Ynames=None, normalizer=False, stochastic=False, batchsize=10)
+class GPy.models.MultioutputGP(X_list, Y_list, kernel_list, likelihood_list, name='multioutputgp', kernel_cross_covariances=None, inference_method=None)
+class GPy.models.OneVsAllClassification(X, Y, kernel=None, Y_metadata=None, messages=True)
+class GPy.models.OneVsAllSparseClassification(X, Y, kernel=None, Y_metadata=None, messages=True, num_inducing=10)
+class GPy.models.SSGPLVM(Y, input_dim, X=None, X_variance=None, Gamma=None, init='PCA', num_inducing=10, Z=None, kernel=None, inference_method=None, likelihood=None, name='Spike_and_Slab GPLVM', group_spike=False, IBP=False, SLVM=False, alpha=2.0, beta=2.0, connM=None, tau=None, mpi_comm=None, pi=None, learnPi=False, normalizer=False, sharedX=False, variational_prior=None, **kwargs)
+class GPy.models.SSMRD(Ylist, input_dim, X=None, X_variance=None, Gammas=None, initx='PCA_concat', initz='permute', num_inducing=10, Zs=None, kernels=None, inference_methods=None, likelihoods=None, group_spike=True, pi=0.5, name='ss_mrd', Ynames=None, mpi_comm=None, IBP=False, alpha=2.0, taus=None)
+class GPy.models.SkewChecker(df, ddf, dddf, x0, names=None, *args, **kwargs)
+class GPy.models.SparseGPClassification(X, Y=None, likelihood=None, kernel=None, Z=None, num_inducing=10, Y_metadata=None, mean_function=None, inference_method=None, normalizer=False)
+class GPy.models.SparseGPClassificationUncertainInput(X, X_variance, Y, kernel=None, Z=None, num_inducing=10, Y_metadata=None, normalizer=None)
+class GPy.models.SparseGPCoregionalizedRegression(X_list, Y_list, Z_list=None, kernel=None, likelihoods_list=None, num_inducing=10, X_variance=None, name='SGPCR', W_rank=1, kernel_name='coreg', normalizer=False)
+class GPy.models.SparseGPLVM(Y, input_dim, X=None, kernel=None, init='PCA', num_inducing=10)
+class GPy.models.SparseGPRegression(X, Y, kernel=None, Z=None, num_inducing=10, X_variance=None, mean_function=None, normalizer=None, mpi_comm=None, name='sparse_gp')
+class GPy.models.StateSpace(X, Y, kernel=None, noise_var=1.0, kalman_filter_type='regular', use_cython=False, balance=False, name='StateSpace')
+class GPy.models.TPRegression(X, Y, kernel=None, deg_free=5.0, normalizer=None, mean_function=None, name='TP regression')
+class GPy.models.WarpedGP(X, Y, kernel=None, warping_function=None, warping_terms=3, normalizer=False)
+
+[GPy.kern]
+class GPy.kern.Add(subkerns, name='sum')
+  params: <not default-constructible>
+class GPy.kern.BasisFuncKernel(input_dim, variance=1.0, active_dims=None, ARD=False, name='basis func kernel')
+  param variance: +ve
+class GPy.kern.Bias(input_dim, variance=1.0, active_dims=None, name='bias')
+  param variance: +ve
+class GPy.kern.Brownian(input_dim=1, variance=1.0, active_dims=None, name='Brownian')
+  param variance: +ve
+class GPy.kern.ChangePointBasisFuncKernel(input_dim, changepoint, variance=1.0, active_dims=None, ARD=False, name='changepoint')
+  params: <not default-constructible>
+class GPy.kern.Coregionalize(input_dim, output_dim, rank=1, W=None, kappa=None, active_dims=None, name='coregion')
+  params: <not default-constructible>
+class GPy.kern.Cosine(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Cosine')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.DEtime(kernel, idx_p, Xp, index_dim=-1, name='DiffGenomeKern')
+  params: <not default-constructible>
+class GPy.kern.DiffGenomeKern(kernel, idx_p, Xp, index_dim=-1, name='DiffGenomeKern')
+  params: <not default-constructible>
+class GPy.kern.DiffKern(base_kern, dimension)
+  params: <not default-constructible>
+class GPy.kern.DomainKernel(input_dim, start, stop, variance=1.0, active_dims=None, ARD=False, name='constant_domain')
+  params: <not default-constructible>
+class GPy.kern.EQ_ODE1(input_dim=2, output_dim=1, rank=1, W=None, lengthscale=None, decay=None, active_dims=None, name='eq_ode1')
+  params: <not default-constructible>
+class GPy.kern.EQ_ODE2(input_dim=2, output_dim=1, rank=1, W=None, lengthscale=None, C=None, B=None, active_dims=None, name='eq_ode2')
+  params: <not default-constructible>
+class GPy.kern.ExpQuad(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='ExpQuad')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.ExpQuadCosine(input_dim, variance=1.0, lengthscale=None, period=1.0, ARD=False, active_dims=None, name='ExpQuadCosine')
+  param variance: +ve
+  param lengthscale: +ve
+  param period: +ve
+class GPy.kern.Exponential(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Exponential')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.Fixed(input_dim, covariance_matrix, variance=1.0, active_dims=None, name='fixed')
+  params: <not default-constructible>
+class GPy.kern.GridRBF(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='gridRBF', originalDimensions=1, useGPU=False)
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.Hierarchical(kernels, name='hierarchy')
+  params: <not default-constructible>
+class GPy.kern.IndependentOutputs(kernels, index_dim=-1, name='independ')
+  params: <not default-constructible>
+class GPy.kern.Integral(input_dim, variances=None, lengthscale=None, ARD=False, active_dims=None, name='integral')
+  param variances: +ve
+  param lengthscale: +ve
+class GPy.kern.Integral_Limits(input_dim, variances=None, lengthscale=None, ARD=False, active_dims=None, name='integral')
+  param variances: +ve
+  param lengthscale: +ve
+class GPy.kern.Kern(input_dim, active_dims, name, useGPU=False, *a, **kw)
+  params: <not default-constructible>
+class GPy.kern.Linear(input_dim, variances=None, ARD=False, active_dims=None, name='linear')
+  param variances: +ve
+class GPy.kern.LinearFull(input_dim, rank, W=None, kappa=None, active_dims=None, name='linear_full')
+  params: <not default-constructible>
+class GPy.kern.LinearSlopeBasisFuncKernel(input_dim, start, stop, variance=1.0, active_dims=None, ARD=False, name='linear_segment')
+  params: <not default-constructible>
+class GPy.kern.LogisticBasisFuncKernel(input_dim, centers, variance=1.0, slope=1.0, active_dims=None, ARD=False, ARD_slope=True, name='logistic')
+  params: <not default-constructible>
+class GPy.kern.MLP(input_dim, variance=1.0, weight_variance=1.0, bias_variance=1.0, ARD=False, active_dims=None, name='mlp')
+  param variance: +ve
+  param weight_variance: +ve
+  param bias_variance: +ve
+class GPy.kern.Matern32(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Mat32')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.Matern52(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Mat52')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.Multidimensional_Integral_Limits(input_dim, variances=None, lengthscale=None, ARD=False, active_dims=None, name='integral')
+  param variances: +ve
+  param lengthscale: +ve
+class GPy.kern.MultioutputDerivativeKern(kernels, cross_covariances=None, name='MultioutputDerivativeKern')
+  params: <not default-constructible>
+class GPy.kern.MultioutputKern(kernels, cross_covariances=None, name='MultioutputKern')
+  params: <not default-constructible>
+class GPy.kern.ODE_UY(input_dim, variance_U=3.0, variance_Y=1.0, lengthscale_U=1.0, lengthscale_Y=1.0, active_dims=None, name='ode_uy')
+  params: <not default-constructible>
+class GPy.kern.ODE_UYC(input_dim, variance_U=3.0, variance_Y=1.0, lengthscale_U=1.0, lengthscale_Y=1.0, ubias=1.0, active_dims=None, name='ode_uyc')
+  params: <not default-constructible>
+class GPy.kern.ODE_st(input_dim, a=1.0, b=1.0, c=1.0, variance_Yx=3.0, variance_Yt=1.5, lengthscale_Yx=1.5, lengthscale_Yt=1.5, active_dims=None, name='ode_st')
+  params: <not default-constructible>
+class GPy.kern.ODE_t(input_dim, a=1.0, c=1.0, variance_Yt=3.0, lengthscale_Yt=1.5, ubias=1.0, active_dims=None, name='ode_st')
+  params: <not default-constructible>
+class GPy.kern.OU(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='OU')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.PeriodicExponential(input_dim=1, variance=1.0, lengthscale=1.0, period=6.283185307179586, n_freq=10, lower=0.0, upper=12.566370614359172, active_dims=None, name='periodic_exponential')
+  param variance: +ve
+  param lengthscale: +ve
+  param period: +ve
+class GPy.kern.PeriodicMatern32(input_dim=1, variance=1.0, lengthscale=1.0, period=6.283185307179586, n_freq=10, lower=0.0, upper=12.566370614359172, active_dims=None, name='periodic_Matern32')
+  param variance: +ve
+  param lengthscale: +ve
+  param period: +ve
+class GPy.kern.PeriodicMatern52(input_dim=1, variance=1.0, lengthscale=1.0, period=6.283185307179586, n_freq=10, lower=0.0, upper=12.566370614359172, active_dims=None, name='periodic_Matern52')
+  param variance: +ve
+  param lengthscale: +ve
+  param period: +ve
+class GPy.kern.Poly(input_dim, variance=1.0, scale=1.0, bias=1.0, order=3.0, active_dims=None, name='poly')
+  param variance: +ve
+  param scale: +ve
+  param bias: +ve
+class GPy.kern.PolynomialBasisFuncKernel(input_dim, degree, variance=1.0, active_dims=None, ARD=True, name='polynomial_basis')
+  params: <not default-constructible>
+class GPy.kern.Precomputed(input_dim, covariance_matrix, variance=1.0, active_dims=None, name='precomputed')
+  params: <not default-constructible>
+class GPy.kern.Prod(kernels, name='mul')
+  params: <not default-constructible>
+class GPy.kern.RBF(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='rbf', useGPU=False, inv_l=False)
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.RatQuad(input_dim, variance=1.0, lengthscale=None, power=2.0, ARD=False, active_dims=None, name='RatQuad')
+  param variance: +ve
+  param lengthscale: +ve
+  param power: +ve
+class GPy.kern.Sinc(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Sinc')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.Spline(input_dim, variance=1.0, c=1.0, active_dims=None, name='spline')
+  param variance: +ve
+  param c: none
+class GPy.kern.SplitKern(kernel, Xp, index_dim=-1, name='SplitKern')
+  params: <not default-constructible>
+class GPy.kern.StdPeriodic(input_dim, variance=1.0, period=None, lengthscale=None, ARD1=False, ARD2=False, active_dims=None, name='std_periodic', useGPU=False)
+  param variance: +ve
+  param period: +ve
+  param lengthscale: +ve
+class GPy.kern.Symmetric(base_kernel, transform, symmetry_type='even')
+  params: <not default-constructible>
+class GPy.kern.TruncLinear(input_dim, variances=None, delta=None, ARD=False, active_dims=None, name='linear')
+  param variances: +ve
+  param delta: none
+class GPy.kern.TruncLinear_inf(input_dim, interval, variances=None, ARD=False, active_dims=None, name='linear')
+  params: <not default-constructible>
+class GPy.kern.White(input_dim, variance=1.0, active_dims=None, name='white')
+  param variance: +ve
+class GPy.kern.WhiteHeteroscedastic(input_dim, num_data, variance=1.0, active_dims=None, name='white_hetero')
+  params: <not default-constructible>
+class GPy.kern.WienerVelocity(input_dim=1, variance=1.0, active_dims=None, name='WienerVelocity', useGPU=False)
+  param variance: +ve
+class GPy.kern.sde_Bias(input_dim, variance=1.0, active_dims=None, name='bias')
+  param variance: +ve
+class GPy.kern.sde_Brownian(input_dim=1, variance=1.0, active_dims=None, name='Brownian')
+  param variance: +ve
+class GPy.kern.sde_Exponential(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Exponential')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.sde_Linear(input_dim, X, variances=None, ARD=False, active_dims=None, name='linear')
+  params: <not default-constructible>
+class GPy.kern.sde_Matern32(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Mat32')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.sde_Matern52(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Mat52')
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.sde_RBF(*args, **kwargs)
+  param variance: +ve
+  param lengthscale: +ve
+class GPy.kern.sde_RatQuad(input_dim, variance=1.0, lengthscale=None, power=2.0, ARD=False, active_dims=None, name='RatQuad')
+  param variance: +ve
+  param lengthscale: +ve
+  param power: +ve
+class GPy.kern.sde_StdPeriodic(*args, **kwargs)
+  param variance: +ve
+  param period: +ve
+  param lengthscale: +ve
+class GPy.kern.sde_White(input_dim, variance=1.0, active_dims=None, name='white')
+  param variance: +ve
+
+[GPy.likelihoods]
+class GPy.likelihoods.Bernoulli(gp_link=None)
+class GPy.likelihoods.Binomial(gp_link=None)
+class GPy.likelihoods.Exponential(gp_link=None)
+class GPy.likelihoods.Gamma(gp_link=None, beta=1.0)
+  param beta: fixed
+class GPy.likelihoods.Gaussian(gp_link=None, variance=1.0, name='Gaussian_noise')
+  param variance: +ve
+class GPy.likelihoods.HeteroscedasticGaussian(Y_metadata, gp_link=None, variance=1.0, name='het_Gauss')
+  params: <not default-constructible>
+class GPy.likelihoods.Likelihood(gp_link, name)
+  params: <not default-constructible>
+class GPy.likelihoods.LogLogistic(gp_link=None, r=1.0)
+  param r_log_shape: +ve
+class GPy.likelihoods.MixedNoise(likelihoods_list, name='mixed_noise')
+  params: <not default-constructible>
+class GPy.likelihoods.MultioutputLikelihood(likelihoods_list, name='multioutput_likelihood')
+  params: <not default-constructible>
+class GPy.likelihoods.Poisson(gp_link=None)
+class GPy.likelihoods.SkewExponential(gp_link=None, rate=1.0, alpha=1.0, name='SkewExponential')
+  param rate: +ve
+  param alpha: none
+class GPy.likelihoods.SkewGaussian(gp_link=None, variance=1.0, alpha=1.0, name='SkewGaussian')
+  param variance: +ve
+  param alpha: none
+class GPy.likelihoods.StudentT(gp_link=None, deg_free=5, sigma2=2)
+  param t_scale2: +ve
+  param deg_free: +ve
+class GPy.likelihoods.Weibull(gp_link=None, beta=1.0)
+  param r_weibull_shape: +ve
+
+[GPy.mappings]
+class GPy.mappings.Additive(mapping1, mapping2)
+  params: <not listed>
+class GPy.mappings.Compound(mapping1, mapping2)
+  params: <not listed>
+class GPy.mappings.Constant(input_dim, output_dim, value=0.0, name='constmap')
+  params: <not listed>
+class GPy.mappings.Identity(input_dim, output_dim, name='identity')
+  params: <not listed>
+class GPy.mappings.Kernel(input_dim, output_dim, Z, kernel, name='kernmap')
+  params: <not listed>
+class GPy.mappings.Linear(input_dim, output_dim, name='linmap')
+  params: <not listed>
+class GPy.mappings.MLP(input_dim=1, output_dim=1, hidden_dim=3, name='mlpmap')
+  params: <not listed>
+class GPy.mappings.MLPext(input_dim=1, output_dim=1, hidden_dims=None, prior=None, activation='tanh', name='mlpmap')
+  params: <not listed>
+class GPy.mappings.PiecewiseLinear(input_dim, output_dim, values, breaks, name='piecewise_linear')
+  params: <not listed>
+
+[GPy.inference.latent_function_inference]
+class GPy.inference.latent_function_inference.DTC()
+class GPy.inference.latent_function_inference.EP(epsilon=1e-06, eta=1.0, delta=1.0, always_reset=False, max_iters=inf, ep_mode='alternated', parallel_updates=False, loading=False)
+class GPy.inference.latent_function_inference.EPDTC(epsilon=1e-06, eta=1.0, delta=1.0, always_reset=False, max_iters=inf, ep_mode='alternated', parallel_updates=False, loading=False)
+class GPy.inference.latent_function_inference.ExactGaussianInference(jitter=1e-08)
+class GPy.inference.latent_function_inference.ExactStudentTInference(*args, **kwargs)
+class GPy.inference.latent_function_inference.FITC(sparse_linalg='stable', const_jitter=1e-06)
+class GPy.inference.latent_function_inference.GaussianGridInference()
+class GPy.inference.latent_function_inference.InferenceMethodList(*args, **kwargs)
+class GPy.inference.latent_function_inference.Laplace()
+class GPy.inference.latent_function_inference.LaplaceBlock()
+class GPy.inference.latent_function_inference.LatentFunctionInference(*args, **kwargs)
+class GPy.inference.latent_function_inference.PEP(alpha)
+class GPy.inference.latent_function_inference.VarDTC(limit=1, sparse_linalg='stable', const_jitter=1e-08)
+class GPy.inference.latent_function_inference.VarDTC_SVI_Multiout(*args, **kwargs)
+class GPy.inference.latent_function_inference.VarDTC_SVI_Multiout_Miss(*args, **kwargs)
+class GPy.inference.latent_function_inference.VarDTC_minibatch(batchsize=None, limit=3, mpi_comm=None)
+class GPy.inference.latent_function_inference.VarGauss(alpha, beta)
+
+[GPy.inference.mcmc]
+class GPy.inference.mcmc.HMC(model, M=None, stepsize=0.1, require_priors=True)
+class GPy.inference.mcmc.Metropolis_Hastings(model, cov=None, require_priors=True)
+def GPy.inference.mcmc.assert_mcmc_priors(model, require_priors=True)
+
+[GPy.inference.optimization]
+class GPy.inference.optimization.Adam(step_rate=0.0002, decay=0, decay_mom1=0.1, decay_mom2=0.001, momentum=0, offset=1e-08, *args, **kwargs)
+class GPy.inference.optimization.Opt_Adadelta(step_rate=0.1, decay=0.9, momentum=0, *args, **kwargs)
+class GPy.inference.optimization.Optimizer(messages=False, max_f_eval=10000.0, max_iters=1000.0, ftol=None, gtol=None, xtol=None, bfgs_factor=None)
+class GPy.inference.optimization.RProp(step_shrink=0.5, step_grow=1.2, min_step=1e-06, max_step=1, changes_max=0.1, *args, **kwargs)
+def GPy.inference.optimization.SCG(f, gradf, x, optargs=(), maxiters=500, max_f_eval=inf, xtol=None, ftol=None, gtol=None)
+class GPy.inference.optimization.VerboseOptimization(model, opt, maxiters, verbose=False, current_iteration=0, ipython_notebook=True, clear_after_finish=False)
+def GPy.inference.optimization.get_optimizer(f_min)
+class GPy.inference.optimization.opt_SCG(*args, **kwargs)
+class GPy.inference.optimization.opt_bfgs(*args, **kwargs)
+class GPy.inference.optimization.opt_lbfgsb(*args, **kwargs)
+class GPy.inference.optimization.opt_simplex(*args, **kwargs)
+class GPy.inference.optimization.opt_tnc(*args, **kwargs)
+GPy.inference.optimization.stochastics: module
+GPy.inference.optimization.verbose_optimization: module
+
+[GPy.core.parameterization.priors]
+class GPy.core.parameterization.priors.DGPLVM(sigma2, lbl, x_shape)
+class GPy.core.parameterization.priors.DGPLVM_KFDA(lambdaa, sigma2, lbl, kern, x_shape)
+class GPy.core.parameterization.priors.DGPLVM_Lamda(sigma2, lbl, x_shape, lamda, name='DP_prior')
+class GPy.core.parameterization.priors.DGPLVM_T(sigma2, lbl, x_shape, vec)
+class GPy.core.parameterization.priors.Exponential(l)
+class GPy.core.parameterization.priors.Gamma(a, b)
+class GPy.core.parameterization.priors.Gaussian(mu, sigma)
+class GPy.core.parameterization.priors.HalfT(A, nu)
+class GPy.core.parameterization.priors.InverseGamma(a, b)
+class GPy.core.parameterization.priors.LogGaussian(mu, sigma)
+class GPy.core.parameterization.priors.MultivariateGaussian(mu, var)
+class GPy.core.parameterization.priors.Param(name, input_array, default_constraint=None, *a, **kw)
+class GPy.core.parameterization.priors.Parameterized(name=None, parameters=[])
+class GPy.core.parameterization.priors.Prior(*args, **kwargs)
+class GPy.core.parameterization.priors.StudentT(mu, sigma, nu)
+class GPy.core.parameterization.priors.Uniform(lower, upper)
+def GPy.core.parameterization.priors.gamma_from_EV(E, V)
+def GPy.core.parameterization.priors.pdinv(A, *args)
+
+[GPy.core.parameterization.transformations]
+class GPy.core.parameterization.transformations.Exponent(*args, **kwargs)
+GPy.core.parameterization.transformations.FIXED: bool
+class GPy.core.parameterization.transformations.Logexp(*args, **kwargs)
+class GPy.core.parameterization.transformations.Logistic(lower, upper)
+class GPy.core.parameterization.transformations.NegativeExponent(*args, **kwargs)
+class GPy.core.parameterization.transformations.NegativeLogexp(*args, **kwargs)
+class GPy.core.parameterization.transformations.Square(*args, **kwargs)
+class GPy.core.parameterization.transformations.Transformation(*args, **kwargs)
+GPy.core.parameterization.transformations.UNFIXED: bool
+
+[behaviour checklist]
+GPy.core.Model.optimize(self, optimizer=None, start=None, messages=False, max_iters=1000, ipython_notebook=True, clear_after_finish=False, **kwargs)  # defined on Model
+GPy.core.Model.optimize_restarts(self, num_restarts=10, robust=False, verbose=True, parallel=False, num_processes=None, **kwargs)  # defined on Model
+GPy.core.Model.log_likelihood(self)  # defined on Model
+GPy.core.Model.objective_function(self)  # defined on Model
+GPy.core.Model.checkgrad(self, verbose=0, step=1e-06, tolerance=0.001, df_tolerance=1e-12)  # defined on Gradcheckable
+GPy.core.Model.randomize(self, rand_gen=None, *args, **kwargs)  # defined on Model
+GPy.core.Model.set_prior(self, prior, warning=True)  # defined on Priorizable
+GPy.core.GP.predict(self, Xnew, full_cov=False, Y_metadata=None, kern=None, likelihood=None, include_likelihood=True)  # defined on GP
+GPy.core.GP.predict_noiseless(self, Xnew, full_cov=False, Y_metadata=None, kern=None)  # defined on GP
+GPy.core.GP.predict_quantiles(self, X, quantiles=(2.5, 97.5), Y_metadata=None, kern=None, likelihood=None)  # defined on GP
+GPy.core.GP.predict_jacobian(self, Xnew, kern=None, full_cov=False)  # defined on GP
+GPy.core.GP.posterior_samples_f(self, X, size=10, **predict_kwargs)  # defined on GP
+GPy.core.GP.posterior_samples(self, X, size=10, Y_metadata=None, likelihood=None, **predict_kwargs)  # defined on GP
+GPy.core.GP.log_predictive_density(self, x_test, y_test, Y_metadata=None)  # defined on GP
+GPy.core.GP.to_dict(self, save_data=True)  # defined on GP
+GPy.core.GP.from_dict(input_dict, data=None)  # defined on Model
+GPy.core.GP.save_model(self, output_filename, compress=True, save_data=True)  # defined on GP
+GPy.core.GP.load_model(output_filename, data=None)  # defined on Model
+GPy.core.GP.set_XY(self, X=None, Y=None, Y_metadata=None)  # defined on GP
+GPy.core.GP.set_X(self, X)  # defined on GP
+GPy.core.GP.set_Y(self, Y)  # defined on GP
+GPy.core.Parameterized.constrain(self, transform, warning=True, trigger_parent=True)  # defined on Constrainable
+GPy.core.Parameterized.constrain_positive(self, warning=True, trigger_parent=True)  # defined on Constrainable
+GPy.core.Parameterized.constrain_negative(self, warning=True, trigger_parent=True)  # defined on Constrainable
+GPy.core.Parameterized.constrain_bounded(self, lower, upper, warning=True, trigger_parent=True)  # defined on Constrainable
+GPy.core.Parameterized.constrain_fixed(self, value=None, warning=True, trigger_parent=True)  # defined on Constrainable
+GPy.core.Parameterized.fix(self, value=None, warning=True, trigger_parent=True)  # defined on Constrainable
+GPy.core.Parameterized.unfix(self)  # defined on Constrainable
+GPy.core.Parameterized.unconstrain(self, *transforms)  # defined on Constrainable
+GPy.core.Parameterized.set_prior(self, prior, warning=True)  # defined on Priorizable
+GPy.core.Parameterized.unset_priors(self, *priors)  # defined on Priorizable
+GPy.core.Parameterized.parameter_names(self, add_self=False, adjust_for_printing=False, recursive=True, intermediate=False)  # defined on OptimizationHandlable
+GPy.core.Parameterized.__getitem__(self, name, paramlist=None)  # defined on Parameterized
+GPy.core.Parameterized.__setitem__(self, name, value, paramlist=None)  # defined on Parameterized
+GPy.core.Parameterized.save(self, filename, ftype='HDF5')  # defined on Parameterizable
+GPy.core.Parameterized.pickle(self, f, protocol=-1)  # defined on Pickleable

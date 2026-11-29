@@ -142,6 +142,10 @@ jobs:
       - name: Ops audit (CIP-0016)
         run: uv run python scripts/ops_audit.py --check
 
+      # CIP-0010 Workstream B: public API changes must update API_INVENTORY.txt.
+      - name: API inventory (CIP-0010)
+        run: uv run python scripts/api_inventory.py --check
+
       # Distro installers byte-compile every .py in the wheel (#1251).
       - name: Byte-compile GPy (no Python 2 leftovers)
         run: uv run python -m compileall -q GPy

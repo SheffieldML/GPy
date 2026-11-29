@@ -1,10 +1,10 @@
 ---
 id: 2026-11-20_mrd-shared-latent-elbo
 title: MRD shared-latent MiniBatch wiring ELBO slightly below fresh views
-status: Proposed
+status: Completed
 priority: Low
 created: '2026-11-20'
-last_updated: '2026-11-20'
+last_updated: '2026-11-29'
 category: bugs
 related_cips: []
 owner: Neil Lawrence
@@ -52,13 +52,13 @@ Related (fixed separately): constructor `Z=` was ignored —
 
 ## Acceptance Criteria
 
-- [ ] Reproduce ~0.28 nat VarDTC gap per view after MRD share-rebind vs
+- [x] Reproduce ~0.28 nat VarDTC gap per view after MRD share-rebind vs
       fresh `BayesianGPLVMMiniBatch` with identical parameters
-- [ ] Identify cause (update order vs leftover parent MiniBatch state vs
+- [x] Identify cause (update order vs leftover parent MiniBatch state vs
       other)
-- [ ] Either fix ELBO parity or document the known offset in MRD docs /
+- [x] Either fix ELBO parity or document the known offset in MRD docs /
       docstring
-- [ ] No change required to GPc `CMrd` unless the fix changes the
+- [x] No change required to GPc `CMrd` unless the fix changes the
       intended ∑ VarDTC − KL contract
 
 ## Implementation Notes
@@ -80,3 +80,17 @@ Related (fixed separately): constructor `Z=` was ignored —
 
 Comments captured from MRD vs `CMrd` ELBO comparison while investigating
 constructor `Z=`. Status Proposed — low urgency; not blocking modelling.
+
+### 2026-11-29 (completed)
+
+Root cause: after `MRD.__init__` unlinks `X` and `Z` from each child
+`BayesianGPLVMMiniBatch` and rebinds them onto `self.X` / `self.Z`,
+modifying `mrd.X.mean`, `mrd.X.variance`, or `mrd.Z` directly notifies
+`MRD` but never notifies the child views, leaving each child's
+`_log_marginal_likelihood` stale (and fixed child views were also skipped
+by `trigger_update()`). Fixed by overriding
+`MRD._parameters_changed_notification` in `GPy/models/mrd.py` to
+recompute child views when shared `X`/`Z` changes directly or when a
+fixed child view is skipped during `trigger_update()`. Added
+`test_mrd_shared_latent_elbo_parity` in `GPy/testing/test_model.py`.
+Status updated to Completed.

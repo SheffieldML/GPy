@@ -85,7 +85,7 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Proposed
 
-- [MRD shared-latent MiniBatch wiring ELBO slightly below fresh views](bugs/2026-11-20_mrd-shared-latent-elbo.md)
+*No tasks currently proposed.*
 
 
 ---
@@ -98,9 +98,9 @@ This file provides an overview of all current backlog items organized by categor
 
 - [Laplace mode finding fails with scipy BracketError during hyperparameter optimisation](bugs/2026-11-28_laplace-brent-bracket-failure.md)
 
-- [CIP-0016 Phase 1 — sparse probe (CIP-0010 experiment 2)](infrastructure/2026-11-28_cip0016-phase1-sparse-probe.md)
+- [MRD shared-latent MiniBatch wiring ELBO slightly below fresh views](bugs/2026-11-20_mrd-shared-latent-elbo.md)
 
-- [CIP-0016 Phase 2 — kernel-agnostic VarDTC ops with gradients, then delegate](infrastructure/2026-11-28_cip0016-phase2-vardtc-ops-delegation.md)
+- [CIP-0016 Phase 1 — sparse probe (CIP-0010 experiment 2)](infrastructure/2026-11-28_cip0016-phase1-sparse-probe.md)
 
 
 ## Recently Abandoned Tasks

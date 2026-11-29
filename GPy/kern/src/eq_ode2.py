@@ -157,7 +157,57 @@ class EQ_ODE2(Kern):
             return np.sum(kdiag, axis=1)
 
     # Calculate the covariance function for diag(Kff(X,X))
-    def _Kdiag(self, X):
+    _CRITICAL_RTOL = 1e-4
+    _CRITICAL_DELTA = 2e-3
+
+    def _critical_interp(self, method, index, *args):
+        """
+        Evaluate ``method(*args, _B_override=...)`` via 4-point symmetric
+        Lagrange interpolation in ``B`` around ``B_0 = C^2 / 4`` when any
+        output is at or near critical damping (``|4 B - C^2| <= rtol * max(4 B, C^2)``),
+        where the underdamped/overdamped formulas divide by ``w = 0``.
+        """
+        B_orig = self.B.values
+        C_orig = self.C.values
+        d_unique = np.unique(index)
+        B_d = B_orig[d_unique]
+        C2_d = C_orig[d_unique] ** 2
+        scale = np.maximum(np.maximum(4.0 * B_d, C2_d), 1e-30)
+        crit_d = d_unique[np.abs(4.0 * B_d - C2_d) <= self._CRITICAL_RTOL * scale]
+        if crit_d.size == 0:
+            return None
+
+        B0 = 0.25 * C_orig[crit_d] ** 2
+        delta = self._CRITICAL_DELTA * np.maximum(B0, 1e-12)
+        u = (B_orig[crit_d] - B0) / delta
+        weights_per_d = {
+            -2.0: -((u * u - 1.0) * (u - 2.0)) / 12.0,
+            -1.0: ((u * u - 4.0) * (u - 1.0)) / 6.0,
+            1.0: -((u * u - 4.0) * (u + 1.0)) / 6.0,
+            2.0: ((u * u - 1.0) * (u + 2.0)) / 12.0,
+        }
+
+        crit_pos = {int(di): pos for pos, di in enumerate(crit_d)}
+        acc = None
+        for node, w_crit in weights_per_d.items():
+            w_row = np.full(index.shape[0], 0.25, dtype=float)
+            for di, pos in crit_pos.items():
+                w_row[index == di] = w_crit[pos]
+            B_pert = B_orig.copy()
+            B_pert[crit_d] = B0 + node * delta
+            val = method(*args, _B_override=B_pert)
+            if isinstance(val, tuple):
+                if acc is None:
+                    acc = [v * w_row.reshape((-1,) + (1,) * (v.ndim - 1)) for v in val]
+                else:
+                    for k, v in enumerate(val):
+                        acc[k] = acc[k] + v * w_row.reshape((-1,) + (1,) * (v.ndim - 1))
+            else:
+                w_bc = w_row.reshape((-1,) + (1,) * (val.ndim - 1))
+                acc = val * w_bc if acc is None else acc + val * w_bc
+        return tuple(acc) if isinstance(acc, list) else acc
+
+    def _Kdiag(self, X, _B_override=None):
         # This way is not working, indexes are lost after using k._slice_X
         # index = np.asarray(X, dtype=int)
         # index = index.reshape(index.size,)
@@ -167,11 +217,15 @@ class EQ_ODE2(Kern):
         index = index.reshape(
             index.size,
         )
+        if _B_override is None:
+            interp = self._critical_interp(self._Kdiag, index, X)
+            if interp is not None:
+                return interp
 
         # terms that move along t
         t = X[:, 0].reshape(X.shape[0], 1)
         d = np.unique(index)  # Output Indexes
-        B = self.B.values[d]
+        B = (self.B.values if _B_override is None else _B_override)[d]
         C = self.C.values[d]
         S = self.W.values[d, :]
         # Index transformation
@@ -514,11 +568,15 @@ class EQ_ODE2(Kern):
         return kuu
 
     # Evaluation of cross-covariance function
-    def _Kfu(self, X, index, X2, index2):
+    def _Kfu(self, X, index, X2, index2, _B_override=None):
+        if _B_override is None:
+            interp = self._critical_interp(self._Kfu, index, X, index, X2, index2)
+            if interp is not None:
+                return interp
         # terms that move along t
         t = X[:, 0].reshape(X.shape[0], 1)
         d = np.unique(index)  # Output Indexes
-        B = self.B.values[d]
+        B = (self.B.values if _B_override is None else _B_override)[d]
         C = self.C.values[d]
         S = self.W.values[d, :]
         # Index transformation
@@ -722,13 +780,17 @@ class EQ_ODE2(Kern):
         return gt
 
     # Gradients for Diagonal Kff
-    def _gkdiag(self, X, index):
+    def _gkdiag(self, X, index, _B_override=None):
         index = index.reshape(
             index.size,
         )
+        if _B_override is None:
+            interp = self._critical_interp(self._gkdiag, index, X, index)
+            if interp is not None:
+                return interp
         # terms that move along t
         d = np.unique(index)
-        B = self.B[d].values
+        B = (self.B.values if _B_override is None else _B_override)[d]
         C = self.C[d].values
         S = self.W[d, :].values
         # Index transformation
@@ -1072,14 +1134,18 @@ class EQ_ODE2(Kern):
 
         return glq, gS, gB, gC
 
-    def _gkfu(self, X, index, Z, index2):
+    def _gkfu(self, X, index, Z, index2, _B_override=None):
         index = index.reshape(
             index.size,
         )
+        if _B_override is None:
+            interp = self._critical_interp(self._gkfu, index, X, index, Z, index2)
+            if interp is not None:
+                return interp
         # TODO: reduce memory usage
         # terms that move along t
         d = np.unique(index)
-        B = self.B[d].values
+        B = (self.B.values if _B_override is None else _B_override)[d]
         C = self.C[d].values
         S = self.W[d, :].values
         # Index transformation
@@ -1343,13 +1409,17 @@ class EQ_ODE2(Kern):
         return glq, gSdq, gB, gC
 
     # TODO: reduce memory usage
-    def _gkfu_z(self, X, index, Z, index2):  # Kfu(t,z)
+    def _gkfu_z(self, X, index, Z, index2, _B_override=None):  # Kfu(t,z)
         index = index.reshape(
             index.size,
         )
+        if _B_override is None:
+            interp = self._critical_interp(self._gkfu_z, index, X, index, Z, index2)
+            if interp is not None:
+                return interp
         # terms that move along t
         d = np.unique(index)
-        B = self.B[d].values
+        B = (self.B.values if _B_override is None else _B_override)[d]
         C = self.C[d].values
         S = self.W[d, :].values
         # Index transformation

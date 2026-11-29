@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v1.16.0 (2026-11-29)
+* release: compatible maintenance line (`release/1.16`) — retains Cython extensions and the external `paramz` dependency; Cython removal, `paramz` removal, and JAX/pytree work continue on `main` for future 1.20 ([Discussion #1321](https://github.com/SheffieldML/GPy/discussions/1321))
+* inference: add opt-in `sparse_linalg` option (`"lq"` | `"stable"` | `"legacy"`) on VarDTC and FITC with Seeger LQ math; default remains `"stable"` for 1.15 compatibility (CIP-0013 / REQ-0004, #1320)
+* inference: add `GPy.inference.hyperparameters.INLAHyperparameters` for INLA-style hyperparameter integration (grid and skew-aware importance sampling) with user guide in `doc/source/tuto_hyperparameter_integration.rst` (CIP-0015)
+* likelihoods: add skewed likelihoods (CIP-0014, #1325)
+* inference: make exact Gaussian noise jitter and VarDTC/FITC `Kuu` jitter configurable (and record exact Gaussian jitter in serialization)
+* parameterization: CIP-000F Stages 0–3 — route `paramz` imports through `GPy.core.parameterization`, vendor domains and optimisers, extract pure numerical kernel/LML ops, and replace `Cache_this` with a version-counter cache while keeping `paramz` as a runtime dependency (#1314–#1316, #1325)
+* fixes: VarDTC `dL_dm` scaling when noise variance != 1 (#1343), `EQ_ODE1` `lnDifErf` sign error when `0 < z1 < z2`, `EQ_ODE2` NaN at critical damping (`C^2 == 4B`), MRD child views staying synchronized when shared `X` or `Z` changes, preserving compatible parameter transforms in `Priorizable.set_prior`, and Laplace line search `BracketError` on flat objectives (#1337, #1357)
 * deprecations: ``GPy.util.deprecation.warn_deprecated`` emits a ``FutureWarning`` with a consistent message (replacement, or "not carried into GPy2; see CIP-0010") from a registry, and ``DEPRECATIONS.md`` lists every entry; existing ``DeprecationWarning`` sites (``Kern.plot``, ``param_to_array``, ``predict_wishard_embedding``, the ``empirical_samples`` initialization, ``VerboseOptimization.finish``, the ``visualize`` module, the stick explorer spike) now warn visibly, and ``opt_SCG(max_f_eval=...)`` and ``gamma_from_EV`` use the same message format. An invalid latent initialization string now raises ``UserWarning`` rather than ``DeprecationWarning`` because it is bad input, not a deprecation. GPy no longer calls ``param_to_array`` internally (CIP-0010 / REQ-0003)
 * mcmc: document that HMC/MH sample in unconstrained space and that transform Jacobians enter only via ``log_prior``; by default require a prior on every unfixed parameter (``require_priors=True``, pass ``False`` to opt out)
 * tests: seed ``TestKernelNonContinuous.setup_method`` so IndependentOutputs gradient checks are immune to cross-module NumPy RNG leakage

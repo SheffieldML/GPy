@@ -104,10 +104,10 @@ def test_leaves_are_in_flat_order_and_names_are_unique():
     assert tree.size == m.param_array.size
 
 
-def test_non_empty_alias_map_is_refused_until_phase_3b():
+def test_alias_to_unknown_name_is_refused():
     m = _gp()
-    with pytest.raises(NotImplementedError):
-        ParameterTree(ParameterTree.from_model(m).root, aliases={"a": "b"})
+    with pytest.raises(ValueError, match="not a parameter leaf"):
+        ParameterTree(ParameterTree.from_model(m).root, aliases={"no.such.name": "rbf.variance"})
 
 
 def test_tree_follows_fixes_and_optimizer_writes_without_a_version_bump():

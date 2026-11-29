@@ -12,14 +12,17 @@ paramz order. Nothing in this module mutates the model.
 exposes as ``optimizer_array``. Phase 1 checks this equality bit-for-bit on
 untied models.
 
-Ties (CIP-0017 Phase 3b) will add an alias map. Phase 1 keeps the map empty
-and refuses a non-empty one.
+Ties (CIP-0017 Phase 3b) join names to a leaf through an alias map. A tied
+group contributes one entry to the optimiser vector, takes the values, transform
+and prior of its owner, and sums the gradients of its members. The tree stays
+immutable: :meth:`ParameterTree.tie_to`, :meth:`ParameterTree.untie`,
+:meth:`ParameterTree.fix` and :meth:`ParameterTree.unfix` return new trees.
 """
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from collections.abc import Mapping
 from typing import Optional, Union
@@ -104,30 +107,127 @@ def _iter_leaves(node):
         yield from _iter_leaves(child)
 
 
+def _constraint_keys(leaf: Leaf) -> tuple:
+    """Per entry, the transforms and priors that cover it, as comparable keys.
+
+    Two leaves can be tied only if these keys agree entry by entry. ``str`` is
+    used for transforms because ``Exponent`` and ``Logexp`` print the same, and
+    ``Logistic`` prints its bounds.
+    """
+    transforms = [[] for _ in range(leaf.size)]
+    for transformation, indices in leaf.transforms:
+        for index in indices:
+            transforms[index].append((type(transformation).__name__, str(transformation)))
+    priors = [[] for _ in range(leaf.size)]
+    for prior, indices in leaf.priors:
+        for index in indices:
+            priors[index].append((type(prior).__name__, repr(prior)))
+    return tuple((tuple(sorted(t)), tuple(sorted(p))) for t, p in zip(transforms, priors, strict=True))
+
+
+def _check_tie_compatible(owner: Leaf, member: Leaf) -> None:
+    if owner.shape != member.shape:
+        raise ValueError(
+            f"cannot tie {member.name} (shape {member.shape}) to {owner.name} (shape {owner.shape}): the shapes differ"
+        )
+    if _constraint_keys(owner) != _constraint_keys(member):
+        raise ValueError(
+            f"cannot tie {member.name} to {owner.name}: their transforms or priors differ. "
+            "Tied parameters must share one transform and prior."
+        )
+
+
+def _resolve_owners(index: dict, aliases: Mapping[str, str]) -> tuple:
+    """For each leaf position, the position of the leaf whose values it uses.
+
+    Chains are followed to their end. A chain that loops is a cycle and is refused.
+    """
+    owner = list(range(len(index)))
+    for name, target in aliases.items():
+        if name not in index:
+            raise ValueError(f"tied name {name!r} is not a parameter leaf")
+        if target not in index:
+            raise ValueError(f"{name!r} is tied to {target!r}, which is not a parameter leaf")
+        seen = {name}
+        while target in aliases:
+            if target in seen:
+                raise ValueError(f"ties form a cycle through {target!r}")
+            seen.add(target)
+            target = aliases[target]
+        owner[index[name]] = index[target]
+    return tuple(owner)
+
+
+def _map_leaves(node, function):
+    if isinstance(node, Leaf):
+        return function(node)
+    return Node(name=node.name, children=tuple(_map_leaves(child, function) for child in node.children))
+
+
+def _rebuild(root: Node, aliases: dict) -> "ParameterTree":
+    return ParameterTree(root, aliases)
+
+
 class ParameterTree:
     """Immutable view of a model's parameters, built from its paramz state.
 
     Build one with :meth:`from_model`. Values are copied, so later changes to
     the model do not reach the tree.
+
+    ``aliases`` maps a tied name to the name it shares values with. Every
+    leaf in a group uses its owner's values, transform and prior. Only the
+    owner contributes to :meth:`flatten`, once, and fixing is the union over
+    the group. Each member keeps its own stored values, so :meth:`untie`
+    restores the tree exactly.
     """
 
-    __slots__ = ("_root", "_leaves", "_aliases")
+    __slots__ = ("_root", "_leaves", "_aliases", "_owner", "_owned", "_effective")
 
     def __init__(self, root: Node, aliases: Optional[Mapping[str, str]] = None):
-        aliases = dict(aliases or {})
-        if aliases:
-            raise NotImplementedError("parameter ties arrive in CIP-0017 Phase 3b; the alias map must be empty")
         self._root = root
         self._leaves = tuple(_iter_leaves(root))
         names = [leaf.name for leaf in self._leaves]
         if len(set(names)) != len(names):
             raise ValueError("parameter names must be unique within a tree")
-        self._aliases = MappingProxyType(aliases)
+        index = {name: position for position, name in enumerate(names)}
+        self._owner = _resolve_owners(index, dict(aliases or {}))
+        self._owned = tuple(position for position, owner in enumerate(self._owner) if owner == position)
+        for position, owner in enumerate(self._owner):
+            if owner != position:
+                _check_tie_compatible(self._leaves[owner], self._leaves[position])
+        self._aliases = MappingProxyType(
+            {
+                self._leaves[position].name: self._leaves[owner].name
+                for position, owner in enumerate(self._owner)
+                if owner != position
+            }
+        )
+        self._effective = self._build_effective()
+
+    def _build_effective(self) -> tuple:
+        """Each leaf as the optimiser sees it: owner's values and constraints, group's fixed mask."""
+        if all(owner == position for position, owner in enumerate(self._owner)):
+            return self._leaves
+        group_fixed = {}
+        for position, owner in enumerate(self._owner):
+            mask = self._leaves[position].fixed
+            group_fixed[owner] = mask.copy() if owner not in group_fixed else group_fixed[owner] | mask
+        return tuple(
+            replace(
+                self._leaves[owner],
+                name=self._leaves[position].name,
+                fixed=_readonly(group_fixed[owner]),
+            )
+            for position, owner in enumerate(self._owner)
+        )
 
     @classmethod
     def from_model(cls, model) -> "ParameterTree":
         """Snapshot the parameters of ``model`` (a paramz ``Parameterized``)."""
         return cls(_build(model))
+
+    def __reduce__(self):
+        return (_rebuild, (self._root, dict(self._aliases)))
 
     @property
     def root(self) -> Node:
@@ -135,27 +235,36 @@ class ParameterTree:
 
     @property
     def leaves(self) -> tuple[Leaf, ...]:
-        """Leaves in flat (optimiser) order, including fixed entries."""
+        """Leaves in flat (optimiser) order, including fixed entries and tied members."""
         return self._leaves
 
     @property
     def aliases(self) -> Mapping[str, str]:
+        """Tied name to owner name, for members only."""
         return self._aliases
 
     @property
     def size(self) -> int:
-        """Number of entries, including fixed ones."""
+        """Number of stored entries, including fixed ones and tied members."""
         return sum(leaf.size for leaf in self._leaves)
 
+    def _leaf_position(self, name: str) -> int:
+        for position, leaf in enumerate(self._leaves):
+            if leaf.name == name:
+                return position
+        raise ValueError(f"{name!r} is not a parameter leaf; ties join single parameters, not groups or kernels")
+
     def _free_mask(self) -> np.ndarray:
-        if not self._leaves:
+        parts = [~self._effective[position].fixed for position in self._owned]
+        if not parts:
             return np.zeros(0, dtype=bool)
-        return np.concatenate([~leaf.fixed for leaf in self._leaves])
+        return np.concatenate(parts)
 
     def unconstrained(self) -> np.ndarray:
-        """Every entry in the unconstrained space, fixed entries included."""
+        """Every entry of each owner in the unconstrained space, fixed entries included."""
         parts = []
-        for leaf in self._leaves:
+        for position in self._owned:
+            leaf = self._effective[position]
             unconstrained = leaf.values.copy()
             for transformation, indices in leaf.transforms:
                 # Same expression as paramz's optimizer_array getter.
@@ -166,35 +275,36 @@ class ParameterTree:
         return np.concatenate(parts)
 
     def flatten(self) -> np.ndarray:
-        """The optimiser vector: unconstrained, fixed entries removed."""
+        """The optimiser vector: one entry per owner, unconstrained, fixed entries removed."""
         return self.unconstrained()[self._free_mask()]
 
     def _constrained_flat(self, vector=None) -> list:
-        """Flat constrained values per leaf, in leaf order.
+        """Flat constrained values per stored leaf, in leaf order.
 
         ``vector=None`` gives the tree's own values. Otherwise ``vector`` is an
         optimiser vector: fixed entries keep their values and the transforms map
-        the rest. The tree is not changed.
+        the rest. Members receive their owner's values. The tree is not changed.
         """
         if vector is None:
-            return [leaf.values for leaf in self._leaves]
+            return [leaf.values for leaf in self._effective]
         vector = np.asarray(vector)
         free = self._free_mask()
         if vector.shape != (int(free.sum()),):
             raise ValueError(f"expected a vector of length {int(free.sum())}, got shape {vector.shape}")
         full = self.unconstrained()
         full[free] = vector
-        out = []
+        owner_values = {}
         offset = 0
-        for leaf in self._leaves:
+        for position in self._owned:
+            leaf = self._effective[position]
             segment = full[offset : offset + leaf.size]
             offset += leaf.size
             values = segment.copy()
             for transformation, indices in leaf.transforms:
                 values[indices] = transformation.f(segment[indices])
             values[leaf.fixed] = leaf.values[leaf.fixed]
-            out.append(values)
-        return out
+            owner_values[position] = values
+        return [owner_values[owner].copy() for owner in self._owner]
 
     def unflatten(self, vector) -> dict:
         """Constrained values for each leaf, keyed by name, from an optimiser vector.
@@ -210,10 +320,14 @@ class ParameterTree:
         """Log prior density, including the log Jacobian of each transform on a priored entry.
 
         Evaluated at the tree's own values, or at the constrained values of an
-        optimiser ``vector``. The convention is paramz's ``log_prior``.
+        optimiser ``vector``. The convention is paramz's ``log_prior``. A tied
+        group contributes its owner's prior once.
         """
         total = 0.0
-        for leaf, values in zip(self._leaves, self._constrained_flat(vector), strict=True):
+        values_of = self._constrained_flat(vector)
+        for position in self._owned:
+            leaf = self._effective[position]
+            values = values_of[position]
             priored = np.zeros(leaf.size, dtype=bool)
             for prior, indices in leaf.priors:
                 total += prior.lnpdf(values[indices]).sum()
@@ -228,20 +342,24 @@ class ParameterTree:
     def log_prior_gradient(self, vector=None) -> np.ndarray:
         """Gradient of :meth:`log_prior` with respect to each constrained value.
 
-        Fixed entries are included, in leaf order. As in paramz's
-        ``_log_prior_gradients``, the transform's chain rule is applied
-        afterwards, by :meth:`transform_gradients`.
+        Fixed entries and tied members are included, in leaf order; members
+        are zero. As in paramz's ``_log_prior_gradients``, the transform's chain
+        rule is applied afterwards, by :meth:`transform_gradients`.
         """
         parts = []
-        for leaf, values in zip(self._leaves, self._constrained_flat(vector), strict=True):
+        values_of = self._constrained_flat(vector)
+        for position, leaf in enumerate(self._leaves):
             grad = np.zeros(leaf.size)
-            priored = np.zeros(leaf.size, dtype=bool)
-            for prior, indices in leaf.priors:
-                grad[indices] = prior.lnpdf_grad(values[indices])
-                priored[indices] = True
-            for transformation, indices in leaf.transforms:
-                for index in indices[priored[indices]]:
-                    grad[index] += transformation.log_jacobian_grad(values[index])
+            if self._owner[position] == position:
+                effective = self._effective[position]
+                values = values_of[position]
+                priored = np.zeros(leaf.size, dtype=bool)
+                for prior, indices in effective.priors:
+                    grad[indices] = prior.lnpdf_grad(values[indices])
+                    priored[indices] = True
+                for transformation, indices in effective.transforms:
+                    for index in indices[priored[indices]]:
+                        grad[index] += transformation.log_jacobian_grad(values[index])
             parts.append(grad)
         if not parts:
             return np.zeros(0)
@@ -258,16 +376,23 @@ class ParameterTree:
     def transform_gradients(self, gradient) -> np.ndarray:
         """Chain rule from constrained-space gradients to the optimiser vector.
 
-        ``gradient`` holds dL/d(value) for every entry, fixed ones included, in
-        leaf order. For each leaf and each constraint, the constraint's
-        ``gradfactor`` scales the entries it covers, as paramz's
-        ``_transform_gradients`` does. Fixed entries are then dropped. The
-        input is not modified.
+        ``gradient`` holds dL/d(value) for every stored entry, fixed ones and
+        tied members included, in leaf order. The gradients of a tied group are
+        summed into its owner (the chain rule through the shared value). For each
+        owner, the constraint's ``gradfactor`` scales the entries it covers, as
+        paramz's ``_transform_gradients`` does. Fixed entries are then dropped.
+        The input is not modified.
         """
         segments = self.split(gradient)
+        summed = {}
+        for position, segment in enumerate(segments):
+            owner = self._owner[position]
+            contribution = np.array(segment, dtype=np.float64, copy=True)
+            summed[owner] = contribution if owner not in summed else summed[owner] + contribution
         parts = []
-        for leaf, segment in zip(self._leaves, segments, strict=True):
-            scaled = np.array(segment, dtype=np.float64, copy=True)
+        for position in self._owned:
+            leaf = self._effective[position]
+            scaled = summed[position]
             for transformation, indices in leaf.transforms:
                 scaled[indices] = transformation.gradfactor(leaf.values[indices], scaled[indices])
             parts.append(scaled)
@@ -275,8 +400,67 @@ class ParameterTree:
             return np.zeros(0)
         return np.concatenate(parts)[self._free_mask()]
 
+    def tie_to(self, name: str, target: str) -> "ParameterTree":
+        """A new tree in which ``name`` joins the group of ``target``.
 
-# CIP-0017 Phase 1: when set, every read of ``optimizer_array`` is compared with
+        Both names then use the values, transform and prior of ``target``'s group.
+        ``name`` keeps its own stored values, so ``untie(name)`` restores this
+        tree exactly. Raises ``ValueError`` for non-leaf names, shape mismatches,
+        different transforms or priors, and names already tied together.
+        """
+        n = self._leaf_position(name)
+        t = self._leaf_position(target)
+        old_owner, new_owner = self._owner[n], self._owner[t]
+        if old_owner == new_owner:
+            raise ValueError(f"{name!r} and {target!r} are already tied together")
+        _check_tie_compatible(self._leaves[new_owner], self._leaves[old_owner])
+        aliases = dict(self._aliases)
+        for position, owner in enumerate(self._owner):
+            if owner == old_owner:
+                aliases[self._leaves[position].name] = self._leaves[new_owner].name
+        return ParameterTree(self._root, aliases)
+
+    def untie(self, name: str) -> "ParameterTree":
+        """A new tree in which ``name`` leaves its group and uses its own stored values.
+
+        Only a member can be untied. A name that other names are tied to must
+        stay the owner, because untying it would change the shared values of the
+        others. Untie those names first.
+        """
+        position = self._leaf_position(name)
+        if self._owner[position] != position:
+            aliases = {key: value for key, value in self._aliases.items() if key != name}
+            return ParameterTree(self._root, aliases)
+        if any(owner == position and other != position for other, owner in enumerate(self._owner)):
+            raise ValueError(f"{name!r} is the target of other ties; untie those names first")
+        raise ValueError(f"{name!r} is not tied to anything")
+
+    def fix(self, name: str, indices=None) -> "ParameterTree":
+        """Fix entries of ``name`` (all, when ``indices`` is None) and of every name in its group."""
+        return self._with_fixed(name, indices, True)
+
+    def unfix(self, name: str, indices=None) -> "ParameterTree":
+        """Unfix entries of ``name`` (all, when ``indices`` is None) and of every name in its group."""
+        return self._with_fixed(name, indices, False)
+
+    def _with_fixed(self, name, indices, value) -> "ParameterTree":
+        position = self._leaf_position(name)
+        owner = self._owner[position]
+        group = {self._leaves[other].name for other, other_owner in enumerate(self._owner) if other_owner == owner}
+
+        def update(leaf: Leaf) -> Leaf:
+            if leaf.name not in group:
+                return leaf
+            fixed = np.array(leaf.fixed, copy=True)
+            selected = np.arange(leaf.size) if indices is None else np.asarray(indices, dtype=int)
+            fixed[selected] = value
+            return replace(leaf, fixed=_readonly(fixed))
+
+        return ParameterTree(_map_leaves(self._root, update), dict(self._aliases))
+
+    # CIP-0017 Phase 1: when set, every read of ``optimizer_array`` is compared with
+
+
 # the parameter tree, bit-for-bit. Enabled in the test suite via the environment.
 CHECK_PARAMETER_TREE = os.environ.get("GPY_CHECK_PARAMETER_TREE", "") == "1"
 

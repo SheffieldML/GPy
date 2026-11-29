@@ -7,6 +7,7 @@ Created on 24 Feb 2014
 import numpy as np
 import warnings
 from ..util.pca import PCA
+from .deprecation import warn_deprecated
 
 
 def initialize_latent(init, input_dim, Y):
@@ -22,11 +23,7 @@ def initialize_latent(init, input_dim, Y):
     elif init == "empirical_samples":
         # dealing with depcrecated initialization method
         # should be remove along the next major release
-        warnings.warn(
-            "Deprecated initialization method 'empirical_samples'. Use 'random' instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+        warn_deprecated("init-empirical-samples")
 
         from ..util.linalg import tdot
         from ..util import diag
@@ -42,7 +39,7 @@ def initialize_latent(init, input_dim, Y):
     else:
         warnings.warn(
             f"{init!r} is not a valid initialization method; use 'PCA' or 'random'. Falling back to random.",
-            DeprecationWarning,
+            UserWarning,
             stacklevel=2,
         )
         var = Xr.var(0)

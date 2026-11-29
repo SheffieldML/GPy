@@ -14,26 +14,15 @@ https://github.com/SheffieldML/GPy/discussions/1252
 """
 
 import time
-import warnings
 
 import numpy as np
 
 from ...core.parameterization.variational import VariationalPosterior
-
-_VISUALIZE_DEPRECATED = (
-    "GPy.plotting.matplot_dep.visualize is deprecated and will be removed. "
-    "Interactive latent-space viewers (lvm, lvm_dimselect, image_show, "
-    "vector_show, stick_show, skeleton_show, data_play) rely on matplotlib "
-    "GUI callbacks that do not work reliably on macOS or Jupyter, and "
-    "interactive visualisation does not belong in the core inference library. "
-    "Use vidden: https://github.com/lawrennd/vidden "
-    "Static GPy plots (plot, plot_latent, plot_confidence) are unchanged. "
-    "Comments welcome: https://github.com/SheffieldML/GPy/discussions/1252"
-)
+from ...util.deprecation import warn_deprecated
 
 
 def _warn_visualize_deprecated(stacklevel=2):
-    warnings.warn(_VISUALIZE_DEPRECATED, DeprecationWarning, stacklevel=stacklevel)
+    warn_deprecated("visualize-module", stacklevel=stacklevel + 1)
 
 
 _warn_visualize_deprecated(stacklevel=2)

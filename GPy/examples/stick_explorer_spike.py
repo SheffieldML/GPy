@@ -12,7 +12,7 @@ or from that repository::
 
 from __future__ import annotations
 
-import warnings
+from GPy.util.deprecation import warn_deprecated
 
 _MSG = (
     "GPy.examples.stick_explorer_spike has moved to the vidden package. "
@@ -20,7 +20,7 @@ _MSG = (
     "vidden.explore, or run `panel serve examples/stick.py --show` there."
 )
 
-warnings.warn(_MSG, DeprecationWarning, stacklevel=2)
+warn_deprecated("stick-explorer-spike")
 
 try:
     from vidden.explore import stick_explorer

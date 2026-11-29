@@ -8,7 +8,7 @@ def _deprecated_visualize_warnings(caught):
     return [
         item
         for item in caught
-        if issubclass(item.category, DeprecationWarning)
+        if issubclass(item.category, FutureWarning)
         and "vidden" in str(item.message)
         and "discussions/1252" in str(item.message)
     ]
@@ -16,7 +16,7 @@ def _deprecated_visualize_warnings(caught):
 
 def test_visualize_import_warns_and_points_at_vidden():
     with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", DeprecationWarning)
+        warnings.simplefilter("always", FutureWarning)
         mod = importlib.import_module("GPy.plotting.matplot_dep.visualize")
         importlib.reload(mod)
     assert _deprecated_visualize_warnings(caught)
@@ -27,7 +27,7 @@ def test_visualize_import_warns_and_points_at_vidden():
 
 def test_visualize_constructor_warns_and_points_at_discussion():
     with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", DeprecationWarning)
+        warnings.simplefilter("always", FutureWarning)
         mod = importlib.import_module("GPy.plotting.matplot_dep.visualize")
         importlib.reload(mod)
         mod.data_show(np.zeros((1, 3)))
@@ -36,10 +36,10 @@ def test_visualize_constructor_warns_and_points_at_discussion():
 
 def test_stick_explorer_spike_warns_and_points_at_vidden():
     with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", DeprecationWarning)
+        warnings.simplefilter("always", FutureWarning)
         try:
             importlib.import_module("GPy.examples.stick_explorer_spike")
         except ImportError as exc:
             assert "vidden" in str(exc)
             return
-    assert any(issubclass(item.category, DeprecationWarning) and "vidden" in str(item.message) for item in caught)
+    assert any(issubclass(item.category, FutureWarning) and "vidden" in str(item.message) for item in caught)

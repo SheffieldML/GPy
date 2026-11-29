@@ -10,7 +10,6 @@ from GPy.core.parameterization.variational import (
     NormalPosterior,
     VariationalPrior,
 )
-from ..util.misc import param_to_array
 from ..kern import RBF
 from ..core import Param
 from numpy.linalg import LinAlgError
@@ -215,10 +214,10 @@ class SpikeAndSlabPrior_SSMRD(SpikeAndSlabPrior):
         """Make an update of the internal status by gathering the variational posteriors for all the individual models."""
         # The probability for the binary variable for the same latent dimension of any of the models is on.
         if self.group_spike:
-            self._b_prob_all = 1.0 - param_to_array(varp_list[0].gamma_group)
+            self._b_prob_all = 1.0 - np.asarray(varp_list[0].gamma_group)
             [np.multiply(self._b_prob_all, 1.0 - vp.gamma_group, self._b_prob_all) for vp in varp_list[1:]]
         else:
-            self._b_prob_all = 1.0 - param_to_array(varp_list[0].binary_prob)
+            self._b_prob_all = 1.0 - np.asarray(varp_list[0].binary_prob)
             [np.multiply(self._b_prob_all, 1.0 - vp.binary_prob, self._b_prob_all) for vp in varp_list[1:]]
 
     def KL_divergence(self, variational_posterior):
@@ -284,7 +283,7 @@ class IBPPrior_SSMRD(VariationalPrior):
     def _update_inernal(self, varp_list):
         """Make an update of the internal status by gathering the variational posteriors for all the individual models."""
         # The probability for the binary variable for the same latent dimension of any of the models is on.
-        self._b_prob_all = 1.0 - param_to_array(varp_list[0].gamma_group)
+        self._b_prob_all = 1.0 - np.asarray(varp_list[0].gamma_group)
         [np.multiply(self._b_prob_all, 1.0 - vp.gamma_group, self._b_prob_all) for vp in varp_list[1:]]
 
     def KL_divergence(self, variational_posterior):

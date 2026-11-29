@@ -313,3 +313,72 @@ def test_exponential_rvs_uses_the_rate() -> None:
     assert prior.l == 1.5
     np.random.seed(0)
     np.testing.assert_allclose(prior.rvs(40000).mean(), 1 / 1.5, rtol=0.02)
+
+
+def test_set_prior_preserves_compatible_transform() -> None:
+    from GPy.core.parameterization.transformations import Exponent, Logexp, NegativeExponent, NegativeLogexp
+
+    # Positive prior preserves Exponent regardless of call order
+    k1 = GPy.kern.RBF(1)
+    k1.lengthscale = 2.5
+    k1.lengthscale.unconstrain()
+    k1.lengthscale.constrain(Exponent())
+    k1.lengthscale.set_prior(Gamma(2.0, 1.0), warning=False)
+    assert [c for c, _ in k1.lengthscale.constraints.items()] == [Exponent()]
+    np.testing.assert_allclose(k1.lengthscale.optimizer_array, np.log([2.5]))
+
+    k2 = GPy.kern.RBF(1)
+    k2.lengthscale = 2.5
+    k2.lengthscale.set_prior(Gamma(2.0, 1.0), warning=False)
+    k2.lengthscale.unconstrain()
+    k2.lengthscale.constrain(Exponent())
+    assert [c for c, _ in k2.lengthscale.constraints.items()] == [Exponent()]
+    np.testing.assert_allclose(k2.lengthscale.optimizer_array, np.log([2.5]))
+    np.testing.assert_allclose(k1.log_prior(), k2.log_prior())
+
+    # Unconstrained parameter gets Logexp when given a positive prior
+    k3 = GPy.kern.RBF(1)
+    k3.lengthscale.unconstrain()
+    k3.lengthscale.set_prior(Gamma(2.0, 1.0), warning=False)
+    assert [c for c, _ in k3.lengthscale.constraints.items()] == [Logexp()]
+
+    # Incompatible constraint is replaced by Logexp for a positive prior
+    k4 = GPy.kern.RBF(1)
+    k4.lengthscale.constrain_negative(warning=False)
+    k4.lengthscale.set_prior(Gamma(2.0, 1.0), warning=False)
+    assert [c for c, _ in k4.lengthscale.constraints.items()] == [Logexp()]
+
+    # Fixed element with Exponent preserves both fixed and Exponent
+    k5 = GPy.kern.RBF(2, ARD=True)
+    k5.lengthscale.unconstrain()
+    k5.lengthscale.constrain(Exponent())
+    k5.lengthscale[0:1].fix()
+    k5.lengthscale.set_prior(Gamma(2.0, 1.0), warning=False)
+    k5_constraints = dict(k5.lengthscale.constraints.items())
+    assert Exponent() in k5_constraints
+    assert k5.lengthscale.is_fixed is False
+    assert np.array_equal(k5_constraints["fixed"], np.array([0]))
+
+    # Negative prior preserves NegativeExponent, and constrains unconstrained to NegativeLogexp
+    from GPy.core.parameterization.domains import _NEGATIVE
+
+    class _DummyNegativePrior(GPy.priors.Prior):
+        domain = _NEGATIVE
+
+        def __new__(cls):
+            return object.__new__(cls)
+
+        def lnpdf(self, x):
+            return -0.5 * x**2
+
+        def lnpdf_grad(self, x):
+            return -x
+
+    neg_prior = _DummyNegativePrior()
+    p_neg = GPy.core.Param("neg", np.array([-1.5]), NegativeExponent())
+    p_neg.set_prior(neg_prior, warning=False)
+    assert [c for c, _ in p_neg.constraints.items()] == [NegativeExponent()]
+
+    p_unc = GPy.core.Param("neg_unc", np.array([-1.5]))
+    p_unc.set_prior(neg_prior, warning=False)
+    assert [c for c, _ in p_unc.constraints.items()] == [NegativeLogexp()]

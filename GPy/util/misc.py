@@ -136,13 +136,9 @@ def param_to_array(*param):
     Convert an arbitrary number of parameters to :class:ndarray class objects.
     This is for converting parameter objects to numpy arrays.
     """
-    import warnings
+    from .deprecation import warn_deprecated
 
-    warnings.warn(
-        "Please use param.values, as this function will be deprecated in the next release.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
+    warn_deprecated("param-to-array")
     assert len(param) > 0, "At least one parameter needed"
     if len(param) == 1:
         return param[0].view(np.ndarray)

@@ -1,7 +1,7 @@
 ---
 id: 2026-11-28_cip0016-phase1-sparse-probe
 title: "CIP-0016 Phase 1 — sparse probe (CIP-0010 experiment 2)"
-status: Ready
+status: Completed
 priority: High
 created: "2026-11-28"
 last_updated: "2026-11-28"
@@ -44,3 +44,7 @@ Counts as experiment 2 of the CIP-0010 readiness bar. Builds on `cip/cip000F/not
 ### 2026-11-28
 
 Task created Ready after CIP-0016 Accept.
+
+### 2026-11-28 (later)
+
+Completed. Pure ops in `var_dtc_ops.py`, gated JAX parity tests, barrier note and namespace decision (alias via `Backend`) recorded in CIP-0016. Wrapper unchanged; no JAX dependency added.

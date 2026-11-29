@@ -38,6 +38,9 @@ class VarDTC(LatentFunctionInference):
 
     DEFAULT_CONST_JITTER = 1e-8
     const_jitter = DEFAULT_CONST_JITTER
+    #: Delegate the certain-inputs homoscedastic case to ``var_dtc_ops`` (CIP-0016).
+    #: Set False (class or instance) to force the legacy path, e.g. for regression tests.
+    use_pure_ops = True
 
     def __init__(self, limit=1, sparse_linalg="stable", const_jitter=DEFAULT_CONST_JITTER):
         from GPy.core.parameterization.caching import Cacher
@@ -115,6 +118,45 @@ class VarDTC(LatentFunctionInference):
     def get_VVTfactor(self, Y, prec):
         return Y * prec  # TODO cache this, and make it effective
 
+    def _inference_pure_ops(self, kern, X, Z, likelihood, Y, Y_metadata, mean, precision, VVT_factor):
+        """Certain-inputs homoscedastic case via the pure ops (CIP-0016 Phase 2).
+
+        Same posterior, log marginal and grad_dict as the legacy path below.
+        Raises ``np.linalg.LinAlgError`` if ``Kmm`` cannot be factorised, so the
+        caller can fall back to the jittered legacy path.
+        """
+        from . import var_dtc_ops as ops
+
+        Kmm_raw = kern.K(Z)
+        Kmn = kern.K(X, Z).T
+        Kdiag = kern.Kdiag(X)
+        noise = float(np.squeeze(likelihood.gaussian_variance(Y_metadata)))
+        log_marginal, state, g = ops.condition_with_gradients(
+            Kmm_raw, Kmn, Kdiag, Y - mean, noise, self._sparse_linalg, self.const_jitter
+        )
+        # Legacy returns the log marginal with the shape of the (1, 1) precision.
+        log_marginal = np.reshape(log_marginal, precision.shape)
+        dL_dR = None if likelihood.size == 0 else g.dL_dnoise
+        dL_dthetaL = likelihood.exact_inference_gradients(dL_dR, Y_metadata)
+        grad_dict = {
+            "dL_dKmm": g.dL_dKmm,
+            "dL_dKdiag": g.dL_dKdiag,
+            "dL_dKnm": g.dL_dKnm,
+            "dL_dthetaL": dL_dthetaL,
+            "dL_dm": g.dL_dm,
+        }
+        Kmm = Kmm_raw.copy()
+        diag.add(Kmm, self.const_jitter)
+        post = Posterior(
+            woodbury_inv=state.woodbury_inv,
+            woodbury_vector=state.woodbury_vector,
+            K=Kmm,
+            mean=None,
+            cov=None,
+            K_chol=state.Lm,
+        )
+        return post, log_marginal, grad_dict
+
     def inference(
         self,
         kern,
@@ -139,6 +181,7 @@ class VarDTC(LatentFunctionInference):
 
         mean = mean_function.f(X) if mean_function is not None else 0
 
+        precision_was_default = precision is None
         if precision is None:
             # assume Gaussian likelihood
             precision = 1.0 / np.fmax(likelihood.gaussian_variance(Y_metadata), self.const_jitter)
@@ -151,6 +194,24 @@ class VarDTC(LatentFunctionInference):
 
         VVT_factor = precision * (Y - mean)
         trYYT = self.get_trYYT(Y - mean)
+
+        if (
+            self.use_pure_ops
+            and not uncertain_inputs
+            and not het_noise
+            and precision_was_default
+            and Lm is None
+            and dL_dKmm is None
+            and psi0 is None
+            and psi1 is None
+            and Z_tilde is None
+            and self._sparse_linalg in ("stable", "lq")
+        ):
+            try:
+                return self._inference_pure_ops(kern, X, Z, likelihood, Y, Y_metadata, mean, precision, VVT_factor)
+            except np.linalg.LinAlgError:
+                # Kmm not numerically PD: the legacy path retries with growing jitter (jitchol).
+                logger.info("pure-ops VarDTC hit a LinAlgError; falling back to the legacy jitchol path.")
 
         # kernel computations, using BGPLVM notation
         if Lm is None:

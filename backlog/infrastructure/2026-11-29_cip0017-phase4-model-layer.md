@@ -1,0 +1,44 @@
+---
+id: 2026-11-29_cip0017-phase4-model-layer
+title: "CIP-0017 Phase 4 switch the model layer off paramz"
+status: Ready
+priority: Medium
+created: "2026-11-29"
+last_updated: "2026-11-29"
+category: infrastructure
+related_cips:
+- "0017"
+owner: Neil Lawrence
+dependencies:
+- 2026-11-29_cip0017-phase3-pure-constraints
+tags:
+- backlog
+- cip0017
+- paramz
+---
+
+# Task: CIP-0017 Phase 4 switch the model layer off paramz
+
+## Description
+
+`Parameterized` stops using paramz. The facade is the only mutation point. Before observers are removed, decide what replaces `VerboseOptimization`'s use of `add_observer` (reached from `optimize(messages=True)`), the `parameters_changed` extension hook, and the scope of `Cache_this`. These are open decisions recorded in CIP-0017 Phase 0 results.
+
+## Acceptance Criteria
+
+- [ ] Full suite green
+- [ ] JAX `grad` of the log likelihood with respect to the tree matches hand gradients for the exact and sparse models (gated on JAX)
+- [ ] Decisions on `messages=True`, `parameters_changed` and `Cache_this` recorded in the CIP
+
+## Implementation Notes
+
+Needs the three decisions in CIP-0017 Phase 0 results before work starts.
+
+## Related
+
+- CIP: [CIP-0017](../../cip/cip0017.md)
+
+## Progress Updates
+
+### 2026-11-29
+
+Created Ready when CIP-0017 was accepted. Blocked on decisions recorded in Phase 0 results.

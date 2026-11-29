@@ -78,8 +78,11 @@ class Model(ParameterTreeMixin, ParamzModel, Priorizable):
             verbose=messages,
             ipython_notebook=ipython_notebook,
             clear_after_finish=clear_after_finish,
-        ):
-            opt.run(start, f_fp=self._objective_grads, f=self._objective, fp=self._grads)
+        ) as progress:
+            f_fp, f, fp = self._objective_grads, self._objective, self._grads
+            if progress.verbose:
+                f_fp, f, fp = progress.reporting(f_fp), progress.reporting(f), progress.reporting(fp)
+            opt.run(start, f_fp=f_fp, f=f, fp=fp)
 
         self.optimizer_array = opt.x_opt
         self.optimization_runs.append(opt)

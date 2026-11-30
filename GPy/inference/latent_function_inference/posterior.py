@@ -161,6 +161,11 @@ class Posterior:
         L_{W}L_{W}^{\\top} = W^{-1}
         W^{-1} := \\texttt{Woodbury inv}
         $$
+
+        The factor exists only when ``woodbury_inv`` is positive definite. This holds for log-concave
+        likelihoods, but a Laplace approximation with negative curvature (e.g. StudentT with outliers)
+        can give an indefinite ``woodbury_inv``; then ``np.linalg.LinAlgError`` is raised. Prediction
+        via ``_raw_predict`` uses ``woodbury_inv`` directly and is unaffected.
         """
         if self._woodbury_chol is None:
             # compute woodbury chol from
@@ -168,7 +173,15 @@ class Posterior:
                 winv = np.atleast_3d(self._woodbury_inv)
                 self._woodbury_chol = np.zeros(winv.shape)
                 for p in range(winv.shape[-1]):
-                    self._woodbury_chol[:, :, p] = pdinv(winv[:, :, p])[2]
+                    try:
+                        self._woodbury_chol[:, :, p] = pdinv(winv[:, :, p])[2]
+                    except np.linalg.LinAlgError as err:
+                        self._woodbury_chol = None
+                        raise np.linalg.LinAlgError(
+                            "woodbury_inv is not positive definite, so its Cholesky factor (woodbury_chol) "
+                            "does not exist. This happens for Laplace approximations with negative curvature "
+                            "(non-log-concave likelihoods). Use woodbury_inv or predict() instead."
+                        ) from err
                     # Li = jitchol(self._woodbury_inv)
                     # self._woodbury_chol, _ = dtrtri(Li)
                     # W, _, _, _, = pdinv(self._woodbury_inv)

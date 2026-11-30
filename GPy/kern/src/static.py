@@ -7,6 +7,7 @@ import numpy as np
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 from GPy.core.parameterization.caching import Cache_this
+from . import static_ops
 
 
 class Static(Kern):
@@ -21,9 +22,7 @@ class Static(Kern):
         return input_dict
 
     def Kdiag(self, X):
-        ret = np.empty((X.shape[0],), dtype=np.float64)
-        ret[:] = self.variance
-        return ret
+        return static_ops.static_kdiag(X.shape[0], self.variance.values)
 
     def gradients_X(self, dL_dK, X, X2=None):
         return np.zeros(X.shape)
@@ -79,10 +78,8 @@ class White(Static):
         return White(**input_dict)
 
     def K(self, X, X2=None):
-        if X2 is None:
-            return np.eye(X.shape[0]) * self.variance
-        else:
-            return np.zeros((X.shape[0], X2.shape[0]))
+        m = X.shape[0] if X2 is None else X2.shape[0]
+        return static_ops.white_K(X.shape[0], m, self.variance.values, X2 is None)
 
     def psi2(self, Z, variational_posterior):
         return np.zeros((Z.shape[0], Z.shape[0]), dtype=np.float64)
@@ -91,10 +88,7 @@ class White(Static):
         return np.zeros((1, Z.shape[0], Z.shape[0]), dtype=np.float64)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        if X2 is None:
-            self.variance.gradient = np.trace(dL_dK)
-        else:
-            self.variance.gradient = 0.0
+        self.variance.gradient = static_ops.white_gradient_variance(dL_dK, X2 is None)
 
     def update_gradients_diag(self, dL_dKdiag, X):
         self.variance.gradient = dL_dKdiag.sum()
@@ -170,14 +164,14 @@ class Bias(Static):
         return Bias(**input_dict)
 
     def K(self, X, X2=None):
-        shape = (X.shape[0], X.shape[0] if X2 is None else X2.shape[0])
-        return np.full(shape, self.variance, dtype=np.float64)
+        m = X.shape[0] if X2 is None else X2.shape[0]
+        return static_ops.bias_K(X.shape[0], m, self.variance.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        self.variance.gradient = dL_dK.sum()
+        self.variance.gradient = static_ops.bias_gradient_variance(dL_dK)
 
     def update_gradients_diag(self, dL_dKdiag, X):
-        self.variance.gradient = dL_dKdiag.sum()
+        self.variance.gradient = static_ops.bias_gradient_variance(dL_dKdiag)
 
     def psi2(self, Z, variational_posterior):
         return np.full(

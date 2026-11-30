@@ -4,7 +4,7 @@
 
 import numpy as np
 from .kern import Kern
-from ...util.linalg import tdot
+from . import linear_ops
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 from GPy.core.parameterization.caching import Cache_this
@@ -66,38 +66,13 @@ class Linear(Kern):
 
     @Cache_this(limit=3)
     def K(self, X, X2=None):
-        if self.ARD:
-            if X2 is None:
-                return tdot(X * np.sqrt(self.variances))
-            else:
-                rv = np.sqrt(self.variances)
-                return np.dot(X * rv, (X2 * rv).T)
-        else:
-            return self._dot_product(X, X2) * self.variances
-
-    @Cache_this(limit=3, ignore_args=(0,))
-    def _dot_product(self, X, X2=None):
-        if X2 is None:
-            return tdot(X)
-        else:
-            return np.dot(X, X2.T)
+        return linear_ops.linear_K(X, self.variances.values, X2=X2, ARD=self.ARD)
 
     def Kdiag(self, X):
-        return np.sum(self.variances * np.square(X), -1)
+        return linear_ops.linear_kdiag(X, self.variances.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        if X2 is None:
-            dL_dK = (dL_dK + dL_dK.T) / 2
-        if self.ARD:
-            if X2 is None:
-                # self.variances.gradient = np.array([np.sum(dL_dK * tdot(X[:, i:i + 1])) for i in range(self.input_dim)])
-                self.variances.gradient = (dL_dK.dot(X) * X).sum(0)  # np.einsum('ij,iq,jq->q', dL_dK, X, X)
-            else:
-                # product = X[:, None, :] * X2[None, :, :]
-                # self.variances.gradient = (dL_dK[:, :, None] * product).sum(0).sum(0)
-                self.variances.gradient = (dL_dK.dot(X2) * X).sum(0)  # np.einsum('ij,iq,jq->q', dL_dK, X, X2)
-        else:
-            self.variances.gradient = np.sum(self._dot_product(X, X2) * dL_dK)
+        self.variances.gradient = linear_ops.linear_gradients_params(dL_dK, X, X2, self.variances.values, ARD=self.ARD)
 
     def update_gradients_diag(self, dL_dKdiag, X):
         tmp = dL_dKdiag[:, None] * X**2
@@ -107,13 +82,7 @@ class Linear(Kern):
             self.variances.gradient = np.atleast_1d(tmp.sum())
 
     def gradients_X(self, dL_dK, X, X2=None):
-        if X2 is None:
-            dL_dK = (dL_dK + dL_dK.T) / 2
-        if X2 is None:
-            return dL_dK.dot(X) * (2 * self.variances)  # np.einsum('jq,q,ij->iq', X, 2*self.variances, dL_dK)
-        else:
-            # return (((X2[None,:, :] * self.variances)) * dL_dK[:, :, None]).sum(1)
-            return dL_dK.dot(X2) * self.variances  # np.einsum('jq,q,ij->iq', X2, self.variances, dL_dK)
+        return linear_ops.linear_gradients_X(dL_dK, X, X2, self.variances.values)
 
     def gradients_XX(self, dL_dK, X, X2=None):
         """

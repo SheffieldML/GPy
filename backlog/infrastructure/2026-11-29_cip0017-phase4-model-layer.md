@@ -54,3 +54,7 @@ Split into tasks 4a to 4e, done in order, with a speed bar of within 2% of param
 ### 2026-11-29 (4e)
 
 4a to 4e are complete. The two acceptance criteria above are ticked. The task stays Ready: `Parameterized` still inherits from paramz (the vendored base is removed in Phase 5), so the title's "switch off paramz" is not yet met.
+
+### 2026-11-30
+
+Phase 4 reopened. The umbrella acceptance now requires 4f (base classes and transformations), 4g (index operations) and 4h (save, load and HDF5) to be complete. The earlier note that the vendored base is removed in Phase 5 is superseded: Phase 5a (1.20) only adds warnings, and Phase 5b (GPy2) removes the vendor. See CIP-0017 Phase 4 status.

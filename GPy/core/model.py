@@ -95,6 +95,7 @@ class Model(ParameterTreeMixin, ParamzModel, Priorizable):
         verbose=True,
         parallel=False,
         num_processes=None,
+        rng=None,
         **kwargs,
     ):
         r"""
@@ -118,12 +119,18 @@ class Model(ParameterTreeMixin, ParamzModel, Priorizable):
         """
         initial_length = len(self.optimization_runs)
         initial_parameters = self.optimizer_array.copy()
+        if rng is not None:
+            from ..util.rng import as_rng
+
+            r = as_rng(rng)
+        else:
+            r = None
 
         if parallel:  # pragma: no cover
             try:
                 pool = mp.Pool(processes=num_processes)
                 obs = [self.copy() for i in range(num_restarts)]
-                [obs[i].randomize() for i in range(num_restarts - 1)]
+                [obs[i].randomize(rng=r) for i in range(num_restarts - 1)]
                 jobs = pool.map(_opt_wrapper, [(o, kwargs) for o in obs])
                 pool.close()
                 pool.join()
@@ -136,7 +143,7 @@ class Model(ParameterTreeMixin, ParamzModel, Priorizable):
             try:
                 if not parallel:
                     if i > 0:
-                        self.randomize()
+                        self.randomize(rng=r)
                     self.optimize(**kwargs)
                 else:  # pragma: no cover
                     self.optimization_runs.append(jobs[i])

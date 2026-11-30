@@ -115,7 +115,7 @@ class Model(Parameterized):
         self.optimization_runs.append(opt)
         return opt
 
-    def optimize_restarts(self, num_restarts=10, robust=False, verbose=True, parallel=False, num_processes=None, **kwargs):
+    def optimize_restarts(self, num_restarts=10, robust=False, verbose=True, parallel=False, num_processes=None, rng=None, **kwargs):
         r"""
         Perform random restarts of the model, and set the model to the best
         seen solution.
@@ -150,12 +150,18 @@ class Model(Parameterized):
         """
         initial_length = len(self.optimization_runs)
         initial_parameters = self.optimizer_array.copy()
+        if rng is not None:
+            from ...util.rng import as_rng
+
+            r = as_rng(rng)
+        else:
+            r = None
 
         if parallel: #pragma: no cover
             try:
                 pool = mp.Pool(processes=num_processes)
                 obs = [self.copy() for i in range(num_restarts)]
-                [obs[i].randomize() for i in range(num_restarts-1)]
+                [obs[i].randomize(rng=r) for i in range(num_restarts-1)]
                 jobs = pool.map(opt_wrapper, [(o,kwargs) for o in obs])
                 pool.close()
                 pool.join()
@@ -168,7 +174,7 @@ class Model(Parameterized):
             try:
                 if not parallel:
                     if i > 0:
-                        self.randomize()
+                        self.randomize(rng=r)
                     self.optimize(**kwargs)
                 else:#pragma: no cover
                     self.optimization_runs.append(jobs[i])

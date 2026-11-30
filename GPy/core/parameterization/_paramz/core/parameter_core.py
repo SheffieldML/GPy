@@ -226,7 +226,7 @@ class OptimizationHandlable(Constrainable):
     #===========================================================================
     # Randomizeable
     #===========================================================================
-    def randomize(self, rand_gen=None, *args, **kwargs):
+    def randomize(self, rand_gen=None, *args, rng=None, **kwargs):
         """
         Randomize the model.
         Make this draw from the rand_gen if one exists, else draw random normal(0,1)
@@ -234,10 +234,17 @@ class OptimizationHandlable(Constrainable):
         :param rand_gen: np random number generator which takes args and kwargs
         :param flaot loc: loc parameter for random number generator
         :param float scale: scale parameter for random number generator
+        :param rng: optional random number generator (None, int seed,
+            ``numpy.random.Generator``, or ``numpy.random.RandomState``).
         :param args, kwargs: will be passed through to random number generator
         """
         if rand_gen is None:
-            rand_gen = np.random.normal
+            if rng is None:
+                rand_gen = np.random.normal
+            else:
+                from ....util.rng import as_rng
+
+                rand_gen = as_rng(rng).normal
         # first take care of all parameters (from N(0,1))
         x = rand_gen(size=self._size_transformed(), *args, **kwargs)
         updates = self.update_model()

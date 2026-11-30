@@ -1,7 +1,7 @@
 ---
 id: 2026-11-30_cip0016-phase4-likelihoods-inference
 title: "CIP-0016 Phase 4 — likelihoods and inference as pure functions"
-status: Proposed
+status: Completed
 priority: Medium
 created: "2026-11-30"
 last_updated: "2026-11-30"

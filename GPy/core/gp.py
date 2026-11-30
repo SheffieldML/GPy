@@ -678,7 +678,7 @@ class GP(Model):
                 mag[n] = np.sqrt(np.linalg.det(G[n, :, :]))
         return mag
 
-    def posterior_samples_f(self, X, size=10, **predict_kwargs):
+    def posterior_samples_f(self, X, size=10, rng=None, **predict_kwargs):
         """
         Samples the posterior GP at the points X.
 
@@ -686,9 +686,14 @@ class GP(Model):
         :type X: np.ndarray (Nnew x self.input_dim)
         :param size: the number of a posteriori samples.
         :type size: int.
+        :param rng: optional random number generator (None, int seed,
+            ``numpy.random.Generator``, or ``numpy.random.RandomState``).
         :returns: set of simulations
         :rtype: np.ndarray (Nnew x D x samples)
         """
+        from ..util.rng import as_rng
+
+        r = as_rng(rng)
         predict_kwargs["full_cov"] = True  # Always use the full covariance for posterior samples.
         m, v = self._raw_predict(X, **predict_kwargs)
         if self.normalizer is not None:
@@ -701,7 +706,7 @@ class GP(Model):
                 v = self.normalizer.inverse_variance(v)
 
         def sim_one_dim(m, v):
-            return np.random.multivariate_normal(m, v, size).T
+            return r.multivariate_normal(m, v, size).T
 
         if self.output_dim == 1:
             return sim_one_dim(m.flatten(), v)[:, np.newaxis, :]
@@ -714,7 +719,7 @@ class GP(Model):
                     fsim[:, d, :] = sim_one_dim(m[:, d], v)
         return fsim
 
-    def posterior_samples(self, X, size=10, Y_metadata=None, likelihood=None, **predict_kwargs):
+    def posterior_samples(self, X, size=10, Y_metadata=None, likelihood=None, rng=None, **predict_kwargs):
         """
         Samples the posterior GP at the points X.
 
@@ -724,10 +729,12 @@ class GP(Model):
         :type size: int.
         :param noise_model: for mixed noise likelihood, the noise model to use in the samples.
         :type noise_model: integer.
+        :param rng: optional random number generator (None, int seed,
+            ``numpy.random.Generator``, or ``numpy.random.RandomState``).
         :returns: Ysim: set of simulations,
         :rtype: np.ndarray (D x N x samples) (if D==1 we flatten out the first dimension)
         """
-        fsim = self.posterior_samples_f(X, size, **predict_kwargs)
+        fsim = self.posterior_samples_f(X, size, rng=rng, **predict_kwargs)
         if likelihood is None:
             likelihood = self.likelihood
         if self.normalizer is not None:

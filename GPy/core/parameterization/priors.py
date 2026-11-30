@@ -6,6 +6,7 @@ import numpy as np
 from scipy.special import gammaln, digamma
 from ...util.linalg import pdinv
 from ...util.deprecation import warn_deprecated as _warn_deprecated
+from ...util.rng import as_rng
 from .domains import _REAL, _POSITIVE, _NEGATIVE
 import weakref
 
@@ -78,8 +79,8 @@ class Gaussian(Prior):
     def lnpdf_grad(self, x):
         return -(x - self.mu) / self.sigma2
 
-    def rvs(self, n):
-        return np.random.randn(n) * self.sigma + self.mu
+    def rvs(self, n, rng=None):
+        return as_rng(rng).standard_normal(n) * self.sigma + self.mu
 
 
 #     def __getstate__(self):
@@ -133,8 +134,8 @@ class Uniform(Prior):
     def lnpdf_grad(self, x):
         return np.zeros(np.shape(x))
 
-    def rvs(self, n):
-        return np.random.uniform(self.lower, self.upper, size=n)
+    def rvs(self, n, rng=None):
+        return as_rng(rng).uniform(self.lower, self.upper, size=n)
 
 
 #     def __getstate__(self):
@@ -185,8 +186,8 @@ class LogGaussian(Gaussian):
     def lnpdf_grad(self, x):
         return -((np.log(x) - self.mu) / self.sigma2 + 1.0) / x
 
-    def rvs(self, n):
-        return np.exp(np.random.randn(int(n)) * self.sigma + self.mu)
+    def rvs(self, n, rng=None):
+        return np.exp(as_rng(rng).standard_normal(int(n)) * self.sigma + self.mu)
 
 
 class MultivariateGaussian(Prior):
@@ -244,8 +245,8 @@ class MultivariateGaussian(Prior):
         d = x - self.mu
         return -np.dot(self.inv, d)
 
-    def rvs(self, n):
-        return np.random.multivariate_normal(self.mu, self.var, n)
+    def rvs(self, n, rng=None):
+        return as_rng(rng).multivariate_normal(self.mu, self.var, n)
 
     def plot(self):
         import sys
@@ -334,8 +335,8 @@ class Gamma(Prior):
     def lnpdf_grad(self, x):
         return (self.a - 1.0) / x - self.b
 
-    def rvs(self, n):
-        return np.random.gamma(scale=1.0 / self.b, shape=self.a, size=n)
+    def rvs(self, n, rng=None):
+        return as_rng(rng).gamma(scale=1.0 / self.b, shape=self.a, size=n)
 
     @staticmethod
     def from_EV(E, V):
@@ -389,8 +390,8 @@ class InverseGamma(Gamma):
     def lnpdf_grad(self, x):
         return -(self.a + 1.0) / x + self.b / x**2
 
-    def rvs(self, n):
-        return 1.0 / np.random.gamma(scale=1.0 / self.b, shape=self.a, size=n)
+    def rvs(self, n, rng=None):
+        return 1.0 / as_rng(rng).gamma(scale=1.0 / self.b, shape=self.a, size=n)
 
 
 class DGPLVM_KFDA(Prior):
@@ -518,8 +519,8 @@ class DGPLVM_KFDA(Prior):
         DJ_star_DX = self.kern.gradients_X(DJ_star_DK, x)
         return (-1.0 / self.sigma2) * DJ_star_DX
 
-    def rvs(self, n):
-        return np.random.rand(n)  # A WRONG implementation
+    def rvs(self, n, rng=None):
+        return as_rng(rng).uniform(0.0, 1.0, size=n)  # A WRONG implementation
 
     def __str__(self):
         return "DGPLVM_prior"
@@ -748,8 +749,8 @@ class DGPLVM(Prior):
     #     grad = GradientChecker(f, df, x, 'X')
     #     grad.checkgrad(verbose=1)
 
-    def rvs(self, n):
-        return np.random.rand(n)  # A WRONG implementation
+    def rvs(self, n, rng=None):
+        return as_rng(rng).uniform(0.0, 1.0, size=n)  # A WRONG implementation
 
     def __str__(self):
         return "DGPLVM_prior_Raq"
@@ -998,8 +999,8 @@ class DGPLVM_Lamda(Prior, Parameterized):
     #     grad = GradientChecker(f, df, x, 'X')
     #     grad.checkgrad(verbose=1)
 
-    def rvs(self, n):
-        return np.random.rand(n)  # A WRONG implementation
+    def rvs(self, n, rng=None):
+        return as_rng(rng).uniform(0.0, 1.0, size=n)  # A WRONG implementation
 
     def __str__(self):
         return "DGPLVM_prior_Raq_Lamda"
@@ -1228,8 +1229,8 @@ class DGPLVM_T(Prior):
     #     grad = GradientChecker(f, df, x, 'X')
     #     grad.checkgrad(verbose=1)
 
-    def rvs(self, n):
-        return np.random.rand(n)  # A WRONG implementation
+    def rvs(self, n, rng=None):
+        return as_rng(rng).uniform(0.0, 1.0, size=n)  # A WRONG implementation
 
     def __str__(self):
         return "DGPLVM_prior_Raq_TTT"
@@ -1301,12 +1302,13 @@ class HalfT(Prior):
         grad[above_zero] = -(v + 1) * theta[above_zero] / (v * self.A**2 + theta[above_zero] ** 2)
         return grad
 
-    def rvs(self, n):
+    def rvs(self, n, rng=None):
         # return np.random.randn(n) * self.sigma + self.mu
         from scipy.stats import t
 
         # [np.abs(x) for x in t.rvs(df=4,loc=0,scale=50, size=10000)])
-        return np.abs(t.rvs(self.nu, loc=0, scale=self.A, size=n))
+        random_state = None if rng is None else as_rng(rng)
+        return np.abs(t.rvs(self.nu, loc=0, scale=self.A, size=n, random_state=random_state))
 
 
 class Exponential(Prior):
@@ -1354,9 +1356,9 @@ class Exponential(Prior):
     def lnpdf_grad(self, x):
         return -self.l
 
-    def rvs(self, n):
+    def rvs(self, n, rng=None):
         # lnpdf uses l as the rate, numpy's scale is 1 / rate
-        return np.random.exponential(scale=1.0 / self.l, size=n)
+        return as_rng(rng).exponential(scale=1.0 / self.l, size=n)
 
 
 class StudentT(Prior):
@@ -1402,8 +1404,9 @@ class StudentT(Prior):
     def lnpdf_grad(self, x):
         return -(self.nu + 1.0) * (x - self.mu) / (self.nu * self.sigma2 + np.square(x - self.mu))
 
-    def rvs(self, n):
+    def rvs(self, n, rng=None):
         from scipy.stats import t
 
-        ret = t.rvs(self.nu, loc=self.mu, scale=self.sigma, size=n)
+        random_state = None if rng is None else as_rng(rng)
+        ret = t.rvs(self.nu, loc=self.mu, scale=self.sigma, size=n, random_state=random_state)
         return ret

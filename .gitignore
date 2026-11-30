@@ -110,3 +110,10 @@ docs/yaml_frontmatter_examples.md
 CLAUDE.md
 AGENTS.md
 scripts/validate_vibesafe_structure.py
+
+# Local editor, tool caches and scratch output (not project content)
+.mplconfig/
+*.code-workspace
+*.code-workspace~
+.ipynb_checkpoints/
+doodles/

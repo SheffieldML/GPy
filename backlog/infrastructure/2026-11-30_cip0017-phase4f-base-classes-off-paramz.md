@@ -80,5 +80,10 @@ Transformations moved first. The base classes are not done:
 - `PARAMZ_INVENTORY.txt` regenerated: four paramz import sites removed.
 - New tests: `GPy/testing/test_cip0017_phase4f_transformations.py` (identity across the three paths, legacy and new pickles, Logistic round trip).
 
-Still open for this task: `Parameterized`, `Param`, `ObsAr` and `Priorizable` still inherit from or import paramz. Removing those bases needs GPy to provide the observer, index-operation and pickling behaviour that paramz supplies (about 4,500 lines vendored), so it is a separate step.
+Still open after 4f-1 (split into bottom-up sub-steps):
+
+- **4f-1 (done):** Transformations (`transformations.py`).
+- **4f-2 (done):** `lists_and_dicts`, `observable`, `pickleable`, and `observable_array` (`ObsAr`) moved into `GPy/core/parameterization/`, with `_paramz/core/` re-exports. `ObsAr` no longer inherits from any paramz class; `observable_array.py` has no paramz imports; `test_cip0017_phase4f_obsar.py` covers MRO, identity across paths, legacy pickles, and observer notifications.
+- **4f-3 (next):** Core mixin stack (`parentable`, `updateable`, `gradcheckable`, `nameable`, `index_operations`, `indexable`, `constrainable`, `parameter_core`) into GPy; `Priorizable` and `parameter_tree.py` (`OptimizationHandlable`) off paramz.
+- **4f-4:** `Param`, `Parameterized` (+ `ParametersChangedMeta`), and `Model` off paramz; zero paramz imports in `parameterized.py`, `param.py`, `priorizable.py`, `variational.py`, `observable_array.py`, `parameter_tree.py`, `model.py`; speed bar check (within 2%).
 

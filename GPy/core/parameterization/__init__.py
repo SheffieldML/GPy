@@ -24,12 +24,14 @@ from . import domains
 from .caching import Cache_this, Cacher
 from .domains import _NEGATIVE, _POSITIVE, _REAL
 
-# CIP-000F Stage 0/3/4: symbols from vendored paramz (via aliases) + GPy ObsAr path.
-from paramz.core import lists_and_dicts, index_operations, observable
-from . import observable_array
-from paramz.core.pickleable import Pickleable
-from paramz.parameterized import ParametersChangedMeta
+# CIP-0017 Phase 4f-2: GPy owns lists_and_dicts, observable, pickleable, observable_array.
+from . import lists_and_dicts, observable, observable_array
+from .pickleable import Pickleable
 from .observable_array import ObsAr
+
+# Remaining vendored paramz symbols (to be migrated in 4f-3 / 4f-4).
+from paramz.core import index_operations
+from paramz.parameterized import ParametersChangedMeta
 from paramz import Model as ParamzModel
 from paramz import load as paramz_load
 

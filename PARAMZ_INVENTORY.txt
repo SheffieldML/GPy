@@ -23,8 +23,8 @@ notification _trigger_params_changed      no         0         0         1      
 notification add_observer                 no         0         1         0         1       2
 notification parameters_changed           no         0         1        60        14      75
 notification remove_observer              no         0         2         0         0       2
-vendor       paramz                      yes         0        16         2         4      22
-total                                               16        70       424        77     587
+vendor       paramz                      yes         0        12         2         5      19
+total                                               16        66       424        78     584
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -52,7 +52,7 @@ GPy/kern/src/psi_comp/__init__.py:65  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:101  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:126  Cache_this  (class, name)
 
-[layer] 70 uses
+[layer] 66 uses
 GPy/core/parameterization/__init__.py:19  Param  (class, import)
 GPy/core/parameterization/__init__.py:20  Parameterized  (class, import)
 GPy/core/parameterization/__init__.py:24  Cache_this  (class, import)
@@ -81,14 +81,12 @@ GPy/core/parameterization/param.py:9  Param  (class, name)
 GPy/core/parameterization/parameter_tree.py:31  Param  (class, import)
 GPy/core/parameterization/parameter_tree.py:31  paramz  (vendor, import)
 GPy/core/parameterization/parameter_tree.py:32  paramz  (vendor, import)
-GPy/core/parameterization/parameter_tree.py:33  paramz  (vendor, import)
 GPy/core/parameterization/parameterized.py:4  Parameterized  (class, import)
 GPy/core/parameterization/parameterized.py:4  paramz  (vendor, import)
 GPy/core/parameterization/parameterized.py:13  Parameterized  (class, definition)
 GPy/core/parameterization/parameterized.py:13  Parameterized  (class, name)
 GPy/core/parameterization/parameterized.py:67  parameters_changed  (notification, definition)
 GPy/core/parameterization/parameterized.py:72  Parameterized  (class, name)
-GPy/core/parameterization/priorizable.py:4  paramz  (vendor, import)
 GPy/core/parameterization/priorizable.py:5  paramz  (vendor, import)
 GPy/core/parameterization/priorizable.py:13  paramz  (vendor, import)
 GPy/core/parameterization/priorizable.py:33  _add_to_index_operations  (index, attribute)
@@ -100,10 +98,8 @@ GPy/core/parameterization/priors.py:761  Parameterized  (class, import)
 GPy/core/parameterization/priors.py:762  Param  (class, import)
 GPy/core/parameterization/priors.py:765  Parameterized  (class, name)
 GPy/core/parameterization/priors.py:797  Param  (class, name)
-GPy/core/parameterization/transformations.py:5  paramz  (vendor, import)
 GPy/core/parameterization/variational.py:8  Parameterized  (class, import)
 GPy/core/parameterization/variational.py:9  Param  (class, import)
-GPy/core/parameterization/variational.py:10  paramz  (vendor, import)
 GPy/core/parameterization/variational.py:13  Parameterized  (class, name)
 GPy/core/parameterization/variational.py:46  Param  (class, name)
 GPy/core/parameterization/variational.py:49  Param  (class, name)
@@ -550,10 +546,11 @@ scripts/optimiser_call_bench.py:62  paramz  (vendor, definition)
 scripts/optimiser_call_bench.py:77  paramz  (vendor, name)
 scripts/repro_param_array_save_load.py:99  _trigger_params_changed  (notification, attribute)
 
-[test] 77 uses
+[test] 78 uses
 GPy/testing/test_cip0017_held_tree.py:107  Param  (class, attribute)
 GPy/testing/test_cip0017_messages.py:60  parameters_changed  (notification, definition)
 GPy/testing/test_cip0017_messages.py:62  parameters_changed  (notification, attribute)
+GPy/testing/test_cip0017_phase4f_transformations.py:16  paramz  (vendor, import)
 GPy/testing/test_gp.py:79  Param  (class, import)
 GPy/testing/test_gp.py:87  Param  (class, name)
 GPy/testing/test_gp.py:155  _trigger_params_changed  (notification, attribute)

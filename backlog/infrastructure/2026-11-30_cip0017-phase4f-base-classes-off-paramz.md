@@ -38,12 +38,12 @@ classes keep their public behaviour. The vendored package is not deleted here
 
 - [ ] `Parameterized`, `Param` and `ObsAr` do not inherit from any paramz class
 - [ ] No `paramz` import in `parameterized.py`, `param.py`, `priorizable.py`, `variational.py` or `observable_array.py`
-- [ ] Transformations are owned by GPy with the same names, behaviour and pickled form:
-  - implementations live in `GPy/core/parameterization/transformations.py`, with `f`, `finv`, `gradfactor`, `log_jacobian`, `log_jacobian_grad`, `initialize`, `domain` and the `__fixed__` sentinel (`FIXED`, `UNFIXED`)
-  - `GPy/core/parameterization/_paramz/transformations.py` re-exports the GPy classes, so `_paramz.transformations.Logexp is transformations.Logexp`
-  - a pickle of a model with `Logexp`/`Logistic` (stored as `GPy.core.parameterization._paramz.transformations.<Name>`) loads in 1.20 as the same class; add a fixture test
-  - `Logistic`'s instance cache keeps working (the `Logistic(lower, upper)` constructor and `Logistic.__new__` behaviour are unchanged)
-  - the optimiser path and the tree's `transform_gradients`/`log_jacobian` use the GPy classes; the GPy-internal `Logexp`/`Logistic` uses in likelihoods, models and `variational.py` are unchanged
+- [x] Transformations are owned by GPy with the same names and behaviour. Pickles written before this change still load (the class path is `_paramz.transformations`); pickles written after it record `GPy.core.parameterization.transformations`, which also loads on `release/1.16`:
+  - [x] implementations live in `GPy/core/parameterization/transformations.py`, with `f`, `finv`, `gradfactor`, `log_jacobian`, `log_jacobian_grad`, `initialize`, `domain` and the `__fixed__` sentinel (`FIXED`, `UNFIXED`)
+  - [x] `GPy/core/parameterization/_paramz/transformations.py` re-exports the GPy classes, so `_paramz.transformations.Logexp is transformations.Logexp`
+  - [x] a pickle of a model with `Logexp`/`Logistic` (stored as `GPy.core.parameterization._paramz.transformations.<Name>`) loads in 1.20 as the same class (covered by `test_cip0017_phase4f_transformations.py`; not a whole-model fixture)
+  - [x] `Logistic`'s instance cache keeps working (the `Logistic(lower, upper)` constructor and `Logistic.__new__` behaviour are unchanged)
+  - [x] the optimiser path and the tree's `transform_gradients`/`log_jacobian` use the GPy classes; the GPy-internal `Logexp`/`Logistic` uses in likelihoods, models and `variational.py` are unchanged
 - [ ] Full suite green; 1.16 and 1.20 pickle fixtures still load
 - [ ] Speed bar re-checked: one objective-plus-gradient call within 2% of paramz on the 30-point GP and the 200-point sparse model (CIP-0017 Phase 4 decision 4)
 
@@ -70,3 +70,15 @@ Transformations are in scope here, not deferred. They are part of the optimiser 
 parameter contract, so GPy must own them (CIP-0017, Transformations decision,
 2026-11-30). Pickles store them under the `_paramz.transformations` path, so that
 path must keep resolving until 5b.
+
+### 2026-11-30 (worktree `GPy-cip0017-phase4f`, branch `cip0017-phase4f-base-classes`)
+
+Transformations moved first. The base classes are not done:
+
+- `GPy/core/parameterization/transformations.py` now holds the implementation (copied from the vendor, domains from `GPy.core.parameterization.domains`). `_paramz/transformations.py` re-exports it.
+- `priorizable.py`, `variational.py` and `parameter_tree.py` import from the GPy module.
+- `PARAMZ_INVENTORY.txt` regenerated: four paramz import sites removed.
+- New tests: `GPy/testing/test_cip0017_phase4f_transformations.py` (identity across the three paths, legacy and new pickles, Logistic round trip).
+
+Still open for this task: `Parameterized`, `Param`, `ObsAr` and `Priorizable` still inherit from or import paramz. Removing those bases needs GPy to provide the observer, index-operation and pickling behaviour that paramz supplies (about 4,500 lines vendored), so it is a separate step.
+

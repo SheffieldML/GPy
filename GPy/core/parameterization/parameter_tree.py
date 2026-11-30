@@ -30,7 +30,7 @@ from typing import Optional, Union
 import numpy as np
 from paramz import Param as _ParamzParam
 from paramz.core.parameter_core import OptimizationHandlable
-from paramz.transformations import __fixed__
+from .transformations import __fixed__
 
 
 def _readonly(array):

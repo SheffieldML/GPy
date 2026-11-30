@@ -38,7 +38,12 @@ classes keep their public behaviour. The vendored package is not deleted here
 
 - [ ] `Parameterized`, `Param` and `ObsAr` do not inherit from any paramz class
 - [ ] No `paramz` import in `parameterized.py`, `param.py`, `priorizable.py`, `variational.py` or `observable_array.py`
-- [ ] Transformations are owned by GPy with the same names, behaviour and pickled form
+- [ ] Transformations are owned by GPy with the same names, behaviour and pickled form:
+  - implementations live in `GPy/core/parameterization/transformations.py`, with `f`, `finv`, `gradfactor`, `log_jacobian`, `log_jacobian_grad`, `initialize`, `domain` and the `__fixed__` sentinel (`FIXED`, `UNFIXED`)
+  - `GPy/core/parameterization/_paramz/transformations.py` re-exports the GPy classes, so `_paramz.transformations.Logexp is transformations.Logexp`
+  - a pickle of a model with `Logexp`/`Logistic` (stored as `GPy.core.parameterization._paramz.transformations.<Name>`) loads in 1.20 as the same class; add a fixture test
+  - `Logistic`'s instance cache keeps working (the `Logistic(lower, upper)` constructor and `Logistic.__new__` behaviour are unchanged)
+  - the optimiser path and the tree's `transform_gradients`/`log_jacobian` use the GPy classes; the GPy-internal `Logexp`/`Logistic` uses in likelihoods, models and `variational.py` are unchanged
 - [ ] Full suite green; 1.16 and 1.20 pickle fixtures still load
 - [ ] Speed bar re-checked: one objective-plus-gradient call within 2% of paramz on the 30-point GP and the 200-point sparse model (CIP-0017 Phase 4 decision 4)
 
@@ -60,3 +65,8 @@ classes keep their public behaviour. The vendored package is not deleted here
 
 Created when Phase 4 was reopened. The 4a to 4e subtasks were complete, but the
 base classes still inherit from paramz.
+
+Transformations are in scope here, not deferred. They are part of the optimiser and
+parameter contract, so GPy must own them (CIP-0017, Transformations decision,
+2026-11-30). Pickles store them under the `_paramz.transformations` path, so that
+path must keep resolving until 5b.

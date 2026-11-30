@@ -37,9 +37,9 @@ Each entry below gets a row in `GPy/util/deprecation.py` (`REGISTRY`) and in
 - `GPy.ObsAr`
 - `Pickleable` (through `GPy.core.Parameterized.pickle`)
 - `paramz_load` (through `GPy.load`), only when it is called directly
-- public transformations (`Logexp`, `Logistic`, `Exponent`, `NegativeExponent`,
-  `NegativeLogexp`, `Square`, `Transformation`), if CIP-0017 decides they are
-  user-facing rather than internal
+Transformations are not on this list. They are core API used by the optimiser,
+the parameter tree and GPy's own likelihoods and models (CIP-0017, Transformations
+decision, 2026-11-30). They are owned by GPy after 4f and keep their names in GPy2.
 
 Use replacement text where one exists, otherwise "not carried into GPy2".
 
@@ -52,9 +52,9 @@ Use replacement text where one exists, otherwise "not carried into GPy2".
 
 ## Implementation Notes
 
-- Decide the transformations question before implementing (listed as open in the
-  description above).
 - Run after 4f so the warnings attach to the final class identities.
+- `test_deprecation_helper` must include a check that no transformation name is
+  registered as deprecated.
 
 ## Related
 

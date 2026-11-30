@@ -1,0 +1,56 @@
+{
+  "case": "gp_sum_prod",
+  "check_opt_predictions": true,
+  "description": "Exact GPRegression with composite kernel RBF + Matern32 * Linear (2D inputs)",
+  "generated_with": {
+    "gpy": "1.15.0",
+    "numpy": "2.4.6",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.11.7",
+    "scipy": "1.17.1"
+  },
+  "has_quantiles": true,
+  "max_iters": 100,
+  "model_class": "GPy.models.gp_regression.GPRegression",
+  "notes": "Exercises Add and Prod kernel composition, gradients, and nested to_dict serialization.",
+  "schema_version": 1,
+  "serialized_class": "GPy.models.GPRegression",
+  "tolerances": {
+    "optimise_parity": {
+      "log_likelihood": {
+        "atol": 0.001,
+        "rtol": 0.001
+      },
+      "predict_mean": {
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "predict_var": {
+        "atol": 0.02,
+        "rtol": 0.02
+      }
+    },
+    "value_parity": {
+      "gradient": {
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "log_likelihood": {
+        "atol": 1e-07,
+        "rtol": 1e-07
+      },
+      "predict_mean": {
+        "atol": 1e-07,
+        "rtol": 1e-07
+      },
+      "predict_quantiles": {
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "predict_var": {
+        "atol": 1e-07,
+        "rtol": 1e-07
+      }
+    }
+  }
+}

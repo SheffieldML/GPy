@@ -1,0 +1,315 @@
+"""CIP-0016 Phase 3: kernel families moved onto pure ops.
+
+Covers the Cosine, Sinc, ExpQuadCosine, RatQuad, Linear, Poly, MLP, Bias,
+White, Brownian, and Spline kernels. The class methods are checked against
+finite differences of their own ``K``, so the wiring is tested end to end. The
+primitives are checked directly against finite differences and, where possible,
+against JAX (``jax_backend``; skipped when JAX is absent).
+"""
+
+import numpy as np
+import pytest
+
+import GPy
+from GPy.kern.src import brownian_ops, linear_ops, mlp_ops, spline_ops, stationary_variant_ops, static_ops
+from GPy.testing._jax_support import jax_backend
+from GPy.util.backend import NUMPY
+
+# (name, factory, input_dim, supports gradients_X)
+FAMILIES = [
+    ("cosine", lambda: GPy.kern.Cosine(2, variance=1.3, lengthscale=0.9), 2, True),
+    ("cosine_ard", lambda: GPy.kern.Cosine(2, variance=1.3, lengthscale=[0.7, 1.2], ARD=True), 2, True),
+    ("sinc", lambda: GPy.kern.Sinc(2, variance=0.8, lengthscale=1.4), 2, True),
+    ("sinc_ard", lambda: GPy.kern.Sinc(2, variance=0.8, lengthscale=[1.1, 1.6], ARD=True), 2, True),
+    ("expquadcos", lambda: GPy.kern.ExpQuadCosine(2, variance=1.1, lengthscale=1.3, period=1.7), 2, True),
+    (
+        "expquadcos_ard",
+        lambda: GPy.kern.ExpQuadCosine(2, variance=1.1, lengthscale=[1.0, 1.4], period=1.7, ARD=True),
+        2,
+        True,
+    ),
+    ("ratquad", lambda: GPy.kern.RatQuad(2, variance=0.9, lengthscale=1.2, power=1.6), 2, True),
+    (
+        "ratquad_ard",
+        lambda: GPy.kern.RatQuad(2, variance=0.9, lengthscale=[1.0, 1.5], power=1.6, ARD=True),
+        2,
+        True,
+    ),
+    ("linear", lambda: GPy.kern.Linear(2, variances=1.1), 2, True),
+    ("linear_ard", lambda: GPy.kern.Linear(2, variances=[0.6, 1.4], ARD=True), 2, True),
+    ("poly", lambda: GPy.kern.Poly(2, variance=1.2, scale=0.8, bias=0.5, order=3), 2, False),
+    ("mlp", lambda: GPy.kern.MLP(2, variance=1.1, weight_variance=0.9, bias_variance=0.4), 2, True),
+    (
+        "mlp_ard",
+        lambda: GPy.kern.MLP(2, variance=1.1, weight_variance=[0.8, 1.3], bias_variance=0.4, ARD=True),
+        2,
+        True,
+    ),
+    ("bias", lambda: GPy.kern.Bias(2, variance=1.7), 2, True),
+    ("white", lambda: GPy.kern.White(2, variance=0.6), 2, True),
+    ("brownian", lambda: GPy.kern.Brownian(1, variance=1.3), 1, False),
+    ("spline", lambda: GPy.kern.Spline(1, variance=0.8, c=1.5), 1, False),
+]
+FAMILY_IDS = [f[0] for f in FAMILIES]
+
+
+def _data(d, n=7, m=5, seed=1):
+    rng = np.random.RandomState(seed)
+    X = rng.randn(n, d)
+    X2 = rng.randn(m, d)
+    dL = rng.randn(n, n)
+    dL2 = rng.randn(n, m)
+    return X, X2, dL, dL2
+
+
+def _loss(kern, dL, X, X2):
+    return np.sum(dL * kern.K(X, X2))
+
+
+def _set_param(param, idx, value):
+    param[idx] = value
+
+
+# ------------------------------------------------- class vs finite differences
+
+
+@pytest.mark.parametrize("name,factory,d,has_gradX", FAMILIES, ids=FAMILY_IDS)
+@pytest.mark.parametrize("use_X2", [False, True])
+def test_param_gradients_match_finite_differences(name, factory, d, has_gradX, use_X2):
+    k = factory()
+    X, X2, dL, dL2 = _data(d)
+    X2b = X2 if use_X2 else None
+    dLb = dL2 if use_X2 else dL
+    k.update_gradients_full(dLb, X, X2b)
+
+    eps = 1e-6
+    for p in k.parameters:
+        fd = np.zeros(p.shape)
+        for idx in np.ndindex(p.shape):
+            orig = p.values[idx].copy()
+            _set_param(p, idx, orig + eps)
+            up = _loss(k, dLb, X, X2b)
+            _set_param(p, idx, orig - eps)
+            dn = _loss(k, dLb, X, X2b)
+            _set_param(p, idx, orig)
+            fd[idx] = (up - dn) / (2 * eps)
+        np.testing.assert_allclose(
+            np.reshape(p.gradient, -1), fd.reshape(-1), rtol=1e-5, atol=1e-7, err_msg=f"{name}:{p.name}"
+        )
+
+
+@pytest.mark.parametrize("name,factory,d,has_gradX", FAMILIES, ids=FAMILY_IDS)
+def test_kdiag_matches_diagonal_of_K(name, factory, d, has_gradX):
+    k = factory()
+    X, _, _, _ = _data(d)
+    np.testing.assert_allclose(k.Kdiag(X), np.diag(k.K(X)), rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "name,factory,d,has_gradX", [f for f in FAMILIES if f[3]], ids=[f[0] for f in FAMILIES if f[3]]
+)
+@pytest.mark.parametrize("use_X2", [False, True])
+def test_gradients_X_match_finite_differences(name, factory, d, has_gradX, use_X2):
+    k = factory()
+    X, X2, dL, dL2 = _data(d)
+    X2b = X2 if use_X2 else None
+    dLb = dL2 if use_X2 else dL
+    g = k.gradients_X(dLb, X, X2b)
+
+    eps = 1e-6
+    fd = np.zeros_like(X)
+    for idx in np.ndindex(X.shape):
+        Xu, Xd = X.copy(), X.copy()
+        Xu[idx] += eps
+        Xd[idx] -= eps
+        fd[idx] = (_loss(k, dLb, Xu, X2b) - _loss(k, dLb, Xd, X2b)) / (2 * eps)
+    np.testing.assert_allclose(g, fd, rtol=1e-5, atol=1e-7, err_msg=name)
+
+
+# ------------------------------------------------ primitives vs finite differences
+
+
+def _fd_wrt(fn, value, eps=1e-6):
+    return (fn(value + eps) - fn(value - eps)) / (2 * eps)
+
+
+@pytest.mark.parametrize("r", [np.linspace(0.0, 1.5, 31), np.array([0.0, 1e-9, 1e-6, 0.2, 0.9])])
+def test_stationary_variant_dk_dr_matches_finite_differences(r):
+    v, p, power = 1.3, 1.7, 1.6
+    cases = [
+        (stationary_variant_ops.cosine_k_of_r, stationary_variant_ops.cosine_dk_dr, (v,)),
+        (stationary_variant_ops.sinc_k_of_r, stationary_variant_ops.sinc_dk_dr, (v,)),
+        (stationary_variant_ops.expquadcos_k_of_r, stationary_variant_ops.expquadcos_dk_dr, (v, p)),
+        (stationary_variant_ops.ratquad_k_of_r, stationary_variant_ops.ratquad_dk_dr, (v, power)),
+    ]
+    eps = 1e-6
+    for k_of_r, dk_dr, params in cases:
+        analytic = dk_dr(r, *params)
+        assert np.all(np.isfinite(analytic)), k_of_r.__name__
+        fd = (k_of_r(r + eps, *params) - k_of_r(r - eps, *params)) / (2 * eps)
+        np.testing.assert_allclose(analytic, fd, rtol=1e-5, atol=1e-6, err_msg=dk_dr.__name__)
+
+
+def test_expquadcos_dk_dperiod_matches_finite_differences():
+    r = np.linspace(0.0, 1.5, 21)
+    v, p = 1.3, 1.7
+    analytic = stationary_variant_ops.expquadcos_dk_dperiod(r, v, p)
+    fd = _fd_wrt(lambda pp: stationary_variant_ops.expquadcos_k_of_r(r, v, pp), p)
+    np.testing.assert_allclose(analytic, fd, rtol=1e-5, atol=1e-6)
+
+
+def test_ratquad_dk_dpower_matches_finite_differences():
+    r = np.linspace(0.0, 1.5, 21)
+    v, power = 0.9, 1.6
+    analytic = stationary_variant_ops.ratquad_dk_dpower(r, v, power)
+    fd = _fd_wrt(lambda a: stationary_variant_ops.ratquad_k_of_r(r, v, a), power)
+    np.testing.assert_allclose(analytic, fd, rtol=1e-5, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "fn,args",
+    [
+        (stationary_variant_ops.cosine_k_of_r, (1.0,)),
+        (stationary_variant_ops.sinc_k_of_r, (1.0,)),
+        (stationary_variant_ops.expquadcos_k_of_r, (1.0, 1.0)),
+        (stationary_variant_ops.ratquad_k_of_r, (1.0, 2.0)),
+    ],
+)
+def test_stationary_variant_float32_inputs_return_float64(fn, args):
+    r = np.linspace(0.0, 1.0, 6, dtype=np.float32).reshape(2, 3)
+    out = fn(r, *args)
+    assert out.dtype == np.float64
+
+
+def test_float32_inputs_return_float64_for_other_families():
+    X = np.random.RandomState(0).randn(4, 1).astype(np.float32)
+    assert linear_ops.linear_K(X, np.ones(1), backend=NUMPY).dtype == np.float64
+    assert brownian_ops.brownian_K(X, 1.0, backend=NUMPY).dtype == np.float64
+    assert spline_ops.spline_K(X, 1.0, 1.0, backend=NUMPY).dtype == np.float64
+    assert mlp_ops.mlp_K(X, 1.0, 1.0, 1.0, backend=NUMPY).dtype == np.float64
+    assert static_ops.static_kdiag(3, 1.0, backend=NUMPY).dtype == np.float64
+
+
+def test_sinc_derivative_is_finite_at_zero_and_small_angle():
+    r = np.array([0.0, 1e-12, 1e-7])
+    out = stationary_variant_ops.sinc_dk_dr(r, 1.0)
+    assert np.all(np.isfinite(out))
+    # sinc(2r) is flat at the origin, so its derivative vanishes there and is O(r) nearby.
+    np.testing.assert_allclose(out, -4.0 * np.pi**2 * r / 3.0, atol=1e-6)
+
+
+# ----------------------------------------------------------------- JAX parity
+
+
+def _jit_matches_numpy(fn, args, rtol=1e-12, atol=1e-12):
+    """``fn(backend, *args)`` evaluated under ``jax.jit`` matches NumPy."""
+    jax, jnp, backend = jax_backend()
+    expected = fn(NUMPY, *args)
+    jax_args = [jnp.asarray(a) if isinstance(a, np.ndarray) else a for a in args]
+    got = jax.jit(lambda *a: fn(backend, *a))(*jax_args)
+    np.testing.assert_allclose(np.asarray(got), expected, rtol=rtol, atol=atol)
+
+
+def test_jax_stationary_variant_primitives_match_numpy():
+    r = np.linspace(0.0, 1.5, 12).reshape(3, 4)
+    _jit_matches_numpy(lambda be, rr, v: stationary_variant_ops.cosine_k_of_r(rr, v, backend=be), (r, 1.3))
+    _jit_matches_numpy(lambda be, rr, v: stationary_variant_ops.sinc_dk_dr(rr, v, backend=be), (r, 1.3))
+    _jit_matches_numpy(
+        lambda be, rr, v, p: stationary_variant_ops.expquadcos_dk_dperiod(rr, v, p, backend=be), (r, 1.3, 1.7)
+    )
+    _jit_matches_numpy(
+        lambda be, rr, v, a: stationary_variant_ops.ratquad_dk_dpower(rr, v, a, backend=be), (r, 0.9, 1.6)
+    )
+
+
+@pytest.mark.parametrize("ARD", [False, True])
+def test_jax_linear_and_poly_K_match_numpy(ARD):
+    X, X2, _, _ = _data(2)
+    v = np.array([0.6, 1.4]) if ARD else np.array([1.1])
+    _jit_matches_numpy(lambda be, XX, vv: linear_ops.linear_K(XX, vv, ARD=ARD, backend=be), (X, v))
+    _jit_matches_numpy(lambda be, XX, XX2, vv: linear_ops.linear_K(XX, vv, X2=XX2, ARD=ARD, backend=be), (X, X2, v))
+    _jit_matches_numpy(lambda be, XX, XX2: linear_ops.poly_K(XX, 1.2, 0.8, 0.5, 3, X2=XX2, backend=be), (X, X2))
+
+
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_brownian_spline_bias_white_K_match_numpy(X2_given):
+    X, X2, _, _ = _data(1)
+    XX2 = X2 if X2_given else None
+    _jit_matches_numpy(lambda be, XX, v, XX2_: brownian_ops.brownian_K(XX, v, X2=XX2_, backend=be), (X, 1.3, XX2))
+    _jit_matches_numpy(
+        lambda be, XX, v, c, XX2_: spline_ops.spline_K(XX, v, c, X2=XX2_, backend=be), (X, 0.8, 1.5, XX2)
+    )
+    _jit_matches_numpy(lambda be, v: static_ops.bias_K(4, 3, v, backend=be), (1.7,))
+    _jit_matches_numpy(lambda be, v: static_ops.white_K(4, 4, v, True, backend=be), (0.6,))
+
+
+@pytest.mark.parametrize("ARD", [False, True])
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_mlp_K_and_kdiag_match_numpy(ARD, X2_given):
+    X, X2, _, _ = _data(2)
+    w = np.array([0.8, 1.3]) if ARD else np.array([0.9])
+    XX2 = X2 if X2_given else None
+    _jit_matches_numpy(
+        lambda be, XX, v, ww, b, XX2_: mlp_ops.mlp_K(XX, v, ww, b, X2=XX2_, backend=be),
+        (X, np.array([1.1]), w, np.array([0.4]), XX2),
+    )
+    _jit_matches_numpy(
+        lambda be, XX, v, ww, b: mlp_ops.mlp_kdiag(XX, v, ww, b, backend=be),
+        (X, np.array([1.1]), w, np.array([0.4])),
+    )
+
+
+@pytest.mark.parametrize("ARD", [False, True])
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_mlp_gradients_match_autodiff(ARD, X2_given):
+    """Analytic MLP gradients equal ``jax.grad`` of ``sum(dL * K)``."""
+    jax, jnp, backend = jax_backend()
+    X, X2, dL, dL2 = _data(2)
+    w = np.array([0.8, 1.3]) if ARD else np.array([0.9])
+    v, b = np.array([1.1]), np.array([0.4])
+    XX2 = X2 if X2_given else None
+    dLb = dL2 if X2_given else dL
+    dvar, dw, db, dX, dX2 = mlp_ops.mlp_gradients(dLb, X, XX2, v, w, b, ARD=ARD, backend=NUMPY)
+
+    if X2_given:
+
+        def loss(vv, ww, bb, XX, XX2_):
+            return jnp.sum(jnp.asarray(dLb) * mlp_ops.mlp_K(XX, vv, ww, bb, X2=XX2_, backend=backend))
+
+        argnums = (0, 1, 2, 3, 4)
+        args = [jnp.asarray(v), jnp.asarray(w), jnp.asarray(b), jnp.asarray(X), jnp.asarray(X2)]
+    else:
+
+        def loss(vv, ww, bb, XX):
+            return jnp.sum(jnp.asarray(dLb) * mlp_ops.mlp_K(XX, vv, ww, bb, backend=backend))
+
+        argnums = (0, 1, 2, 3)
+        args = [jnp.asarray(v), jnp.asarray(w), jnp.asarray(b), jnp.asarray(X)]
+
+    grads = jax.grad(loss, argnums=argnums)(*args)
+    np.testing.assert_allclose(np.reshape(np.asarray(grads[0]), -1), np.reshape(dvar, -1), rtol=1e-10, atol=1e-10)
+    np.testing.assert_allclose(np.reshape(np.asarray(grads[1]), -1), np.reshape(dw, -1), rtol=1e-10, atol=1e-10)
+    np.testing.assert_allclose(np.reshape(np.asarray(grads[2]), -1), np.reshape(db, -1), rtol=1e-10, atol=1e-10)
+    np.testing.assert_allclose(np.asarray(grads[3]), dX, rtol=1e-10, atol=1e-10)
+    if X2_given:
+        np.testing.assert_allclose(np.asarray(grads[4]), dX2, rtol=1e-10, atol=1e-10)
+
+
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_spline_gradients_match_autodiff(X2_given):
+    jax, jnp, backend = jax_backend()
+    X, X2, dL, dL2 = _data(1)
+    XX2 = X2 if X2_given else None
+    dLb = dL2 if X2_given else dL
+    v, c = 0.8, 1.5
+    d_v, d_c = spline_ops.spline_gradients_params(dLb, X, XX2, v, c, backend=NUMPY)
+
+    def loss(vv, cc):
+        return jnp.sum(
+            jnp.asarray(dLb)
+            * spline_ops.spline_K(jnp.asarray(X), vv, cc, X2=None if XX2 is None else jnp.asarray(XX2), backend=backend)
+        )
+
+    gv, gc = jax.grad(loss, argnums=(0, 1))(jnp.asarray(v), jnp.asarray(c))
+    np.testing.assert_allclose(float(gv), d_v, rtol=1e-10, atol=1e-10)
+    np.testing.assert_allclose(float(gc), d_c, rtol=1e-10, atol=1e-10)

@@ -1,10 +1,10 @@
 # Copyright (c) 2015, Thomas Hornung
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
-import numpy as np
 from .kern import Kern
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
+from . import spline_ops
 
 
 class Spline(Kern):
@@ -24,28 +24,15 @@ class Spline(Kern):
         self.link_parameters(self.variance, self.c)
 
     def K(self, X, X2=None):
-        if X2 is None:
-            X2 = X
-        term1 = (X + 8.0) * (X2.T + 8.0) / 16.0
-        term2 = abs((X - X2.T) / 16.0) ** 3
-        term3 = ((X + 8.0) / 16.0) ** 3 + ((X2.T + 8.0) / 16.0) ** 3
-        return self.variance**2 * (1.0 + (1.0 + self.c) * term1 + self.c / 3.0 * (term2 - term3))
+        return spline_ops.spline_K(X, self.variance.values, self.c.values, X2=X2)
 
     def Kdiag(self, X):
-        term1 = np.square(X + 8.0, X + 8.0) / 16.0
-        term3 = 2.0 * ((X + 8.0) / 16.0) ** 3
-        return (self.variance**2 * (1.0 + (1.0 + self.c) * term1 - self.c / 3.0 * term3))[:, 0]
+        return spline_ops.spline_kdiag(X, self.variance.values, self.c.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        if X2 is None:
-            X2 = X
-        term1 = (X + 8.0) * (X2.T + 8.0) / 16.0
-        term2 = abs((X - X2.T) / 16.0) ** 3
-        term3 = ((X + 8.0) / 16.0) ** 3 + ((X2.T + 8.0) / 16.0) ** 3
-        self.variance.gradient = np.sum(
-            dL_dK * (2 * self.variance * (1.0 + (1.0 + self.c) * term1 + self.c / 3.0 * (term2 - term3)))
+        self.variance.gradient, self.c.gradient = spline_ops.spline_gradients_params(
+            dL_dK, X, X2, self.variance.values, self.c.values
         )
-        self.c.gradient = np.sum(dL_dK * (self.variance**2 * (term1 + 1.0 / 3.0 * (term2 - term3))))
 
     def update_gradients_diag(self, dL_dKdiag, X):
         raise NotImplementedError

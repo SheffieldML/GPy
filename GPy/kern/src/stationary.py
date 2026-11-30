@@ -9,7 +9,7 @@ from ...core.parameterization import Param
 from GPy.core.parameterization.caching import Cache_this
 from GPy.core.parameterization.transformations import Logexp
 
-from . import stationary_ops
+from . import stationary_ops, stationary_variant_ops
 
 # CIP-000E Phase 2: Cython extensions removed.
 use_stationary_cython = False
@@ -721,10 +721,10 @@ class Cosine(Stationary):
         super(Cosine, self).__init__(input_dim, variance, lengthscale, ARD, active_dims, name)
 
     def K_of_r(self, r):
-        return self.variance * np.cos(r)
+        return stationary_variant_ops.cosine_k_of_r(r, self.variance.values)
 
     def dK_dr(self, r):
-        return -self.variance * np.sin(r)
+        return stationary_variant_ops.cosine_dk_dr(r, self.variance.values)
 
 
 class ExpQuadCosine(Stationary):
@@ -745,28 +745,16 @@ class ExpQuadCosine(Stationary):
         self.link_parameters(self.period)
 
     def K_of_r(self, r):
-        return self.variance * np.exp(-2 * np.pi**2 * r**2) * np.cos(2 * np.pi * r / self.period)
+        return stationary_variant_ops.expquadcos_k_of_r(r, self.variance.values, self.period.values)
 
     def dK_dr(self, r):
-        return -4 * np.pi**2 * r * self.K_of_r(r) - self.variance * 2 * np.pi / self.period * np.exp(
-            -2 * np.pi**2 * r**2
-        ) * np.sin(2 * np.pi * r / self.period)
+        return stationary_variant_ops.expquadcos_dk_dr(r, self.variance.values, self.period.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
         super(ExpQuadCosine, self).update_gradients_full(dL_dK, X, X2)
         r = self._scaled_dist(X, X2)
-        np.square(r)
-        dK_dperiod = (
-            self.variance
-            * 2
-            * np.pi
-            * r
-            / self.period**2
-            * np.exp(-2 * np.pi**2 * r**2)
-            * np.sin(2 * np.pi * r / self.period)
-        )
-        grad = np.sum(dL_dK * dK_dperiod)
-        self.period.gradient = grad
+        dK_dperiod = stationary_variant_ops.expquadcos_dk_dperiod(r, self.variance.values, self.period.values)
+        self.period.gradient = np.sum(dL_dK * dK_dperiod)
 
     def update_gradients_diag(self, dL_dKdiag, X):
         super(ExpQuadCosine, self).update_gradients_diag(dL_dKdiag, X)
@@ -787,19 +775,10 @@ class Sinc(Stationary):
         super(Sinc, self).__init__(input_dim, variance, lengthscale, ARD, active_dims, name)
 
     def K_of_r(self, r):
-        return self.variance * np.sinc(2 * r)
+        return stationary_variant_ops.sinc_k_of_r(r, self.variance.values)
 
     def dK_dr(self, r):
-        # small angle approximation to avoid divide by zero errors.
-        gradient = -self.variance * 4 / 3 * np.pi**2 * r
-        mask = np.abs(r) >= 1e-5
-        np.divide(
-            self.variance * (np.cos(2 * np.pi * r) - np.sinc(2 * r)),
-            r,
-            out=gradient,
-            where=mask,
-        )
-        return gradient
+        return stationary_variant_ops.sinc_dk_dr(r, self.variance.values)
 
 
 class RatQuad(Stationary):
@@ -839,23 +818,16 @@ class RatQuad(Stationary):
         return RatQuad(**input_dict)
 
     def K_of_r(self, r):
-        r2 = np.square(r)
-        #         return self.variance*np.power(1. + r2/2., -self.power)
-        return self.variance * np.exp(-self.power * np.log1p(r2 / 2.0))
+        return stationary_variant_ops.ratquad_k_of_r(r, self.variance.values, self.power.values)
 
     def dK_dr(self, r):
-        r2 = np.square(r)
-        #         return -self.variance*self.power*r*np.power(1. + r2/2., - self.power - 1.)
-        return -self.variance * self.power * r * np.exp(-(self.power + 1) * np.log1p(r2 / 2.0))
+        return stationary_variant_ops.ratquad_dk_dr(r, self.variance.values, self.power.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
         super(RatQuad, self).update_gradients_full(dL_dK, X, X2)
         r = self._scaled_dist(X, X2)
-        r2 = np.square(r)
-        #        dK_dpow = -self.variance * np.power(2., self.power) * np.power(r2 + 2., -self.power) * np.log(0.5*(r2+2.))
-        dK_dpow = -self.variance * np.exp(self.power * (np.log(2.0) - np.log1p(r2 + 1))) * np.log1p(r2 / 2.0)
-        grad = np.sum(dL_dK * dK_dpow)
-        self.power.gradient = grad
+        dK_dpow = stationary_variant_ops.ratquad_dk_dpower(r, self.variance.values, self.power.values)
+        self.power.gradient = np.sum(dL_dK * dK_dpow)
 
     def update_gradients_diag(self, dL_dKdiag, X):
         super(RatQuad, self).update_gradients_diag(dL_dKdiag, X)

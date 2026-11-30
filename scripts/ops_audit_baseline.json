@@ -3,11 +3,17 @@
   "modules": [
     "GPy/inference/latent_function_inference/exact_gp_ops.py",
     "GPy/inference/latent_function_inference/var_dtc_ops.py",
+    "GPy/kern/src/brownian_ops.py",
     "GPy/kern/src/coregionalize_ops.py",
+    "GPy/kern/src/linear_ops.py",
+    "GPy/kern/src/mlp_ops.py",
     "GPy/kern/src/rbf_ops.py",
+    "GPy/kern/src/spline_ops.py",
     "GPy/kern/src/standard_periodic_ops.py",
+    "GPy/kern/src/static_ops.py",
     "GPy/kern/src/stationary_cov_ops.py",
     "GPy/kern/src/stationary_ops.py",
+    "GPy/kern/src/stationary_variant_ops.py",
     "GPy/likelihoods/gaussian_ops.py",
     "GPy/util/sparse_linalg.py"
   ],

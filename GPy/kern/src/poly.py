@@ -1,11 +1,10 @@
 # Copyright (c) 2014, James Hensman
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
-import numpy as np
 from .kern import Kern
+from . import linear_ops
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
-from GPy.core.parameterization.caching import Cache_this
 
 
 class Poly(Kern):
@@ -24,27 +23,18 @@ class Poly(Kern):
         self.order = order
 
     def K(self, X, X2=None):
-        _, _, B = self._AB(X, X2)
-        return B * self.variance
-
-    @Cache_this(limit=3)
-    def _AB(self, X, X2=None):
-        dot_prod = np.dot(X, X.T) if X2 is None else np.dot(X, X2.T)
-        A = (self.scale * dot_prod) + self.bias
-        B = A**self.order
-        return dot_prod, A, B
+        return linear_ops.poly_K(X, self.variance.values, self.scale.values, self.bias.values, self.order, X2=X2)
 
     def Kdiag(self, X):
-        return self.K(X).diagonal()  # self.variance*(np.square(X).sum(1) + 1.)**self.order
+        return linear_ops.poly_kdiag(X, self.variance.values, self.scale.values, self.bias.values, self.order)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        dot_prod, A, B = self._AB(X, X2)
-        dK_dA = self.variance * self.order * A ** (self.order - 1.0)
-        dL_dA = dL_dK * (dK_dA)
-        self.scale.gradient = (dL_dA * dot_prod).sum()
-        self.bias.gradient = dL_dA.sum()
-        self.variance.gradient = np.sum(dL_dK * B)
-        # import ipdb;ipdb.set_trace()
+        d_variance, d_scale, d_bias = linear_ops.poly_gradients_params(
+            dL_dK, X, X2, self.variance.values, self.scale.values, self.bias.values, self.order
+        )
+        self.scale.gradient = d_scale
+        self.bias.gradient = d_bias
+        self.variance.gradient = d_variance
 
     def update_gradients_diag(self, dL_dKdiag, X):
         raise NotImplementedError

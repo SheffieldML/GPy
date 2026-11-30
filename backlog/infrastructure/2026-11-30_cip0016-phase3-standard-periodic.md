@@ -21,7 +21,7 @@ tags:
 
 ## Description
 
-CIP-0016 Phase 3 extracts pure `K`, `Kdiag` and gradient functions for the remaining kernel families, one PR per family, each with parity tests. This task covers the first family, `StdPeriodic` (`GPy/kern/src/standard_periodic.py`).
+CIP-0016 Phase 3 extracts pure `K`, `Kdiag` and gradient functions for the remaining kernel families, each with parity tests. This task covers the first family, `StdPeriodic` (`GPy/kern/src/standard_periodic.py`). The other families are in `2026-11-30_cip0016-phase3-kernel-families.md`; the whole phase goes in one PR.
 
 The scope is the core of the kernel: `K`, `Kdiag`, `gradients_X` and the parameter gradients from `update_gradients_full`. The class delegates to a new `standard_periodic_ops.py`. The higher-order derivative methods (`dK2_*`, `dK3_*`, `dK_dX`, and so on) stay on the class for now and still call the class `K`. They can move in a later step if a caller needs them under JAX.
 

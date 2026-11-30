@@ -4,7 +4,7 @@
 from .kern import Kern
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
-import numpy as np
+from . import brownian_ops
 
 
 class Brownian(Kern):
@@ -38,19 +38,13 @@ class Brownian(Kern):
         return input_dict
 
     def K(self, X, X2=None):
-        if X2 is None:
-            X2 = X
-        return self.variance * np.where(np.sign(X) == np.sign(X2.T), np.fmin(np.abs(X), np.abs(X2.T)), 0.0)
+        return brownian_ops.brownian_K(X, self.variance.values, X2=X2)
 
     def Kdiag(self, X):
-        return self.variance * np.abs(X.flatten())
+        return brownian_ops.brownian_kdiag(X, self.variance.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        if X2 is None:
-            X2 = X
-        self.variance.gradient = np.sum(
-            dL_dK * np.where(np.sign(X) == np.sign(X2.T), np.fmin(np.abs(X), np.abs(X2.T)), 0.0)
-        )
+        self.variance.gradient = brownian_ops.brownian_gradient_variance(dL_dK, X, X2)
 
     # def update_gradients_diag(self, dL_dKdiag, X):
     # self.variance.gradient = np.dot(np.abs(X.flatten()), dL_dKdiag)

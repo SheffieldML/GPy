@@ -1,4 +1,4 @@
-#===============================================================================
+# ===============================================================================
 # Copyright (c) 2015, Max Zwiessele
 # All rights reserved.
 #
@@ -26,10 +26,11 @@
 # CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-#===============================================================================
+# ===============================================================================
 from .parentable import HierarchyError
 from .pickleable import Pickleable
 from .parentable import Parentable
+
 
 class Gradcheckable(Pickleable, Parentable):
     """
@@ -38,6 +39,7 @@ class Gradcheckable(Pickleable, Parentable):
     TODO: Can be done better, by only changing parameters of the current parameter handle,
     such that object hierarchy only has to change for those.
     """
+
     def __init__(self, *a, **kw):
         super(Gradcheckable, self).__init__(*a, **kw)
 
@@ -65,7 +67,9 @@ class Gradcheckable(Pickleable, Parentable):
         # In the checkgrad function we take advantage of that, so it needs
         # to be set in place here.
         if self.has_parent():
-            return self._highest_parent_._checkgrad(self, verbose=verbose, step=step, tolerance=tolerance, df_tolerance=df_tolerance)
+            return self._highest_parent_._checkgrad(
+                self, verbose=verbose, step=step, tolerance=tolerance, df_tolerance=df_tolerance
+            )
         return self._checkgrad(self, verbose=verbose, step=step, tolerance=tolerance, df_tolerance=df_tolerance)
 
     def _checkgrad(self, param, verbose=0, step=1e-6, tolerance=1e-3, df_tolerance=1e-12):
@@ -73,4 +77,6 @@ class Gradcheckable(Pickleable, Parentable):
         Perform the checkgrad on the model.
         TODO: this can be done more efficiently, when doing it inside here
         """
-        raise HierarchyError("This parameter is not in a model with a likelihood, and, therefore, cannot be gradient checked!")
+        raise HierarchyError(
+            "This parameter is not in a model with a likelihood, and, therefore, cannot be gradient checked!"
+        )

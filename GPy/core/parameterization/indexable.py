@@ -1,4 +1,4 @@
-#===============================================================================
+# ===============================================================================
 # Copyright (c) 2015, Max Zwiessele
 # All rights reserved.
 #
@@ -26,7 +26,7 @@
 # CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-#===============================================================================
+# ===============================================================================
 import numpy as np
 from .nameable import Nameable
 from .updateable import Updateable
@@ -35,6 +35,7 @@ from operator import delitem
 from functools import reduce
 from collections import OrderedDict
 import logging
+
 
 class Indexable(Nameable, Updateable):
     """
@@ -48,8 +49,9 @@ class Indexable(Nameable, Updateable):
 
     :func:`constrain()` and :func:`unconstrain()` are main methods here
     """
+
     def __init__(self, name, default_constraint=None, *a, **kw):
-        super(Indexable, self).__init__(name=name, *a, **kw)
+        super(Indexable, self).__init__(*a, name=name, **kw)
         self._index_operations = OrderedDict()
 
     def __setstate__(self, state):
@@ -59,6 +61,7 @@ class Indexable(Nameable, Updateable):
             self._index_operations = OrderedDict()
             from .index_operations import ParameterIndexOperations, ParameterIndexOperationsView
             from .param import Param
+
             if isinstance(self, Param):
                 state = state[1]
             for name, io in state.iteritems():
@@ -67,15 +70,15 @@ class Indexable(Nameable, Updateable):
         for name in self._index_operations:
             self._add_io(name, self._index_operations[name])
 
-    #@property
-    #def _index_operations(self):
+    # @property
+    # def _index_operations(self):
     #    try:
     #        return self._index_operations_dict
     #    except AttributeError:
     #        self._index_operations_dict = OrderedDict()
     #    return self._index_operations_dict
-    #@_index_operations.setter
-    #def _index_operations(self, io):
+    # @_index_operations.setter
+    # def _index_operations(self, io):
     #    self._index_operations_dict = io
 
     def add_index_operation(self, name, operations):
@@ -87,25 +90,25 @@ class Indexable(Nameable, Updateable):
         if name not in self._index_operations:
             self._add_io(name, operations)
         else:
-            raise AttributeError("An index operation with the name {} was already taken".format(name))
+            raise AttributeError(f"An index operation with the name {name} was already taken")
 
     def _add_io(self, name, operations):
         self._index_operations[name] = operations
+
         def do_raise(self, x):
             self._index_operations.__setitem__(name, x)
             self._connect_fixes()
             self._notify_parent_change()
-            #raise AttributeError("Cannot set {name} directly, use the appropriate methods to set new {name}".format(name=name))
+            # raise AttributeError("Cannot set {name} directly, use the appropriate methods to set new {name}".format(name=name))
 
-        setattr(Indexable, name, property(fget=lambda self: self._index_operations[name],
-                                     fset=do_raise))
+        setattr(Indexable, name, property(fget=lambda self: self._index_operations[name], fset=do_raise))
 
     def remove_index_operation(self, name):
         if name in self._index_operations:
             delitem(self._index_operations, name)
-            #delattr(self, name)
+            # delattr(self, name)
         else:
-            raise AttributeError("No index operation with the name {}".format(name))
+            raise AttributeError(f"No index operation with the name {name}")
 
     def _disconnect_parent(self, *args, **kw):
         """
@@ -117,16 +120,16 @@ class Indexable(Nameable, Updateable):
             iop.clear()
             self.remove_index_operation(name)
             self.add_index_operation(name, iopc)
-        #self.constraints.clear()
-        #self.constraints = constr
+        # self.constraints.clear()
+        # self.constraints = constr
         self._parent_ = None
         self._parent_index_ = None
         self._connect_fixes()
         self._notify_parent_change()
 
-    #===========================================================================
+    # ===========================================================================
     # Indexable
-    #===========================================================================
+    # ===========================================================================
     def _offset_for(self, param):
         """
         Return the offset of the param inside this parameterized object.
@@ -136,7 +139,7 @@ class Indexable(Nameable, Updateable):
         if param.has_parent():
             p = param._parent_._get_original(param)
             if p in self.parameters:
-                return reduce(lambda a,b: a + b.size, self.parameters[:p._parent_index_], 0)
+                return reduce(lambda a, b: a + b.size, self.parameters[: p._parent_index_], 0)
             return self._offset_for(param._parent_) + param._parent_._offset_for(param)
         return 0
 
@@ -157,6 +160,7 @@ class Indexable(Nameable, Updateable):
         as it uses the fixes to do its work
         """
         from .param import ParamConcatenation
+
         if isinstance(param, ParamConcatenation):
             return np.hstack([self._raveled_index_for(p) for p in param.params])
         return param._raveled_index() + self._offset_for(param)
@@ -178,7 +182,7 @@ class Indexable(Nameable, Updateable):
         if self._has_fixes():
             fixes = self._fixes_
             ### Transformed indices, handling the offsets of previous fixes
-            transformed = (np.r_[:self.size] - (~fixes).cumsum())
+            transformed = np.r_[: self.size] - (~fixes).cumsum()
             return transformed[ravi[fixes[ravi]]]
         else:
             return ravi
@@ -195,27 +199,26 @@ class Indexable(Nameable, Updateable):
         Flattened array of ints, specifying the index of this object.
         This has to account for shaped parameters!
         """
-        return np.r_[:self.size]
+        return np.r_[: self.size]
+
     ######
 
-
-#===========================================================================
-# Tie parameters together
-# TODO: create own class for tieing and remapping
-#===========================================================================
-#     def _has_ties(self):
-#         if self._highest_parent_.tie.tied_param is None:
-#             return False
-#         if self.has_parent():
-#             return self._highest_parent_.tie.label_buf[self._highest_parent_._raveled_index_for(self)].sum()>0
-#         return True
-#
-#     def tie_together(self):
-#         self._highest_parent_.tie.add_tied_parameter(self)
-#         self._highest_parent_._set_fixed(self,self._raveled_index())
-#         self._trigger_params_changed()
-#===============================================================================
-
+    # ===========================================================================
+    # Tie parameters together
+    # TODO: create own class for tieing and remapping
+    # ===========================================================================
+    #     def _has_ties(self):
+    #         if self._highest_parent_.tie.tied_param is None:
+    #             return False
+    #         if self.has_parent():
+    #             return self._highest_parent_.tie.label_buf[self._highest_parent_._raveled_index_for(self)].sum()>0
+    #         return True
+    #
+    #     def tie_together(self):
+    #         self._highest_parent_.tie.add_tied_parameter(self)
+    #         self._highest_parent_._set_fixed(self,self._raveled_index())
+    #         self._trigger_params_changed()
+    # ===============================================================================
 
     def _parent_changed(self, parent):
         """
@@ -226,14 +229,17 @@ class Indexable(Nameable, Updateable):
         constraining is automized for the parent.
         """
         from .index_operations import ParameterIndexOperationsView
-        #if getattr(self, "_in_init_"):
-            #import ipdb;ipdb.set_trace()
-            #self.constraints.update(param.constraints, start)
-            #self.priors.update(param.priors, start)
+
+        # if getattr(self, "_in_init_"):
+        # import ipdb;ipdb.set_trace()
+        # self.constraints.update(param.constraints, start)
+        # self.priors.update(param.priors, start)
         offset = parent._offset_for(self)
-        for name, iop in list(self._index_operations.items()):
+        for name, _iop in list(self._index_operations.items()):
             self.remove_index_operation(name)
-            self.add_index_operation(name, ParameterIndexOperationsView(parent._index_operations[name], offset, self.size))
+            self.add_index_operation(
+                name, ParameterIndexOperationsView(parent._index_operations[name], offset, self.size)
+            )
         self._fixes_ = None
         for p in self.parameters:
             p._parent_changed(parent)
@@ -248,7 +254,7 @@ class Indexable(Nameable, Updateable):
         """
         if warning and reconstrained.size > 0:
             # TODO: figure out which parameters have changed and only print those
-            logging.getLogger(self.name).warning("reconstraining parameters {}".format(self.hierarchy_name() or self.name))
+            logging.getLogger(self.name).warning(f"reconstraining parameters {self.hierarchy_name() or self.name}")
         index = self._raveled_index()
         which.add(what, index)
         return index

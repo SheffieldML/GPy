@@ -410,7 +410,9 @@ class Model(Parameterized):
         if not self._model_initialized_:
             import warnings
 
-            warnings.warn("This model has not been initialized, try model.inititialize_model()", RuntimeWarning)
+            warnings.warn(
+                "This model has not been initialized, try model.inititialize_model()", RuntimeWarning, stacklevel=2
+            )
             return False
 
         x = self.optimizer_array.copy()
@@ -447,7 +449,7 @@ class Model(Parameterized):
             try:
                 names = self.parameter_names_flat()
             except NotImplementedError:
-                names = ["Variable %i" % i for i in range(len(x))]
+                names = [f"Variable {i}" for i in range(len(x))]
             header = ["Name", "Ratio", "Difference", "Analytical", "Numerical", "dF_ratio"]
             max_names = max([len(names[i]) for i in range(len(names))] + [len(header[0])])
             float_len = 10
@@ -490,19 +492,19 @@ class Model(Parameterized):
                 difference = np.abs(numerical_gradient - gradient[xind])
 
                 if (np.abs(1.0 - ratio) < tolerance) or np.abs(difference) < tolerance:
-                    formatted_name = "\033[92m {0} \033[0m".format(names[xind])
+                    formatted_name = f"\033[92m {names[xind]} \033[0m"
                     ret &= True
                 else:  # pragma: no cover
-                    formatted_name = "\033[91m {0} \033[0m".format(names[xind])
+                    formatted_name = f"\033[91m {names[xind]} \033[0m"
                     ret &= False
                 if df_unstable:  # pragma: no cover
-                    formatted_name = "\033[94m {0} \033[0m".format(names[xind])
+                    formatted_name = f"\033[94m {names[xind]} \033[0m"
 
-                r = "%.6f" % ratio
-                d = "%.6f" % difference
-                g = "%.6f" % gradient[xind]
-                ng = "%.6f" % numerical_gradient
-                df = "%1.e" % df_ratio
+                r = f"{float(ratio):.6f}"
+                d = f"{float(difference):.6f}"
+                g = f"{float(gradient[xind]):.6f}"
+                ng = f"{float(numerical_gradient):.6f}"
+                df = f"{float(df_ratio):.0e}"
                 grad_string = "{0:<{c0}}|{1:^{c1}}|{2:^{c2}}|{3:^{c3}}|{4:^{c4}}|{5:^{c5}}".format(
                     formatted_name,
                     r,
@@ -526,10 +528,10 @@ class Model(Parameterized):
         """Representation of the model in html for notebook display."""
         model_details = [
             ["<b>Model</b>", self.name + "<br>"],
-            ["<b>Objective</b>", "{}<br>".format(float(self.objective_function()))],
-            ["<b>Number of Parameters</b>", "{}<br>".format(self.size)],
-            ["<b>Number of Optimization Parameters</b>", "{}<br>".format(self._size_transformed())],
-            ["<b>Updates</b>", "{}<br>".format(self._update_on)],
+            ["<b>Objective</b>", f"{float(self.objective_function())}<br>"],
+            ["<b>Number of Parameters</b>", f"{self.size}<br>"],
+            ["<b>Number of Optimization Parameters</b>", f"{self._size_transformed()}<br>"],
+            ["<b>Updates</b>", f"{self._update_on}<br>"],
         ]
         to_print = (
             [
@@ -542,7 +544,7 @@ class Model(Parameterized):
 </style>\n"""
             ]
             + ["<p class=pd>"]
-            + ["{}: {}".format(name, detail) for name, detail in model_details]
+            + [f"{name}: {detail}" for name, detail in model_details]
             + ["</p>"]
         )
         to_print.append(super(Model, self)._repr_html_())
@@ -551,16 +553,14 @@ class Model(Parameterized):
     def __str__(self, VT100=True):
         model_details = [
             ["Name", self.name],
-            ["Objective", "{}".format(float(self.objective_function()))],
-            ["Number of Parameters", "{}".format(self.size)],
-            ["Number of Optimization Parameters", "{}".format(self._size_transformed())],
-            ["Updates", "{}".format(self._update_on)],
+            ["Objective", f"{float(self.objective_function())}"],
+            ["Number of Parameters", f"{self.size}"],
+            ["Number of Optimization Parameters", f"{self._size_transformed()}"],
+            ["Updates", f"{self._update_on}"],
         ]
         max_len = max(map(len, model_details))
         to_print = (
-            [""]
-            + ["{0:{l}} : {1}".format(name, detail, l=max_len) for name, detail in model_details]
-            + ["Parameters:"]
+            [""] + ["{0:{l}} : {1}".format(name, detail, l=max_len) for name, detail in model_details] + ["Parameters:"]
         )
         to_print.append(super(Model, self).__str__(VT100=VT100))
         return "\n".join(to_print)

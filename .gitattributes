@@ -1,0 +1,3 @@
+# Prevent git from converting LF to CRLF in protocol-0 (ASCII) pickle fixtures on Windows.
+*.pickle binary
+*.pkl binary

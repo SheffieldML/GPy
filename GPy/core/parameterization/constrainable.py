@@ -1,4 +1,4 @@
-#===============================================================================
+# ===============================================================================
 # Copyright (c) 2015, Max Zwiessele
 # All rights reserved.
 #
@@ -26,29 +26,31 @@
 # CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-#===============================================================================
+# ===============================================================================
 import numpy as np
 from .indexable import Indexable
 from .transformations import Transformation, Logexp, NegativeLogexp, Logistic, __fixed__, FIXED, UNFIXED
+
 
 class Constrainable(Indexable):
     def __init__(self, name, default_constraint=None, *a, **kw):
         super(Constrainable, self).__init__(name=name)
         self._default_constraint_ = default_constraint
         from .index_operations import ParameterIndexOperations
-        self.add_index_operation('constraints', ParameterIndexOperations())
+
+        self.add_index_operation("constraints", ParameterIndexOperations())
         if self._default_constraint_ is not None:
             self.constrain(self._default_constraint_)
 
-#    def __setstate__(self, state):
-#        super(Constrainable, self).__setstate__(state)
-#         #from .index_operations import ParameterIndexOperations
-#         #self.add_index_operation('constraints', ParameterIndexOperations())
-#         #self._index_operations['constraints'] = self.constraints
+    #    def __setstate__(self, state):
+    #        super(Constrainable, self).__setstate__(state)
+    #         #from .index_operations import ParameterIndexOperations
+    #         #self.add_index_operation('constraints', ParameterIndexOperations())
+    #         #self._index_operations['constraints'] = self.constraints
 
-    #===========================================================================
+    # ===========================================================================
     # Fixing Parameters:
-    #===========================================================================
+    # ===========================================================================
     def constrain_fixed(self, value=None, warning=True, trigger_parent=True):
         """
         Constrain this parameter to be fixed to the current value it carries.
@@ -61,11 +63,12 @@ class Constrainable(Indexable):
         if value is not None:
             self[:] = value
 
-        #index = self.unconstrain()
+        # index = self.unconstrain()
         index = self._add_to_index_operations(self.constraints, np.empty(0), __fixed__, warning)
         self._highest_parent_._set_fixed(self, index)
         self.notify_observers(self, None if trigger_parent else -np.inf)
         return index
+
     fix = constrain_fixed
 
     def unconstrain_fixed(self):
@@ -77,9 +80,10 @@ class Constrainable(Indexable):
         """
         unconstrained = self.unconstrain(__fixed__)
         self._highest_parent_._set_unfixed(self, unconstrained)
-        #if self._default_constraint_ is not None:
+        # if self._default_constraint_ is not None:
         #    return self.constrain(self._default_constraint_)
         return unconstrained
+
     unfix = unconstrain_fixed
 
     def _ensure_fixes(self):
@@ -90,18 +94,19 @@ class Constrainable(Indexable):
             self._fixes_ = np.ones(self.size, dtype=bool)
             self._fixes_[self.constraints[__fixed__]] = FIXED
 
-
     def _set_fixed(self, param, index):
         self._ensure_fixes()
         offset = self._offset_for(param)
-        self._fixes_[index+offset] = FIXED
-        if np.all(self._fixes_): self._fixes_ = None  # ==UNFIXED
+        self._fixes_[index + offset] = FIXED
+        if np.all(self._fixes_):
+            self._fixes_ = None  # ==UNFIXED
 
     def _set_unfixed(self, param, index):
         self._ensure_fixes()
         offset = self._offset_for(param)
-        self._fixes_[index+offset] = UNFIXED
-        if np.all(self._fixes_): self._fixes_ = None  # ==UNFIXED
+        self._fixes_[index + offset] = UNFIXED
+        if np.all(self._fixes_):
+            self._fixes_ = None  # ==UNFIXED
 
     def _connect_fixes(self):
         fixed_indices = self.constraints[__fixed__]
@@ -113,17 +118,15 @@ class Constrainable(Indexable):
             self._fixes_ = None
             del self.constraints[__fixed__]
 
-    #===========================================================================
+    # ===========================================================================
     # Convenience for fixed
-    #===========================================================================
+    # ===========================================================================
     def _has_fixes(self):
         return self.constraints[__fixed__].size != 0
 
     @property
     def is_fixed(self):
-        for p in self.parameters:
-            if not p.is_fixed: return False
-        return True
+        return all(p.is_fixed for p in self.parameters)
 
     def _get_original(self, param):
         # if advanced indexing is activated it happens that the array is a copy
@@ -131,9 +134,10 @@ class Constrainable(Indexable):
         # the copy here
         return self.parameters[param._parent_index_]
 
-        #===========================================================================
+        # ===========================================================================
+
     # Constrain operations -> done
-    #===========================================================================
+    # ===========================================================================
 
     def constrain(self, transform, warning=True, trigger_parent=True):
         """
@@ -149,7 +153,7 @@ class Constrainable(Indexable):
         elif transform == __fixed__:
             return self.fix(warning=warning, trigger_parent=trigger_parent)
         else:
-            raise ValueError('Can only constrain with paramz.transformations.Transformation object')
+            raise ValueError("Can only constrain with paramz.transformations.Transformation object")
         reconstrained = self.unconstrain()
         added = self._add_to_index_operations(self.constraints, reconstrained, transform, warning)
         self.trigger_update(trigger_parent)
@@ -208,4 +212,3 @@ class Constrainable(Indexable):
         Remove (lower, upper) bounded constrain from this parameter/
         """
         self.unconstrain(Logistic(lower, upper))
-

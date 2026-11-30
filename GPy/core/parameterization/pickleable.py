@@ -6,7 +6,7 @@
 # package; ``_paramz/core/pickleable.py`` re-exports this class.
 
 
-class Pickleable(object):
+class Pickleable:
     """
     Make an object pickleable (See python doc 'pickling').
 

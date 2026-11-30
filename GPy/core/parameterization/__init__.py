@@ -42,6 +42,7 @@ def paramz_load(file_or_path):
 
     return load(file_or_path)
 
+
 __all__ = [
     "Param",
     "Parameterized",

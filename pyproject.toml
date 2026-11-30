@@ -156,6 +156,11 @@ select = [
 # Stage 3/4 tests intentionally assert historical ``paramz.*`` alias paths.
 "GPy/testing/test_stage3_caching_obsar.py" = ["TID251"]
 "GPy/testing/test_stage4_paramz_vendor.py" = ["TID251"]
+# CIP-0017 Phase 4f: these tests compare GPy-owned classes with the historical paramz
+# package on purpose, so they import paramz directly.
+"GPy/testing/test_cip0017_phase4f_base_classes.py" = ["TID251"]
+"GPy/testing/test_cip0017_phase4f_obsar.py" = ["TID251"]
+"GPy/testing/test_cip0017_phase4f_transformations.py" = ["TID251"]
 
 [tool.pytest.ini_options]
 # #1210: keep suite readable; silence known third-party noise only.

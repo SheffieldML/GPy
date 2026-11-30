@@ -74,6 +74,74 @@ def _stick():
         importlib.import_module("GPy.examples.stick_explorer_spike")
 
 
+def _param_class():
+    import GPy
+
+    GPy.Param("x", np.ones(2))
+
+
+def _parameterized_class():
+    import GPy
+
+    GPy.Parameterized("p")
+
+
+def _obsar_class():
+    import GPy
+
+    GPy.ObsAr(np.ones(2))
+
+
+def _pickleable_pickle():
+    import io
+    import GPy
+
+    X = np.linspace(0, 1, 5)[:, None]
+    Y = np.sin(X)
+    m = GPy.models.GPRegression(X, Y)
+    m.pickle(io.BytesIO())
+
+
+def _paramz_load():
+    import io
+    import pickle
+    from GPy.core.parameterization import paramz_load
+
+    buf = io.BytesIO(pickle.dumps({"ok": True}))
+    assert paramz_load(buf) == {"ok": True}
+
+
+def _parameterized_save_hdf5():
+    import sys
+    import types
+    import GPy
+
+    class _FakeFile:
+        def __init__(self, filename, mode):
+            pass
+
+        def create_dataset(self, name, shape, dtype):
+            return np.empty(shape, dtype=dtype)
+
+        def close(self):
+            pass
+
+    fake_h5py = types.ModuleType("h5py")
+    fake_h5py.File = _FakeFile
+    prev = sys.modules.get("h5py")
+    sys.modules["h5py"] = fake_h5py
+    try:
+        X = np.linspace(0, 1, 5)[:, None]
+        Y = np.sin(X)
+        m = GPy.models.GPRegression(X, Y)
+        m.save("ignored.h5", ftype="HDF5")
+    finally:
+        if prev is None:
+            sys.modules.pop("h5py", None)
+        else:
+            sys.modules["h5py"] = prev
+
+
 TRIGGERS = {
     "kern-plot": _kern_plot,
     "init-empirical-samples": _init_empirical,
@@ -84,6 +152,12 @@ TRIGGERS = {
     "predict-wishard-embedding": _wishard,
     "visualize-module": _visualize,
     "stick-explorer-spike": _stick,
+    "param-class": _param_class,
+    "parameterized-class": _parameterized_class,
+    "obsar-class": _obsar_class,
+    "pickleable-pickle": _pickleable_pickle,
+    "paramz-load": _paramz_load,
+    "parameterized-save-hdf5": _parameterized_save_hdf5,
 }
 
 
@@ -134,3 +208,56 @@ def test_deprecations_md_matches_registry():
     begin, end = "<!-- BEGIN DEPRECATIONS TABLE -->", "<!-- END DEPRECATIONS TABLE -->"
     table = text.split(begin)[1].split(end)[0].strip()
     assert table == deprecation.render_table()
+
+
+def test_no_transformation_is_registered_as_deprecated():
+    """Transformations are core GPy API, not deprecated (CIP-0017, 2026-11-30)."""
+    transform_names = {
+        "Transformation",
+        "Logexp",
+        "Logistic",
+        "Exponent",
+        "NegativeExponent",
+        "NegativeLogexp",
+        "Square",
+    }
+    for entry in deprecation.REGISTRY.values():
+        for name in transform_names:
+            assert name not in entry.feature, (entry.key, entry.feature)
+
+
+def test_gpy_internal_use_emits_no_paramz_deprecation_warnings():
+    """Constructing and optimising standard GPy models must not emit Phase 5a warnings."""
+    import io
+    import pickle
+    import GPy
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(10, 2))
+    Y = np.sin(X[:, :1]) + 0.1 * rng.normal(size=(10, 1))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", FutureWarning)
+        m = GPy.models.GPRegression(X, Y)
+        m.optimize(max_iters=3)
+        sm = GPy.models.SparseGPRegression(X, Y, num_inducing=4)
+        sm.optimize(max_iters=3)
+        raw = pickle.dumps(m)
+        loaded = GPy.load(io.BytesIO(raw))
+        assert loaded.X.shape == X.shape
+    future_warnings = [w for w in caught if issubclass(w.category, FutureWarning)]
+    assert not future_warnings, [str(w.message) for w in future_warnings]
+
+
+def test_user_parameterized_subclass_warns():
+    """Subclassing GPy.Parameterized outside GPy internals emits FutureWarning."""
+    import GPy
+
+    class UserModel(GPy.Parameterized):
+        pass
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", FutureWarning)
+        UserModel("user")
+    future_warnings = [w for w in caught if issubclass(w.category, FutureWarning)]
+    assert len(future_warnings) == 1
+    assert deprecation.REGISTRY["parameterized-class"].message() in str(future_warnings[0].message)

@@ -12,6 +12,7 @@ filter, so the helper does not keep its own "already warned" state.
 
 from __future__ import annotations
 
+import sys
 import warnings
 from dataclasses import dataclass
 
@@ -76,9 +77,37 @@ _ENTRIES = (
         "vidden.explore (https://github.com/lawrennd/vidden)",
         "Run `panel serve examples/stick.py --show` in that repository.",
     ),
+    Deprecation(
+        "param-class",
+        "GPy.Param",
+        "1.20",
+        None,
+        "GPy2 uses plain arrays in a parameter tree (see CIP-0017).",
+    ),
+    Deprecation(
+        "parameterized-class",
+        "GPy.Parameterized",
+        "1.20",
+        None,
+        "GPy2 uses functional parameter trees rather than mutable Parameterized subclasses (see CIP-0017).",
+    ),
+    Deprecation("obsar-class", "GPy.ObsAr", "1.20", "numpy.ndarray"),
+    Deprecation("pickleable-pickle", "Pickleable.pickle", "1.20", "Model.save_model"),
+    Deprecation("paramz-load", "GPy.core.parameterization.paramz_load", "1.20", "GPy.load"),
+    Deprecation(
+        "parameterized-save-hdf5",
+        "Parameterized.save",
+        "1.20",
+        "Model.save_model",
+        "The HDF5 stub only saves raw parameter arrays, not constraints, priors or ties.",
+    ),
 )
 
 REGISTRY: dict[str, Deprecation] = {entry.key: entry for entry in _ENTRIES}
+
+
+def _is_gpy_internal_module(module_name: str) -> bool:
+    return module_name == "GPy" or (module_name.startswith("GPy.") and not module_name.startswith("GPy.testing"))
 
 
 def warn_deprecated(key: str, stacklevel: int = 2) -> None:
@@ -88,6 +117,17 @@ def warn_deprecated(key: str, stacklevel: int = 2) -> None:
     warning to the caller of the function that called this helper.
     """
     warnings.warn(REGISTRY[key].message(), FutureWarning, stacklevel=stacklevel + 1)
+
+
+def warn_deprecated_if_external(key: str, stacklevel: int = 2) -> None:
+    """Emit ``FutureWarning`` for ``key`` only when called outside GPy internals."""
+    try:
+        frame = sys._getframe(stacklevel)
+    except ValueError:
+        return
+    if _is_gpy_internal_module(frame.f_globals.get("__name__", "")):
+        return
+    warn_deprecated(key, stacklevel=stacklevel + 1)
 
 
 def render_table() -> str:

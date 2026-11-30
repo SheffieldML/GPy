@@ -21,7 +21,13 @@ Rules:
 | `GPy.core.parameterization.priors.gamma_from_EV` | 1.20 | Gamma.from_EV | replaced |
 | `initialize_latent(init='empirical_samples')` | 1.20 | 'random' | replaced |
 | `Kern.plot` | 1.20 | Kern.plot_covariance | replaced |
+| `GPy.ObsAr` | 1.20 | numpy.ndarray | replaced |
+| `GPy.Param` | 1.20 | - | not carried |
 | `GPy.util.misc.param_to_array` | 1.20 | param.values | replaced |
+| `GPy.Parameterized` | 1.20 | - | not carried |
+| `Parameterized.save` | 1.20 | Model.save_model | replaced |
+| `GPy.core.parameterization.paramz_load` | 1.20 | GPy.load | replaced |
+| `Pickleable.pickle` | 1.20 | Model.save_model | replaced |
 | `GP.predict_wishard_embedding` | 1.20 | GP.predict_wishart_embedding | replaced |
 | `opt_SCG(max_f_eval=...)` | 1.20 | max_iters | replaced |
 | `GPy.examples.stick_explorer_spike` | 1.20 | vidden.explore (https://github.com/lawrennd/vidden) | replaced |

@@ -31,7 +31,16 @@ from .observable_array import ObsAr
 
 # Remaining vendored paramz façade symbols (deprecated in 5a, removed in 5b).
 from paramz import Model as ParamzModel
-from paramz import load as paramz_load
+
+
+def paramz_load(file_or_path):
+    """Deprecated compatibility wrapper for loading pickled models; use :func:`GPy.load`."""
+    from ...util.deprecation import warn_deprecated
+
+    warn_deprecated("paramz-load")
+    from .pickleable import load
+
+    return load(file_or_path)
 
 __all__ = [
     "Param",

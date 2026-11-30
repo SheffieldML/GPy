@@ -28,6 +28,9 @@ class Pickleable(object):
                   it properly.
         :param protocol: pickling protocol to use, python-pickle for details.
         """
+        from ...util.deprecation import warn_deprecated_if_external
+
+        warn_deprecated_if_external("pickleable-pickle")
         import pickle
 
         if isinstance(f, str):

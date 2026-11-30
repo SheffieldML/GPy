@@ -34,6 +34,10 @@ class ObsAr(np.ndarray, Pickleable, Observable):
     __array_priority__ = -1  # Never give back ObsAr
 
     def __new__(cls, input_array, *a, **kw):
+        if cls is ObsAr:
+            from ...util.deprecation import warn_deprecated_if_external
+
+            warn_deprecated_if_external("obsar-class")
         # always make a copy of input parameters, as we need it to be in C order:
         if not isinstance(input_array, ObsAr):
             try:

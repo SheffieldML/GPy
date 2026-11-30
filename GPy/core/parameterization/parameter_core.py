@@ -591,6 +591,9 @@ class Parameterizable(OptimizationHandlable):
 
         This is less then optimal, we are working on a better solution to that.
         """
+        from ...util.deprecation import warn_deprecated_if_external
+
+        warn_deprecated_if_external("parameterized-save-hdf5")
         from .param import Param
 
         def gather_params(self, plist):

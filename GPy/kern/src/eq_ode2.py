@@ -100,61 +100,69 @@ class EQ_ODE2(Kern):
 
     @Cache_this(limit=3)
     def K(self, X, X2=None):
-        # This way is not working, indexes are lost after using k._slice_X
-        # index = np.asarray(X, dtype=int)
-        # index = index.reshape(index.size,)
         if hasattr(X, "values"):
             X = X.values
-        index = np.int_(np.round(X[:, 1]))
-        index = index.reshape(
-            index.size,
-        )
-        X_flag = index[0] >= self.output_dim
+        index = np.int_(np.round(X[:, 1])).reshape(-1)
+        is_lat1 = index >= self.output_dim
+
         if X2 is None:
-            if X_flag:
-                # Calculate covariance function for the latent functions
-                index -= self.output_dim
-                return self._Kuu(X, index)
-            else:  # Kff full
-                raise NotImplementedError
-        else:
-            # This way is not working, indexes are lost after using k._slice_X
-            # index2 = np.asarray(X2, dtype=int)
-            # index2 = index2.reshape(index2.size,)
-            if hasattr(X2, "values"):
-                X2 = X2.values
-            index2 = np.int_(np.round(X2[:, 1]))
-            index2 = index2.reshape(
-                index2.size,
+            if np.all(is_lat1):
+                return self._Kuu(X, index - self.output_dim)
+            if not np.any(is_lat1):
+                return self._Kff(X, index)
+            K = np.zeros((X.shape[0], X.shape[0]), dtype=float)
+            out1 = np.where(~is_lat1)[0]
+            lat1 = np.where(is_lat1)[0]
+            K[np.ix_(out1, out1)] = self._Kff(X[out1], index[out1])
+            K[np.ix_(lat1, lat1)] = self._Kuu(X[lat1], index[lat1] - self.output_dim)
+            Kfu = self._Kfu(X[out1], index[out1], X[lat1], index[lat1] - self.output_dim)
+            K[np.ix_(out1, lat1)] = Kfu
+            K[np.ix_(lat1, out1)] = Kfu.T
+            return K
+
+        if hasattr(X2, "values"):
+            X2 = X2.values
+        index2 = np.int_(np.round(X2[:, 1])).reshape(-1)
+        is_lat2 = index2 >= self.output_dim
+
+        if not np.any(is_lat1) and not np.any(is_lat2):
+            return self._Kff(X, index, X2, index2)
+        if not np.any(is_lat1) and np.all(is_lat2):
+            return self._Kfu(X, index, X2, index2 - self.output_dim)
+        if np.all(is_lat1) and not np.any(is_lat2):
+            return self._Kfu(X2, index2, X, index - self.output_dim).T
+        if np.all(is_lat1) and np.all(is_lat2):
+            return self._Kusu(X, index - self.output_dim, X2, index2 - self.output_dim)
+
+        K = np.zeros((X.shape[0], X2.shape[0]), dtype=float)
+        out1, lat1 = np.where(~is_lat1)[0], np.where(is_lat1)[0]
+        out2, lat2 = np.where(~is_lat2)[0], np.where(is_lat2)[0]
+        if out1.size and out2.size:
+            K[np.ix_(out1, out2)] = self._Kff(X[out1], index[out1], X2[out2], index2[out2])
+        if out1.size and lat2.size:
+            K[np.ix_(out1, lat2)] = self._Kfu(X[out1], index[out1], X2[lat2], index2[lat2] - self.output_dim)
+        if lat1.size and out2.size:
+            K[np.ix_(lat1, out2)] = self._Kfu(X2[out2], index2[out2], X[lat1], index[lat1] - self.output_dim).T
+        if lat1.size and lat2.size:
+            K[np.ix_(lat1, lat2)] = self._Kusu(
+                X[lat1], index[lat1] - self.output_dim, X2[lat2], index2[lat2] - self.output_dim
             )
-            X2_flag = index2[0] >= self.output_dim
-            # Calculate cross-covariance function
-            if not X_flag and X2_flag:
-                index2 -= self.output_dim
-                return self._Kfu(X, index, X2, index2)  # Kfu
-            elif X_flag and not X2_flag:
-                index -= self.output_dim
-                return self._Kfu(X2, index2, X, index).T  # Kuf
-            elif X_flag and X2_flag:
-                index -= self.output_dim
-                index2 -= self.output_dim
-                return self._Kusu(X, index, X2, index2)  # Ku_s u
-            else:
-                raise NotImplementedError  # Kf_s f
+        return K
 
     # Calculate the covariance function for diag(Kff(X,X))
     def Kdiag(self, X):
-        index = np.int_(np.round(X[:, 1].values)) if hasattr(X, "values") else np.int_(np.round(X[:, 1]))
-        index = index.reshape(
-            index.size,
-        )
-        X_flag = index[0] >= self.output_dim
-
-        if X_flag:  # Kuudiag
-            return np.ones(X[:, 0].shape)
-        else:  # Kffdiag
-            kdiag = self._Kdiag(X)
-            return np.sum(kdiag, axis=1)
+        if hasattr(X, "values"):
+            X = X.values
+        index = np.int_(np.round(X[:, 1])).reshape(-1)
+        is_lat = index >= self.output_dim
+        if np.all(is_lat):
+            return np.ones(X.shape[0])
+        if not np.any(is_lat):
+            return np.sum(self._Kdiag(X), axis=1)
+        kdiag = np.ones(X.shape[0], dtype=float)
+        out_i = np.where(~is_lat)[0]
+        kdiag[out_i] = np.sum(self._Kdiag(X[out_i]), axis=1)
+        return kdiag
 
     # Calculate the covariance function for diag(Kff(X,X))
     _CRITICAL_RTOL = 1e-4
@@ -385,130 +393,316 @@ class EQ_ODE2(Kern):
             kdiag[ind2t] = K011[ind] * upm + K012[ind] * upmc + (c0[ind] * ec) * upv + (c0[ind] * ec2) * upvc
         return kdiag
 
+    def _Kff(self, X, index, X2=None, index2=None):
+        """Full output-to-output covariance matrix K_ff(X, X2)."""
+        sym = X2 is None
+        if sym:
+            X2 = X
+            index2 = index
+        t1_all = X[:, 0]
+        t2_all = X2[:, 0]
+        K = np.zeros((X.shape[0], X2.shape[0]), dtype=float)
+        C_vals = self.C.values
+        B_vals = self.B.values
+        W_vals = self.W.values
+        lq_vals = self.lengthscale.values
+
+        uniq1 = np.unique(index)
+        uniq2 = uniq1 if sym else np.unique(index2)
+        pos1 = {int(d): np.where(index == d)[0] for d in uniq1}
+        pos2 = pos1 if sym else {int(d): np.where(index2 == d)[0] for d in uniq2}
+
+        for d1 in uniq1:
+            d1 = int(d1)
+            i1 = pos1[d1]
+            t1 = t1_all[i1]
+            C1 = float(C_vals[d1])
+            B1 = float(B_vals[d1])
+            for d2 in uniq2:
+                d2 = int(d2)
+                if sym and d2 < d1:
+                    continue
+                i2 = pos2[d2]
+                t2 = t2_all[i2]
+                C2 = float(C_vals[d2])
+                B2 = float(B_vals[d2])
+                block = np.zeros((i1.size, i2.size), dtype=float)
+                for q in range(self.rank):
+                    w12 = float(W_vals[d1, q]) * float(W_vals[d2, q])
+                    if w12 == 0.0:
+                        continue
+                    lq = float(lq_vals[q])
+                    block += w12 * _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq)
+                K[np.ix_(i1, i2)] = block
+                if sym and d2 > d1:
+                    K[np.ix_(i2, i1)] = block.T
+        return K
+
+    def _accumulate_kff_gradients(self, dL_dK, X, index, X2, index2):
+        """Accumulate gradients into C, B, W, and lengthscale from an output-output block."""
+        t1_all = X[:, 0]
+        t2_all = X2[:, 0]
+        C_vals = self.C.values
+        B_vals = self.B.values
+        W_vals = self.W.values
+        lq_vals = self.lengthscale.values
+
+        uniq1 = np.unique(index)
+        uniq2 = np.unique(index2)
+        pos1 = {int(d): np.where(index == d)[0] for d in uniq1}
+        pos2 = {int(d): np.where(index2 == d)[0] for d in uniq2}
+
+        for d1 in uniq1:
+            d1 = int(d1)
+            i1 = pos1[d1]
+            t1 = t1_all[i1]
+            C1 = float(C_vals[d1])
+            B1 = float(B_vals[d1])
+            hC1 = min(1e-6, 0.25 * abs(C1)) if C1 != 0.0 else 1e-6
+            hB1 = min(1e-6, 0.25 * abs(B1)) if B1 != 0.0 else 1e-6
+            for d2 in uniq2:
+                d2 = int(d2)
+                i2 = pos2[d2]
+                t2 = t2_all[i2]
+                C2 = float(C_vals[d2])
+                B2 = float(B_vals[d2])
+                hC2 = min(1e-6, 0.25 * abs(C2)) if C2 != 0.0 else 1e-6
+                hB2 = min(1e-6, 0.25 * abs(B2)) if B2 != 0.0 else 1e-6
+                G = dL_dK[np.ix_(i1, i2)]
+                for q in range(self.rank):
+                    lq = float(lq_vals[q])
+                    w1 = float(W_vals[d1, q])
+                    w2 = float(W_vals[d2, q])
+                    P = _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq)
+                    s_GP = float(np.sum(G * P))
+                    self.W.gradient[d1, q] += w2 * s_GP
+                    self.W.gradient[d2, q] += w1 * s_GP
+                    pref = w1 * w2
+                    if pref == 0.0:
+                        continue
+                    hl = min(1e-6, 0.25 * abs(lq)) if lq != 0.0 else 1e-6
+                    dP_dl = (
+                        _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq + hl)
+                        - _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq - hl)
+                    ) / (2.0 * hl)
+                    self.lengthscale.gradient[q] += pref * float(np.sum(G * dP_dl))
+
+                    dP_dC1 = (
+                        _lfm_kff_pair(t1, t2, C1 + hC1, B1, C2, B2, lq)
+                        - _lfm_kff_pair(t1, t2, C1 - hC1, B1, C2, B2, lq)
+                    ) / (2.0 * hC1)
+                    dP_dB1 = (
+                        _lfm_kff_pair(t1, t2, C1, B1 + hB1, C2, B2, lq)
+                        - _lfm_kff_pair(t1, t2, C1, B1 - hB1, C2, B2, lq)
+                    ) / (2.0 * hB1)
+                    self.C.gradient[d1] += pref * float(np.sum(G * dP_dC1))
+                    self.B.gradient[d1] += pref * float(np.sum(G * dP_dB1))
+
+                    dP_dC2 = (
+                        _lfm_kff_pair(t1, t2, C1, B1, C2 + hC2, B2, lq)
+                        - _lfm_kff_pair(t1, t2, C1, B1, C2 - hC2, B2, lq)
+                    ) / (2.0 * hC2)
+                    dP_dB2 = (
+                        _lfm_kff_pair(t1, t2, C1, B1, C2, B2 + hB2, lq)
+                        - _lfm_kff_pair(t1, t2, C1, B1, C2, B2 - hB2, lq)
+                    ) / (2.0 * hB2)
+                    self.C.gradient[d2] += pref * float(np.sum(G * dP_dC2))
+                    self.B.gradient[d2] += pref * float(np.sum(G * dP_dB2))
+
+    def _accumulate_kfu_gradients(self, dL_dK, X_out, idx_out, X_lat, idx_lat):
+        """Accumulate gradients from a K_fu(X_out, X_lat) block."""
+        glq, gSdq, gB, gC = self._gkfu(X_out, idx_out, X_lat, idx_lat)
+        tmp = dL_dK * glq
+        for q in np.unique(idx_lat):
+            ind = np.where(idx_lat == q)[0]
+            self.lengthscale.gradient[q] += tmp[:, ind].sum()
+        tmpB = dL_dK * gB
+        tmpC = dL_dK * gC
+        tmpW = dL_dK * gSdq
+        for d in np.unique(idx_out):
+            ind = np.where(idx_out == d)[0]
+            self.B.gradient[d] += tmpB[ind, :].sum()
+            self.C.gradient[d] += tmpC[ind, :].sum()
+            for q in np.unique(idx_lat):
+                ind2 = np.where(idx_lat == q)[0]
+                self.W.gradient[d, q] += tmpW[np.ix_(ind, ind2)].sum()
+
+    def _accumulate_kuu_gradients(self, dL_dK, X_lat, idx_lat, X_lat2=None, idx_lat2=None):
+        """Accumulate lengthscale gradients from a latent-latent K_uu / K_usu block."""
+        if X_lat2 is None:
+            tmp = dL_dK * self._gkuu_lq(X_lat, idx_lat)
+            for q in np.unique(idx_lat):
+                ind = np.where(idx_lat == q)[0]
+                self.lengthscale.gradient[q] += tmp[np.ix_(ind, ind)].sum()
+        else:
+            t1 = X_lat[:, 0:1]
+            t2 = X_lat2[:, 0:1]
+            lq = self.lengthscale.values
+            for q in np.unique(idx_lat):
+                ind1 = np.where(idx_lat == q)[0]
+                ind2 = np.where(idx_lat2 == q)[0]
+                if ind2.size == 0:
+                    continue
+                diff2 = (t1[ind1] - t2[ind2].T) ** 2
+                inv_l2 = 1.0 / (lq[q] * lq[q])
+                g_lq = (2.0 * diff2 * inv_l2 / lq[q]) * np.exp(-diff2 * inv_l2)
+                self.lengthscale.gradient[q] += float(np.sum(dL_dK[np.ix_(ind1, ind2)] * g_lq))
+
     def update_gradients_full(self, dL_dK, X, X2=None):
-        # index = np.asarray(X, dtype=int)
-        # index = index.reshape(index.size,)
         if hasattr(X, "values"):
             X = X.values
         self.B.gradient = np.zeros(self.B.shape)
         self.C.gradient = np.zeros(self.C.shape)
         self.W.gradient = np.zeros(self.W.shape)
         self.lengthscale.gradient = np.zeros(self.lengthscale.shape)
-        index = np.int_(X[:, 1])
-        index = index.reshape(
-            index.size,
-        )
-        X_flag = index[0] >= self.output_dim
+        index = np.int_(np.round(X[:, 1])).reshape(-1)
+        is_lat1 = index >= self.output_dim
+
         if X2 is None:
-            if X_flag:  # Kuu or Kmm
-                index -= self.output_dim
-                tmp = dL_dK * self._gkuu_lq(X, index)
-                for q in np.unique(index):
-                    ind = np.where(index == q)
-                    self.lengthscale.gradient[q] = tmp[np.ix_(ind[0], ind[0])].sum()
-            else:
-                raise NotImplementedError
-        else:  # Kfu or Knm
-            # index2 = np.asarray(X2, dtype=int)
-            # index2 = index2.reshape(index2.size,)
+            if np.all(is_lat1):
+                self._accumulate_kuu_gradients(dL_dK, X, index - self.output_dim)
+                return
+            if not np.any(is_lat1):
+                self._accumulate_kff_gradients(dL_dK, X, index, X, index)
+                return
+            X2 = X
+            index2 = index
+            is_lat2 = is_lat1
+            same_X = True
+        else:
             if hasattr(X2, "values"):
                 X2 = X2.values
-            index2 = np.int_(X2[:, 1])
-            index2 = index2.reshape(
-                index2.size,
+            index2 = np.int_(np.round(X2[:, 1])).reshape(-1)
+            is_lat2 = index2 >= self.output_dim
+            same_X = False
+
+        out1, lat1 = np.where(~is_lat1)[0], np.where(is_lat1)[0]
+        out2, lat2 = np.where(~is_lat2)[0], np.where(is_lat2)[0]
+        if out1.size and out2.size:
+            self._accumulate_kff_gradients(
+                dL_dK[np.ix_(out1, out2)], X[out1], index[out1], X2[out2], index2[out2]
             )
-            X2_flag = index2[0] >= self.output_dim
-            if not X_flag and X2_flag:
-                index2 -= self.output_dim
+        if out1.size and lat2.size:
+            self._accumulate_kfu_gradients(
+                dL_dK[np.ix_(out1, lat2)], X[out1], index[out1], X2[lat2], index2[lat2] - self.output_dim
+            )
+        if lat1.size and out2.size:
+            self._accumulate_kfu_gradients(
+                dL_dK[np.ix_(lat1, out2)].T, X2[out2], index2[out2], X[lat1], index[lat1] - self.output_dim
+            )
+        if lat1.size and lat2.size:
+            if same_X:
+                self._accumulate_kuu_gradients(dL_dK[np.ix_(lat1, lat1)], X[lat1], index[lat1] - self.output_dim)
             else:
-                dL_dK = dL_dK.T  # so we obtaing dL_Kfu
-                indtemp = index - self.output_dim
-                Xtemp = X
-                X = X2
-                X2 = Xtemp
-                index = index2
-                index2 = indtemp
-            glq, gSdq, gB, gC = self._gkfu(X, index, X2, index2)
-            tmp = dL_dK * glq
-            for q in np.unique(index2):
-                ind = np.where(index2 == q)
-                self.lengthscale.gradient[q] = tmp[:, ind].sum()
-            tmpB = dL_dK * gB
-            tmpC = dL_dK * gC
-            tmp = dL_dK * gSdq
-            for d in np.unique(index):
-                ind = np.where(index == d)
-                self.B.gradient[d] = tmpB[ind, :].sum()
-                self.C.gradient[d] = tmpC[ind, :].sum()
-                for q in np.unique(index2):
-                    ind2 = np.where(index2 == q)
-                    self.W.gradient[d, q] = tmp[np.ix_(ind[0], ind2[0])].sum()
+                self._accumulate_kuu_gradients(
+                    dL_dK[np.ix_(lat1, lat2)],
+                    X[lat1],
+                    index[lat1] - self.output_dim,
+                    X2[lat2],
+                    index2[lat2] - self.output_dim,
+                )
 
     def update_gradients_diag(self, dL_dKdiag, X):
-        # index = np.asarray(X, dtype=int)
-        # index = index.reshape(index.size,)
         if hasattr(X, "values"):
             X = X.values
         self.B.gradient = np.zeros(self.B.shape)
         self.C.gradient = np.zeros(self.C.shape)
         self.W.gradient = np.zeros(self.W.shape)
         self.lengthscale.gradient = np.zeros(self.lengthscale.shape)
-        index = np.int_(X[:, 1])
-        index = index.reshape(
-            index.size,
-        )
-
-        glq, gS, gB, gC = self._gkdiag(X, index)
-        if dL_dKdiag.size == X.shape[0]:
-            dL_dKdiag = np.reshape(dL_dKdiag, (index.size, 1))
-        tmp = dL_dKdiag * glq
-        self.lengthscale.gradient = tmp.sum(0)
-        tmpB = dL_dKdiag * gB
-        tmpC = dL_dKdiag * gC
-        tmp = dL_dKdiag * gS
-        for d in np.unique(index):
-            ind = np.where(index == d)
+        index = np.int_(np.round(X[:, 1])).reshape(-1)
+        out_i = np.where(index < self.output_dim)[0]
+        if out_i.size == 0:
+            return
+        X_out = X[out_i]
+        idx_out = index[out_i]
+        glq, gS, gB, gC = self._gkdiag(X_out, idx_out)
+        dL_out = np.asarray(dL_dKdiag).reshape(-1)[out_i, None]
+        self.lengthscale.gradient = (dL_out * glq).sum(0)
+        tmpB = dL_out * gB
+        tmpC = dL_out * gC
+        tmpW = dL_out * gS
+        for d in np.unique(idx_out):
+            ind = np.where(idx_out == d)[0]
             self.B.gradient[d] = tmpB[ind, :].sum()
             self.C.gradient[d] = tmpC[ind, :].sum()
-            self.W.gradient[d, :] = tmp[ind].sum(0)
+            self.W.gradient[d, :] = tmpW[ind].sum(0)
+
+    def _kff_dt1(self, t1, d1, t2, d2):
+        """Derivative dK_ff((t1, d1), (t2, d2)) / dt1 of shape (len(t1), len(t2))."""
+        C1 = float(self.C.values[d1])
+        B1 = float(self.B.values[d1])
+        C2 = float(self.C.values[d2])
+        B2 = float(self.B.values[d2])
+        W_vals = self.W.values
+        lq_vals = self.lengthscale.values
+        h = 1e-6
+        t1_arr = np.asarray(t1, dtype=float)
+        t1_plus = t1_arr + h
+        t1_minus = np.maximum(t1_arr - h, 0.0)
+        denom = (t1_plus - t1_minus)[:, None]
+        out = np.zeros((t1_arr.size, len(t2)), dtype=float)
+        for q in range(self.rank):
+            w12 = float(W_vals[d1, q]) * float(W_vals[d2, q])
+            if w12 == 0.0:
+                continue
+            lq = float(lq_vals[q])
+            P_plus = _lfm_kff_pair(t1_plus, t2, C1, B1, C2, B2, lq)
+            P_minus = _lfm_kff_pair(t1_minus, t2, C1, B1, C2, B2, lq)
+            out += w12 * ((P_plus - P_minus) / denom)
+        out[t1_arr == 0.0, :] = 0.0
+        return out
 
     def gradients_X(self, dL_dK, X, X2=None):
-        # index = np.asarray(X, dtype=int)
-        # index = index.reshape(index.size,)
         if hasattr(X, "values"):
             X = X.values
-        index = np.int_(X[:, 1])
-        index = index.reshape(
-            index.size,
-        )
-        X_flag = index[0] >= self.output_dim
-        # If input_dim == 1, use this
-        # gX = np.zeros((X.shape[0], 1))
-        # Cheat to allow gradient for input_dim==2
+        index = np.int_(np.round(X[:, 1])).reshape(-1)
+        is_lat1 = index >= self.output_dim
         gX = np.zeros(X.shape)
-        if X2 is None:  # Kuu or Kmm
-            if X_flag:
-                index -= self.output_dim
-                gX[:, 0] = 2.0 * (dL_dK * self._gkuu_X(X, index)).sum(0)
+
+        if X2 is None:
+            if np.all(is_lat1):
+                gX[:, 0] = 2.0 * (dL_dK * self._gkuu_X(X, index - self.output_dim)).sum(0)
                 return gX
-            else:
-                raise NotImplementedError
-        else:  # Kuf or Kmn
-            # index2 = np.asarray(X2, dtype=int)
-            # index2 = index2.reshape(index2.size,)
+            if not np.any(is_lat1):
+                t_all = X[:, 0]
+                uniq = np.unique(index)
+                pos = {int(d): np.where(index == d)[0] for d in uniq}
+                G_sym = dL_dK + dL_dK.T
+                for d1 in uniq:
+                    d1 = int(d1)
+                    i1 = pos[d1]
+                    for d2 in uniq:
+                        d2 = int(d2)
+                        i2 = pos[d2]
+                        dK_dt1 = self._kff_dt1(t_all[i1], d1, t_all[i2], d2)
+                        gX[i1, 0] += (G_sym[np.ix_(i1, i2)] * dK_dt1).sum(axis=1)
+                return gX
+            raise NotImplementedError("gradients_X for mixed output/latent X with X2=None is not implemented")
+        else:
             if hasattr(X2, "values"):
                 X2 = X2.values
-            index2 = np.int_(X2[:, 1])
-            index2 = index2.reshape(
-                index2.size,
-            )
-            X2_flag = index2[0] >= self.output_dim
-            if X_flag and not X2_flag:  # gradient of Kuf(Z, X) wrt Z
-                index -= self.output_dim
-                gX[:, 0] = (dL_dK * self._gkfu_z(X2, index2, X, index).T).sum(1)
+            index2 = np.int_(np.round(X2[:, 1])).reshape(-1)
+            is_lat2 = index2 >= self.output_dim
+            if np.all(is_lat1) and not np.any(is_lat2):  # gradient of Kuf(Z, X) wrt Z
+                gX[:, 0] = (dL_dK * self._gkfu_z(X2, index2, X, index - self.output_dim).T).sum(1)
                 return gX
-            else:
-                raise NotImplementedError
+            if not np.any(is_lat1) and not np.any(is_lat2):  # gradient of Kff(X, X2) wrt X
+                t1_all = X[:, 0]
+                t2_all = X2[:, 0]
+                uniq1 = np.unique(index)
+                uniq2 = np.unique(index2)
+                pos1 = {int(d): np.where(index == d)[0] for d in uniq1}
+                pos2 = {int(d): np.where(index2 == d)[0] for d in uniq2}
+                for d1 in uniq1:
+                    d1 = int(d1)
+                    i1 = pos1[d1]
+                    for d2 in uniq2:
+                        d2 = int(d2)
+                        i2 = pos2[d2]
+                        dK_dt1 = self._kff_dt1(t1_all[i1], d1, t2_all[i2], d2)
+                        gX[i1, 0] += (dL_dK[np.ix_(i1, i2)] * dK_dt1).sum(axis=1)
+                return gX
+            raise NotImplementedError
 
     # ---------------------------------------#
     #             Helper functions          #
@@ -1577,3 +1771,143 @@ class EQ_ODE2(Kern):
                 + za2[np.ix_(ind, index2)] * (ezgamct - ezgamt)
             )
         return gz
+
+
+_LFM_CRIT_TOL = 1e-10
+
+
+def _lfm_upsilon1(t, z, gamma, lq):
+    """Complex LFM Upsilon_1(t, z; gamma, lq) evaluated stably via wofz in the upper half-plane."""
+    t_arr, z_arr = np.broadcast_arrays(np.asarray(t, dtype=float), np.asarray(z, dtype=float))
+    nu = 0.5 * gamma * lq
+    u1 = (z_arr - t_arr) / lq + nu
+    u2 = z_arr / lq + nu
+    e1 = np.exp(-((t_arr - z_arr) / lq) ** 2)
+    e2 = np.exp(-(z_arr / lq) ** 2 - gamma * t_arr)
+
+    neg1 = np.real(u1) < 0.0
+    neg2 = np.real(u2) < 0.0
+
+    w1 = wofz(np.where(neg1, -1j * u1, 1j * u1))
+    w2 = wofz(np.where(neg2, -1j * u2, 1j * u2))
+    term1 = np.where(neg1, -e1 * w1, e1 * w1)
+    term2 = np.where(neg2, -e2 * w2, e2 * w2)
+    res = term1 - term2
+
+    diff_sign = neg1 ^ neg2
+    if np.any(diff_sign):
+        extra = 2.0 * np.exp(nu * nu - gamma * (t_arr[diff_sign] - z_arr[diff_sign]))
+        res = res.astype(np.complex128, copy=False)
+        res[diff_sign] += np.where(neg1[diff_sign], extra, -extra)
+    return res
+
+
+def _lfm_dupsilon1_dgamma(t, z, gamma, lq, ups=None):
+    """Derivative d/d(gamma) Upsilon_1(t, z; gamma, lq)."""
+    t_arr, z_arr = np.broadcast_arrays(np.asarray(t, dtype=float), np.asarray(z, dtype=float))
+    if ups is None:
+        ups = _lfm_upsilon1(t_arr, z_arr, gamma, lq)
+    e1 = np.exp(-((t_arr - z_arr) / lq) ** 2)
+    e2 = np.exp(-(z_arr / lq) ** 2 - gamma * t_arr)
+    return (0.5 * gamma * lq * lq - (t_arr - z_arr)) * ups + (lq / np.sqrt(np.pi)) * (e2 - e1)
+
+
+def _lfm_H(t1, t2, g1, g2, lq):
+    """H(t1, t2; g1, g2, lq) = (Upsilon_1(t1, t2; g1, lq) - exp(-g2*t2) * Upsilon_1(t1, 0; g1, lq)) / (g1 + g2)."""
+    u1 = _lfm_upsilon1(t1, t2, g1, lq)
+    u0 = _lfm_upsilon1(t1, 0.0, g1, lq)
+    return (u1 - np.exp(-g2 * t2) * u0) / (g1 + g2)
+
+
+def _lfm_dH_dg1(t1, t2, g1, g2, lq):
+    """d/dg1 H(t1, t2; g1, g2, lq)."""
+    u1 = _lfm_upsilon1(t1, t2, g1, lq)
+    u0 = _lfm_upsilon1(t1, 0.0, g1, lq)
+    du1 = _lfm_dupsilon1_dgamma(t1, t2, g1, lq, ups=u1)
+    du0 = _lfm_dupsilon1_dgamma(t1, 0.0, g1, lq, ups=u0)
+    e2 = np.exp(-g2 * t2)
+    s = g1 + g2
+    H = (u1 - e2 * u0) / s
+    return (du1 - e2 * du0 - H) / s
+
+
+def _lfm_dH_dg2(t1, t2, g1, g2, lq):
+    """d/dg2 H(t1, t2; g1, g2, lq)."""
+    u1 = _lfm_upsilon1(t1, t2, g1, lq)
+    u0 = _lfm_upsilon1(t1, 0.0, g1, lq)
+    e2 = np.exp(-g2 * t2)
+    s = g1 + g2
+    H = (u1 - e2 * u0) / s
+    return (t2 * e2 * u0 - H) / s
+
+
+def _lfm_d2H_dg1dg2(t1, t2, g1, g2, lq):
+    """d^2/(dg1 dg2) H(t1, t2; g1, g2, lq)."""
+    u1 = _lfm_upsilon1(t1, t2, g1, lq)
+    u0 = _lfm_upsilon1(t1, 0.0, g1, lq)
+    du1 = _lfm_dupsilon1_dgamma(t1, t2, g1, lq, ups=u1)
+    du0 = _lfm_dupsilon1_dgamma(t1, 0.0, g1, lq, ups=u0)
+    e2 = np.exp(-g2 * t2)
+    s = g1 + g2
+    H = (u1 - e2 * u0) / s
+    dH_dg1 = (du1 - e2 * du0 - H) / s
+    dH_dg2 = (t2 * e2 * u0 - H) / s
+    return (t2 * e2 * du0 - dH_dg1 - dH_dg2) / s
+
+
+def _lfm_modes(C, B):
+    """Return (is_crit, alpha, gamma, gamma_tilde, delta) for an oscillator with damping C and spring B."""
+    alpha = 0.5 * C
+    disc = B - alpha * alpha
+    scale = max(abs(B), alpha * alpha, 1.0)
+    if abs(disc) <= _LFM_CRIT_TOL * scale:
+        return True, alpha, alpha, alpha, 0.0
+    if disc > 0.0:
+        w = np.sqrt(disc)
+        gamma = complex(alpha, w)
+        gamma_t = complex(alpha, -w)
+        delta = complex(0.0, 2.0 * w)
+    else:
+        wt = np.sqrt(-disc)
+        gamma = alpha - wt
+        gamma_t = alpha + wt
+        delta = -2.0 * wt
+    return False, alpha, gamma, gamma_t, delta
+
+
+def _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq):
+    """Unit-sensitivity LFM output-output covariance matrix of shape (len(t1), len(t2)).
+
+    Handles underdamped, overdamped, and exact critically damped (C^2 = 4B) pairs.
+    """
+    t1_col = np.asarray(t1, dtype=float)[:, None]
+    t2_row = np.asarray(t2, dtype=float)[None, :]
+    t2_col = t2_row.T
+    t1_row = t1_col.T
+
+    crit1, a1, g1, gt1, d1 = _lfm_modes(C1, B1)
+    crit2, a2, g2, gt2, d2 = _lfm_modes(C2, B2)
+
+    def P(ga, gb):
+        return _lfm_H(t1_col, t2_row, ga, gb, lq) + _lfm_H(t2_col, t1_row, gb, ga, lq).T
+
+    def dP_dg1(ga, gb):
+        return _lfm_dH_dg1(t1_col, t2_row, ga, gb, lq) + _lfm_dH_dg2(t2_col, t1_row, gb, ga, lq).T
+
+    def dP_dg2(ga, gb):
+        return _lfm_dH_dg2(t1_col, t2_row, ga, gb, lq) + _lfm_dH_dg1(t2_col, t1_row, gb, ga, lq).T
+
+    def d2P(ga, gb):
+        return _lfm_d2H_dg1dg2(t1_col, t2_row, ga, gb, lq) + _lfm_d2H_dg1dg2(t2_col, t1_row, gb, ga, lq).T
+
+    if not crit1 and not crit2:
+        val = (P(gt1, gt2) - P(gt1, g2) - P(g1, gt2) + P(g1, g2)) / (d1 * d2)
+    elif crit1 and not crit2:
+        val = -(dP_dg1(a1, gt2) - dP_dg1(a1, g2)) / d2
+    elif not crit1 and crit2:
+        val = -(dP_dg2(gt1, a2) - dP_dg2(g1, a2)) / d1
+    else:
+        val = d2P(a1, a2)
+
+    return np.real((0.5 * np.sqrt(np.pi) * lq) * val)
+

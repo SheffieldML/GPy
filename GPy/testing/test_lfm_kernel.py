@@ -604,3 +604,209 @@ class TestEQODECoverageCIP000D:
             Xm[j, 0] -= eps
             num_gZ[j] = (np.sum(dL_dKuf * k.K(Xp, X_out)) - np.sum(dL_dKuf * k.K(Xm, X_out))) / (2 * eps)
         np.testing.assert_allclose(gZ, num_gZ, rtol=1e-6, atol=1e-6)
+
+
+class TestEQODEFullKff:
+    """Tests for full output-output K_ff, mixed-index K, and exact GPRegression on EQ_ODE1 and EQ_ODE2."""
+
+    @staticmethod
+    def _quad_sim_kff(t1, t2, D1, D2, lq, n=48):
+        if t1 == 0.0 or t2 == 0.0:
+            return 0.0
+        nodes, weights = np.polynomial.legendre.leggauss(n)
+        u1 = 0.5 * t1 * (nodes + 1.0)
+        w1 = 0.5 * t1 * weights
+        u2 = 0.5 * t2 * (nodes + 1.0)
+        w2 = 0.5 * t2 * weights
+        G1 = np.exp(-D1 * (t1 - u1))
+        G2 = np.exp(-D2 * (t2 - u2))
+        Kuu = np.exp(-((u1[:, None] - u2[None, :]) / lq) ** 2)
+        return float((w1 * G1) @ Kuu @ (w2 * G2))
+
+    @staticmethod
+    def _lfm_green(t, C, B):
+        alpha = 0.5 * C
+        disc = B - alpha * alpha
+        if abs(disc) <= 1e-12:
+            return t * np.exp(-alpha * t)
+        if disc > 0.0:
+            w = np.sqrt(disc)
+            return np.exp(-alpha * t) * np.sin(w * t) / w
+        wt = np.sqrt(-disc)
+        return np.exp(-alpha * t) * np.sinh(wt * t) / wt
+
+    def _quad_lfm_kff(self, t1, t2, C1, B1, C2, B2, lq, n=48):
+        if t1 == 0.0 or t2 == 0.0:
+            return 0.0
+        nodes, weights = np.polynomial.legendre.leggauss(n)
+        u1 = 0.5 * t1 * (nodes + 1.0)
+        w1 = 0.5 * t1 * weights
+        u2 = 0.5 * t2 * (nodes + 1.0)
+        w2 = 0.5 * t2 * weights
+        G1 = self._lfm_green(t1 - u1, C1, B1)
+        G2 = self._lfm_green(t2 - u2, C2, B2)
+        Kuu = np.exp(-((u1[:, None] - u2[None, :]) / lq) ** 2)
+        return float((w1 * G1) @ Kuu @ (w2 * G2))
+
+    def test_eq_ode1_kff_matches_quadrature(self):
+        W = np.array([[1.2, -0.4], [0.7, 0.9], [0.5, 0.3]])
+        decay = np.array([0.4, 1.5, 4.0])
+        lq = np.array([0.6, 1.3])
+        k = GPy.kern.EQ_ODE1(input_dim=2, output_dim=3, rank=2, W=W, decay=decay, lengthscale=lq)
+
+        t = np.array([0.0, 0.5, 1.7, 3.2])
+        X = np.vstack([np.column_stack([t, np.full_like(t, d)]) for d in range(3)])
+        K = k.K(X)
+        K_ref = np.zeros_like(K)
+        for i in range(X.shape[0]):
+            ti, di = X[i, 0], int(X[i, 1])
+            for j in range(X.shape[0]):
+                tj, dj = X[j, 0], int(X[j, 1])
+                val = 0.0
+                for q in range(2):
+                    val += W[di, q] * W[dj, q] * self._quad_sim_kff(ti, tj, decay[di], decay[dj], lq[q])
+                K_ref[i, j] = val
+
+        np.testing.assert_allclose(K, K_ref, rtol=1e-10, atol=1e-12)
+        np.testing.assert_allclose(K, K.T, atol=1e-15)
+        np.testing.assert_allclose(np.diag(K), k.Kdiag(X), rtol=1e-12, atol=1e-14)
+        assert np.min(np.linalg.eigvalsh(K)) >= -1e-12
+
+        # Cross X vs X2 output-output
+        X2 = np.array([[0.3, 0], [2.1, 2], [0.0, 1], [3.5, 1]])
+        K12 = k.K(X, X2)
+        K12_ref = np.zeros_like(K12)
+        for i in range(X.shape[0]):
+            ti, di = X[i, 0], int(X[i, 1])
+            for j in range(X2.shape[0]):
+                tj, dj = X2[j, 0], int(X2[j, 1])
+                K12_ref[i, j] = sum(
+                    W[di, q] * W[dj, q] * self._quad_sim_kff(ti, tj, decay[di], decay[dj], lq[q]) for q in range(2)
+                )
+        np.testing.assert_allclose(K12, K12_ref, rtol=1e-10, atol=1e-12)
+
+    def test_eq_ode1_mixed_and_gradients(self):
+        rng = np.random.RandomState(42)
+        W = np.array([[1.0, 0.3], [0.6, -0.5], [0.8, 0.7]])
+        decay = np.array([0.5, 1.3, 2.8])
+        lq = np.array([0.8, 1.2])
+        k = GPy.kern.EQ_ODE1(input_dim=2, output_dim=3, rank=2, W=W, decay=decay, lengthscale=lq)
+
+        t = np.linspace(0.2, 3.0, 4)
+        X_out = np.vstack([np.column_stack([t, np.full_like(t, d)]) for d in range(3)])
+        X_lat = np.vstack([np.column_stack([t[:3], np.full(3, 3.0)]), np.column_stack([t[:2], np.full(2, 4.0)])])
+        X_mix = np.vstack([X_out, X_lat])
+
+        K_mix = k.K(X_mix)
+        np.testing.assert_allclose(K_mix, K_mix.T, atol=1e-14)
+        np.testing.assert_allclose(np.diag(K_mix), k.Kdiag(X_mix), rtol=1e-12, atol=1e-14)
+        assert np.min(np.linalg.eigvalsh(K_mix)) >= -1e-12
+
+        # Exact GPRegression on outputs and on mixed output+latent
+        m_out = GPy.models.GPRegression(X_out, rng.randn(X_out.shape[0], 1), kernel=k.copy())
+        assert m_out.checkgrad()
+
+        m_mix = GPy.models.GPRegression(X_mix, rng.randn(X_mix.shape[0], 1), kernel=k.copy())
+        assert m_mix.checkgrad()
+
+        # gradients_X for K_ff(X) and K_ff(X, X2)
+        eps = 1e-6
+        dL = rng.randn(X_out.shape[0], X_out.shape[0])
+        gX = k.gradients_X(dL, X_out)[:, 0]
+        num_gX = np.zeros_like(gX)
+        for i in range(X_out.shape[0]):
+            Xp = X_out.copy()
+            Xp[i, 0] += eps
+            Xm = X_out.copy()
+            Xm[i, 0] -= eps
+            num_gX[i] = (np.sum(dL * k.K(Xp)) - np.sum(dL * k.K(Xm))) / (2 * eps)
+        np.testing.assert_allclose(gX, num_gX, rtol=1e-5, atol=1e-6)
+
+        X_out2 = np.array([[0.4, 0], [1.9, 1], [2.7, 2]])
+        dL12 = rng.randn(X_out.shape[0], X_out2.shape[0])
+        gX12 = k.gradients_X(dL12, X_out, X_out2)[:, 0]
+        num_gX12 = np.zeros_like(gX12)
+        for i in range(X_out.shape[0]):
+            Xp = X_out.copy()
+            Xp[i, 0] += eps
+            Xm = X_out.copy()
+            Xm[i, 0] -= eps
+            num_gX12[i] = (np.sum(dL12 * k.K(Xp, X_out2)) - np.sum(dL12 * k.K(Xm, X_out2))) / (2 * eps)
+        np.testing.assert_allclose(gX12, num_gX12, rtol=1e-5, atol=1e-6)
+
+    def test_eq_ode2_kff_matches_quadrature_all_regimes(self):
+        # Output 0: underdamped (C=0.5, B=4.0), Output 1: overdamped (C=4.0, B=1.0), Output 2: critical (C=2.0, B=1.0)
+        W = np.array([[0.8, 0.3], [1.0, -0.5], [1.2, 0.4]])
+        C = np.array([0.5, 4.0, 2.0])
+        B = np.array([4.0, 1.0, 1.0])
+        lq = np.array([0.7, 1.3])
+        k = GPy.kern.EQ_ODE2(input_dim=2, output_dim=3, rank=2, W=W, C=C, B=B, lengthscale=lq)
+
+        t = np.array([0.0, 0.6, 1.8, 3.1])
+        X = np.vstack([np.column_stack([t, np.full_like(t, d)]) for d in range(3)])
+        K = k.K(X)
+        K_ref = np.zeros_like(K)
+        for i in range(X.shape[0]):
+            ti, di = X[i, 0], int(X[i, 1])
+            for j in range(X.shape[0]):
+                tj, dj = X[j, 0], int(X[j, 1])
+                val = 0.0
+                for q in range(2):
+                    val += W[di, q] * W[dj, q] * self._quad_lfm_kff(ti, tj, C[di], B[di], C[dj], B[dj], lq[q])
+                K_ref[i, j] = val
+
+        np.testing.assert_allclose(K, K_ref, rtol=1e-10, atol=1e-12)
+        np.testing.assert_allclose(K, K.T, atol=1e-14)
+        np.testing.assert_allclose(np.diag(K), k.Kdiag(X), rtol=1e-8, atol=1e-10)
+        assert np.min(np.linalg.eigvalsh(K)) >= -1e-12
+
+    def test_eq_ode2_mixed_and_gradients(self):
+        rng = np.random.RandomState(43)
+        W = np.array([[0.8, 0.3], [1.0, -0.5], [1.2, 0.4]])
+        C = np.array([0.5, 4.0, 2.0])
+        B = np.array([4.0, 1.0, 1.0])
+        lq = np.array([0.8, 1.2])
+        k = GPy.kern.EQ_ODE2(input_dim=2, output_dim=3, rank=2, W=W, C=C, B=B, lengthscale=lq)
+
+        t = np.linspace(0.2, 3.0, 4)
+        X_out = np.vstack([np.column_stack([t, np.full_like(t, d)]) for d in range(3)])
+        X_lat = np.vstack([np.column_stack([t[:3], np.full(3, 3.0)]), np.column_stack([t[:2], np.full(2, 4.0)])])
+        X_mix = np.vstack([X_out, X_lat])
+
+        K_mix = k.K(X_mix)
+        np.testing.assert_allclose(K_mix, K_mix.T, atol=1e-14)
+        np.testing.assert_allclose(np.diag(K_mix), k.Kdiag(X_mix), rtol=1e-8, atol=1e-10)
+        assert np.min(np.linalg.eigvalsh(K_mix)) >= -1e-12
+
+        # Exact GPRegression on outputs (including critical damping) and mixed output+latent
+        m_out = GPy.models.GPRegression(X_out, rng.randn(X_out.shape[0], 1), kernel=k.copy())
+        assert m_out.checkgrad()
+
+        m_mix = GPy.models.GPRegression(X_mix, rng.randn(X_mix.shape[0], 1), kernel=k.copy())
+        assert m_mix.checkgrad()
+
+        # gradients_X for K_ff(X) and K_ff(X, X2)
+        eps = 1e-6
+        dL = rng.randn(X_out.shape[0], X_out.shape[0])
+        gX = k.gradients_X(dL, X_out)[:, 0]
+        num_gX = np.zeros_like(gX)
+        for i in range(X_out.shape[0]):
+            Xp = X_out.copy()
+            Xp[i, 0] += eps
+            Xm = X_out.copy()
+            Xm[i, 0] -= eps
+            num_gX[i] = (np.sum(dL * k.K(Xp)) - np.sum(dL * k.K(Xm))) / (2 * eps)
+        np.testing.assert_allclose(gX, num_gX, rtol=1e-5, atol=1e-6)
+
+        X_out2 = np.array([[0.4, 0], [1.9, 1], [2.7, 2]])
+        dL12 = rng.randn(X_out.shape[0], X_out2.shape[0])
+        gX12 = k.gradients_X(dL12, X_out, X_out2)[:, 0]
+        num_gX12 = np.zeros_like(gX12)
+        for i in range(X_out.shape[0]):
+            Xp = X_out.copy()
+            Xp[i, 0] += eps
+            Xm = X_out.copy()
+            Xm[i, 0] -= eps
+            num_gX12[i] = (np.sum(dL12 * k.K(Xp, X_out2)) - np.sum(dL12 * k.K(Xm, X_out2))) / (2 * eps)
+        np.testing.assert_allclose(gX12, num_gX12, rtol=1e-5, atol=1e-6)
+

@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 
 from ..core.sparse_gp_mpi import SparseGP_MPI
 from .. import kern
@@ -271,8 +272,10 @@ class SSGPLVM(SparseGP_MPI):
         normalizer=False,
         sharedX=False,
         variational_prior=None,
+        rng=None,
         **kwargs,
     ):
+        rng_gen = as_rng(rng)
         self.group_spike = group_spike
         self.init = init
         self.sharedX = sharedX
@@ -280,25 +283,25 @@ class SSGPLVM(SparseGP_MPI):
         if X is None:
             from ..util.initialization import initialize_latent
 
-            X, fracs = initialize_latent(init, input_dim, Y)
+            X, fracs = initialize_latent(init, input_dim, Y, rng=rng)
         else:
             fracs = np.ones(input_dim)
 
         if X_variance is None:  # The variance of the variational approximation (S)
-            X_variance = np.random.uniform(0, 0.1, X.shape)
+            X_variance = rng_gen.uniform(0, 0.1, X.shape)
 
         if Gamma is None:
             gamma = np.empty_like(
                 X
             )  # The posterior probabilities of the binary variable in the variational approximation
-            gamma[:] = 0.5 + 0.1 * np.random.randn(X.shape[0], input_dim)
+            gamma[:] = 0.5 + 0.1 * rng_gen.standard_normal(size=(X.shape[0], input_dim))
             gamma[gamma > 1.0 - 1e-9] = 1.0 - 1e-9
             gamma[gamma < 1e-9] = 1e-9
         else:
             gamma = Gamma.copy()
 
         if Z is None:
-            Z = np.random.permutation(X.copy())[:num_inducing]
+            Z = rng_gen.permutation(X.copy())[:num_inducing]
         assert Z.shape[1] == X.shape[1]
 
         if likelihood is None:
@@ -393,10 +396,11 @@ class SSGPLVM(SparseGP_MPI):
         else:
             return self.variational_prior.pi
 
-    def sample_W(self, nSamples, raw_samples=False):
+    def sample_W(self, nSamples, raw_samples=False, rng=None):
         """
         Sample the loading matrix if the kernel is linear.
         """
+        rng_gen = as_rng(rng)
         assert isinstance(self.kern, kern.Linear)
         from ..util.linalg import pdinv
 
@@ -405,8 +409,11 @@ class SSGPLVM(SparseGP_MPI):
         noise_var = self.likelihood.variance.values
 
         # Draw samples for X
-        Xs = np.random.randn(*((nSamples,) + self.X.shape)) * np.sqrt(self.X.variance.values) + self.X.mean.values
-        b = np.random.rand(*((nSamples,) + self.X.shape))
+        Xs = (
+            rng_gen.standard_normal(size=((nSamples,) + self.X.shape)) * np.sqrt(self.X.variance.values)
+            + self.X.mean.values
+        )
+        b = rng_gen.random(size=((nSamples,) + self.X.shape))
         Xs[b > self.X.gamma.values] = 0
 
         invcov = (Xs[:, :, :, None] * Xs[:, :, None, :]).sum(1) / noise_var + np.eye(Q)
@@ -416,7 +423,7 @@ class SSGPLVM(SparseGP_MPI):
         mean = (cov[:, :, :, None] * tmp[:, None, :, :]).sum(2) / noise_var
         zeros = np.zeros((Q,))
         for s_idx in range(Xs.shape[0]):
-            Ws[s_idx] = (np.random.multivariate_normal(mean=zeros, cov=cov[s_idx], size=(D,))).T + mean[s_idx]
+            Ws[s_idx] = (rng_gen.multivariate_normal(mean=zeros, cov=cov[s_idx], size=(D,))).T + mean[s_idx]
 
         if raw_samples:
             return Ws

@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 from .. import kern
 from ..core.sparse_gp_mpi import SparseGP_MPI
 from ..likelihoods import Gaussian
@@ -42,13 +43,15 @@ class BayesianGPLVM(SparseGP_MPI):
         stochastic=False,
         batchsize=1,
         Y_metadata=None,
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         self.logger = logging.getLogger(self.__class__.__name__)
         if X is None:
             from ..util.initialization import initialize_latent
 
             self.logger.info(f"initializing latent space X with method {init}")
-            X, fracs = initialize_latent(init, input_dim, Y)
+            X, fracs = initialize_latent(init, input_dim, Y, rng=rng)
         else:
             fracs = np.ones(input_dim)
 
@@ -56,11 +59,11 @@ class BayesianGPLVM(SparseGP_MPI):
 
         if X_variance is None:
             self.logger.info("initializing latent space variance ~ uniform(0,.1)")
-            X_variance = np.random.uniform(0, 0.1, X.shape)
+            X_variance = rng_gen.uniform(0, 0.1, X.shape)
 
         if Z is None:
             self.logger.info("initializing inducing inputs")
-            Z = np.random.permutation(X.copy())[:num_inducing]
+            Z = rng_gen.permutation(X.copy())[:num_inducing]
         assert Z.shape[1] == X.shape[1]
 
         if kernel is None:

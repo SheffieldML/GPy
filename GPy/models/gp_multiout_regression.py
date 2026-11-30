@@ -4,6 +4,7 @@
 import warnings
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core import SparseGP
 from .. import likelihoods
 from .. import kern
@@ -25,13 +26,14 @@ def _match_qU_mean(mean, Mc, Mr):
     return out
 
 
-def _qU_cov_factors(cov, M, W_dim=None):
+def _qU_cov_factors(cov, M, W_dim=None, rng=None):
     """
     Low-rank-plus-diag factors for a M×M covariance.
 
     ``cov`` may come from a warm-start posterior whose size differs from ``M``
     (e.g. BGPLVM posterior over D outputs while Mr inducing points were requested).
     """
+    rng_gen = as_rng(rng)
     from ..util.linalg import jitchol
 
     if cov is not None:
@@ -49,7 +51,7 @@ def _qU_cov_factors(cov, M, W_dim=None):
             W = W[:, :W_dim]
     else:
         width = M if W_dim is None else W_dim
-        W = np.random.randn(M, width) * 0.01
+        W = rng_gen.standard_normal(size=(M, width)) * 0.01
     diag = np.full(M, 1e-5)
     return W, diag
 
@@ -106,7 +108,9 @@ class GPMultioutRegression(SparseGP):
         qU_var_c_W_dim=None,
         init="GP",
         name="GPMR",
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         D = Y.shape[1]
         Mc, Mr = int(num_inducing[0]), int(num_inducing[1])
         if Mr > D:
@@ -154,8 +158,8 @@ class GPMultioutRegression(SparseGP):
             Mc = Z.shape[0]
             Mr = Z_row.shape[0]
             qU_mean = _match_qU_mean(m_lvm.posterior.mean.T.copy(), Mc, Mr)
-            qU_var_col_W, qU_var_col_diag = _qU_cov_factors(m_sgp.posterior.covariance, Mc, qU_var_c_W_dim)
-            qU_var_row_W, qU_var_row_diag = _qU_cov_factors(m_lvm.posterior.covariance, Mr, qU_var_r_W_dim)
+            qU_var_col_W, qU_var_col_diag = _qU_cov_factors(m_sgp.posterior.covariance, Mc, qU_var_c_W_dim, rng=rng)
+            qU_var_row_W, qU_var_row_diag = _qU_cov_factors(m_lvm.posterior.covariance, Mr, qU_var_r_W_dim, rng=rng)
             print("Done.")
         else:
             if X_row is None:
@@ -165,14 +169,14 @@ class GPMultioutRegression(SparseGP):
             if Xvariance_row is None:
                 Xvariance_row = np.ones((Y.shape[1], Xr_dim)) * 0.0001
             if Z is None:
-                Z = X[np.random.permutation(X.shape[0])[:Mc]].copy()
+                Z = X[rng_gen.permutation(X.shape[0])[:Mc]].copy()
             if Z_row is None:
-                Z_row = X_row[np.random.permutation(X_row.shape[0])[:Mr]].copy()
+                Z_row = X_row[rng_gen.permutation(X_row.shape[0])[:Mr]].copy()
             Mc = Z.shape[0]
             Mr = Z_row.shape[0]
             qU_mean = np.zeros((Mc, Mr))
-            qU_var_col_W, qU_var_col_diag = _qU_cov_factors(None, Mc, qU_var_c_W_dim)
-            qU_var_row_W, qU_var_row_diag = _qU_cov_factors(None, Mr, qU_var_r_W_dim)
+            qU_var_col_W, qU_var_col_diag = _qU_cov_factors(None, Mc, qU_var_c_W_dim, rng=rng)
+            qU_var_row_W, qU_var_row_diag = _qU_cov_factors(None, Mr, qU_var_r_W_dim, rng=rng)
 
         if X_row is None:
             u, s, v = np.linalg.svd(Y)
@@ -181,18 +185,18 @@ class GPMultioutRegression(SparseGP):
         if Xvariance_row is None:
             Xvariance_row = np.ones((Y.shape[1], Xr_dim)) * 0.0001
         if Z is None:
-            Z = X[np.random.permutation(X.shape[0])[:Mc]].copy()
+            Z = X[rng_gen.permutation(X.shape[0])[:Mc]].copy()
         if Z_row is None:
-            Z_row = X_row[np.random.permutation(X_row.shape[0])[:Mr]].copy()
+            Z_row = X_row[rng_gen.permutation(X_row.shape[0])[:Mr]].copy()
 
         # Final sizes always follow the inducing sets actually used (#733).
         Mc = Z.shape[0]
         Mr = Z_row.shape[0]
         qU_mean = _match_qU_mean(qU_mean, Mc, Mr)
         if qU_var_col_W.shape[0] != Mc:
-            qU_var_col_W, qU_var_col_diag = _qU_cov_factors(None, Mc, qU_var_c_W_dim)
+            qU_var_col_W, qU_var_col_diag = _qU_cov_factors(None, Mc, qU_var_c_W_dim, rng=rng)
         if qU_var_row_W.shape[0] != Mr:
-            qU_var_row_W, qU_var_row_diag = _qU_cov_factors(None, Mr, qU_var_r_W_dim)
+            qU_var_row_W, qU_var_row_diag = _qU_cov_factors(None, Mr, qU_var_r_W_dim, rng=rng)
         if qU_var_col_diag.shape[0] != Mc:
             qU_var_col_diag = np.full(Mc, 1e-5)
         if qU_var_row_diag.shape[0] != Mr:

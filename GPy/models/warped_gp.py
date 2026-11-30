@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 
 # from ..util.warping_functions import *
 from ..core import GP
@@ -18,12 +19,13 @@ class WarpedGP(GP):
     warping function to the output.
     """
 
-    def __init__(self, X, Y, kernel=None, warping_function=None, warping_terms=3, normalizer=False):
+    def __init__(self, X, Y, kernel=None, warping_function=None, warping_terms=3, normalizer=False, rng=None):
+        rng_gen = as_rng(rng)
         if kernel is None:
             kernel = kern.RBF(X.shape[1])
         if warping_function is None:
             self.warping_function = TanhFunction(warping_terms)
-            self.warping_params = np.random.randn(self.warping_function.n_terms * 3 + 1) * 1
+            self.warping_params = rng_gen.standard_normal(size=(self.warping_function.n_terms * 3 + 1,)) * 1
         else:
             self.warping_function = warping_function
         likelihood = likelihoods.Gaussian()

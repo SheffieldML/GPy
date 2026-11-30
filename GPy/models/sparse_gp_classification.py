@@ -2,7 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 
-import numpy as np
+from ..util.rng import as_rng
 from ..core import SparseGP
 from .. import likelihoods
 from .. import kern
@@ -42,7 +42,9 @@ class SparseGPClassification(SparseGP):
         mean_function=None,
         inference_method=None,
         normalizer=False,
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         if kernel is None:
             kernel = kern.RBF(X.shape[1])
 
@@ -50,7 +52,7 @@ class SparseGPClassification(SparseGP):
             likelihood = likelihoods.Bernoulli()
 
         if Z is None:
-            i = np.random.permutation(X.shape[0])[:num_inducing]
+            i = rng_gen.permutation(X.shape[0])[:num_inducing]
             Z = X[i].copy()
         else:
             assert Z.shape[1] == X.shape[1]
@@ -161,7 +163,10 @@ class SparseGPClassificationUncertainInput(SparseGP):
     .. Note:: Multiple independent outputs are allowed using columns of Y
     """
 
-    def __init__(self, X, X_variance, Y, kernel=None, Z=None, num_inducing=10, Y_metadata=None, normalizer=None):
+    def __init__(
+        self, X, X_variance, Y, kernel=None, Z=None, num_inducing=10, Y_metadata=None, normalizer=None, rng=None
+    ):
+        rng_gen = as_rng(rng)
         from GPy.core.parameterization.variational import NormalPosterior
 
         if kernel is None:
@@ -170,7 +175,7 @@ class SparseGPClassificationUncertainInput(SparseGP):
         likelihood = likelihoods.Bernoulli()
 
         if Z is None:
-            i = np.random.permutation(X.shape[0])[:num_inducing]
+            i = rng_gen.permutation(X.shape[0])[:num_inducing]
             Z = X[i].copy()
         else:
             assert Z.shape[1] == X.shape[1]

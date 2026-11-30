@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ...util.rng import as_rng
 from scipy.special import erf
 from ...util.gaussian_special import erfcx
 from .kern import Kern
@@ -61,7 +62,9 @@ class EQ_ODE1(Kern):
         decay=None,
         active_dims=None,
         name="eq_ode1",
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         assert input_dim == 2, "only defined for 1 input dims"
         super(EQ_ODE1, self).__init__(input_dim=input_dim, active_dims=active_dims, name=name)
 
@@ -69,7 +72,7 @@ class EQ_ODE1(Kern):
         self.output_dim = output_dim
 
         if lengthscale is None:
-            lengthscale = 0.5 + np.random.rand(self.rank)
+            lengthscale = 0.5 + rng_gen.random(size=(self.rank,))
         else:
             lengthscale = np.asarray(lengthscale)
             assert lengthscale.size in [1, self.rank], "Bad number of lengthscales"
@@ -77,7 +80,7 @@ class EQ_ODE1(Kern):
                 lengthscale = np.ones(self.rank) * lengthscale
 
         if W is None:
-            W = 0.5 * np.random.randn(self.output_dim, self.rank) / np.sqrt(self.rank)
+            W = 0.5 * rng_gen.standard_normal(size=(self.output_dim, self.rank)) / np.sqrt(self.rank)
         else:
             assert W.shape == (self.output_dim, self.rank)
 

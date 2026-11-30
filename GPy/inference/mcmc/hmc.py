@@ -3,6 +3,7 @@
 
 import numpy as np
 
+from ...util.rng import as_rng
 from .util import assert_mcmc_priors
 
 
@@ -27,12 +28,18 @@ class HMC:
     :param require_priors: if True (default), require a prior on every unfixed
         parameter so transform Jacobians enter the target density
     :type require_priors: bool
+    :param rng: optional random number generator (None, int seed,
+        ``numpy.random.Generator``, or ``numpy.random.RandomState``); ``None``
+        uses the global ``numpy.random`` state
     """
 
-    def __init__(self, model, M=None, stepsize=1e-1, require_priors=True):
+    rng = None
+
+    def __init__(self, model, M=None, stepsize=1e-1, require_priors=True, rng=None):
         assert_mcmc_priors(model, require_priors=require_priors)
         self.model = model
         self.require_priors = require_priors
+        self.rng = None if rng is None else as_rng(rng)
         self.stepsize = stepsize
         self.p = np.empty_like(model.optimizer_array.copy())
         if M is None:
@@ -53,9 +60,10 @@ class HMC:
         :rtype: numpy.ndarray
         """
         assert_mcmc_priors(self.model, require_priors=self.require_priors)
+        rng_gen = as_rng(self.rng)
         params = np.empty((num_samples, self.p.size))
         for i in range(num_samples):
-            self.p[:] = np.random.multivariate_normal(np.zeros(self.p.size), self.M)
+            self.p[:] = rng_gen.multivariate_normal(np.zeros(self.p.size), self.M)
             H_old = self._computeH()
             theta_old = self.model.optimizer_array.copy()
             params[i] = self.model.unfixed_param_array
@@ -64,7 +72,7 @@ class HMC:
             H_new = self._computeH()
 
             k = 1.0 if H_old > H_new else np.exp(H_old - H_new)
-            if np.random.rand() < k:
+            if rng_gen.random() < k:
                 params[i] = self.model.unfixed_param_array
             else:
                 self.model.optimizer_array = theta_old
@@ -95,10 +103,13 @@ class HMC_shortcut:
     """
     HMC with randomised stepsize and trajectory reversal heuristics.
 
-    Same prior / Jacobian requirements as :class:`HMC`.
+    Same prior / Jacobian requirements as :class:`HMC`. The optional ``rng``
+    argument behaves as in :class:`HMC`.
     """
 
-    def __init__(self, model, M=None, stepsize_range=None, groupsize=5, Hstd_th=None, require_priors=True):
+    rng = None
+
+    def __init__(self, model, M=None, stepsize_range=None, groupsize=5, Hstd_th=None, require_priors=True, rng=None):
         if Hstd_th is None:
             Hstd_th = [1e-05, 3.0]
         if stepsize_range is None:
@@ -106,6 +117,7 @@ class HMC_shortcut:
         assert_mcmc_priors(model, require_priors=require_priors)
         self.model = model
         self.require_priors = require_priors
+        self.rng = None if rng is None else as_rng(rng)
         self.stepsize_range = np.log(stepsize_range)
         self.p = np.empty_like(model.optimizer_array.copy())
         self.groupsize = groupsize
@@ -118,13 +130,14 @@ class HMC_shortcut:
 
     def sample(self, m_iters=1000, hmc_iters=20):
         assert_mcmc_priors(self.model, require_priors=self.require_priors)
+        rng_gen = as_rng(self.rng)
         params = np.empty((m_iters, self.p.size))
         for i in range(m_iters):
             # sample a stepsize from the uniform distribution
             stepsize = np.exp(
-                np.random.rand() * (self.stepsize_range[1] - self.stepsize_range[0]) + self.stepsize_range[0]
+                rng_gen.random() * (self.stepsize_range[1] - self.stepsize_range[0]) + self.stepsize_range[0]
             )
-            self.p[:] = np.random.multivariate_normal(np.zeros(self.p.size), self.M)
+            self.p[:] = rng_gen.multivariate_normal(np.zeros(self.p.size), self.M)
             H_old = self._computeH()
             params[i] = self.model.unfixed_param_array
             theta_old = self.model.optimizer_array.copy()
@@ -133,7 +146,7 @@ class HMC_shortcut:
             H_new = self._computeH()
 
             k = 1.0 if H_old > H_new else np.exp(H_old - H_new)
-            if np.random.rand() < k:
+            if rng_gen.random() < k:
                 params[i] = self.model.unfixed_param_array
             else:
                 self.model.optimizer_array = theta_old

@@ -59,7 +59,7 @@ from .mapping import Mapping, Bijective_mapping
 # Handle priors, this needs to be
 # cleaned up at some point
 # ===========================================================================
-def randomize(self, rand_gen=None, *args, **kwargs):
+def randomize(self, rand_gen=None, *args, rng=None, **kwargs):
     """
     Randomize the model.
     Make this draw from the prior if one exists, else draw from given random generator
@@ -67,10 +67,15 @@ def randomize(self, rand_gen=None, *args, **kwargs):
     :param rand_gen: np random number generator which takes args and kwargs
     :param flaot loc: loc parameter for random number generator
     :param float scale: scale parameter for random number generator
+    :param rng: optional random number generator (None, int seed,
+        ``numpy.random.Generator``, or ``numpy.random.RandomState``).
     :param args, kwargs: will be passed through to random number generator
     """
+    from ..util.rng import as_rng
+
+    r = as_rng(rng) if rng is not None else None
     if rand_gen is None:
-        rand_gen = np.random.normal
+        rand_gen = np.random.normal if r is None else r.normal
     # first take care of all parameters (from N(0,1))
     x = rand_gen(*args, size=self._size_transformed(), **kwargs)
     updates = self.update_model()
@@ -80,7 +85,16 @@ def randomize(self, rand_gen=None, *args, **kwargs):
     )
     # now draw from prior where possible
     x = self.param_array.copy()
-    [np.put(x, ind, p.rvs(ind.size)) for p, ind in self.priors.items() if p is not None]
+    for p, ind in self.priors.items():
+        if p is not None:
+            if r is None:
+                draws = p.rvs(ind.size)
+            else:
+                try:
+                    draws = p.rvs(ind.size, rng=r)
+                except TypeError:
+                    draws = p.rvs(ind.size)
+            np.put(x, ind, draws)
     unfixlist = np.ones((self.size,), dtype=bool)
     from GPy.core.parameterization.transformations import __fixed__
 

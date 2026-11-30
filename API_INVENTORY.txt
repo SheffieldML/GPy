@@ -327,6 +327,7 @@ class GPy.core.parameterization.priors.Parameterized(name=None, parameters=[])
 class GPy.core.parameterization.priors.Prior(*args, **kwargs)
 class GPy.core.parameterization.priors.StudentT(mu, sigma, nu)
 class GPy.core.parameterization.priors.Uniform(lower, upper)
+def GPy.core.parameterization.priors.as_rng(rng=None)
 def GPy.core.parameterization.priors.gamma_from_EV(E, V)
 def GPy.core.parameterization.priors.pdinv(A, *args)
 
@@ -343,18 +344,18 @@ GPy.core.parameterization.transformations.UNFIXED: bool
 
 [behaviour checklist]
 GPy.core.Model.optimize(self, optimizer=None, start=None, messages=False, max_iters=1000, ipython_notebook=True, clear_after_finish=False, **kwargs)  # defined on Model
-GPy.core.Model.optimize_restarts(self, num_restarts=10, robust=False, verbose=True, parallel=False, num_processes=None, **kwargs)  # defined on Model
+GPy.core.Model.optimize_restarts(self, num_restarts=10, robust=False, verbose=True, parallel=False, num_processes=None, rng=None, **kwargs)  # defined on Model
 GPy.core.Model.log_likelihood(self)  # defined on Model
 GPy.core.Model.objective_function(self)  # defined on Model
 GPy.core.Model.checkgrad(self, verbose=0, step=1e-06, tolerance=0.001, df_tolerance=1e-12)  # defined on Gradcheckable
-GPy.core.Model.randomize(self, rand_gen=None, *args, **kwargs)  # defined on Model
+GPy.core.Model.randomize(self, rand_gen=None, *args, rng=None, **kwargs)  # defined on Model
 GPy.core.Model.set_prior(self, *args, **kwargs)  # defined on ParameterTreeInvalidation
 GPy.core.GP.predict(self, Xnew, full_cov=False, Y_metadata=None, kern=None, likelihood=None, include_likelihood=True)  # defined on GP
 GPy.core.GP.predict_noiseless(self, Xnew, full_cov=False, Y_metadata=None, kern=None)  # defined on GP
 GPy.core.GP.predict_quantiles(self, X, quantiles=(2.5, 97.5), Y_metadata=None, kern=None, likelihood=None)  # defined on GP
 GPy.core.GP.predict_jacobian(self, Xnew, kern=None, full_cov=False)  # defined on GP
-GPy.core.GP.posterior_samples_f(self, X, size=10, **predict_kwargs)  # defined on GP
-GPy.core.GP.posterior_samples(self, X, size=10, Y_metadata=None, likelihood=None, **predict_kwargs)  # defined on GP
+GPy.core.GP.posterior_samples_f(self, X, size=10, rng=None, **predict_kwargs)  # defined on GP
+GPy.core.GP.posterior_samples(self, X, size=10, Y_metadata=None, likelihood=None, rng=None, **predict_kwargs)  # defined on GP
 GPy.core.GP.log_predictive_density(self, x_test, y_test, Y_metadata=None)  # defined on GP
 GPy.core.GP.to_dict(self, save_data=True)  # defined on GP
 GPy.core.GP.from_dict(input_dict, data=None)  # defined on Model

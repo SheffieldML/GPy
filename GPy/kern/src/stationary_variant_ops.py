@@ -104,3 +104,14 @@ def ratquad_dk_dpower(r, variance, power, backend: Backend = NUMPY):
     var = as_scalar(backend, variance)
     alpha = as_scalar(backend, power)
     return -var * xp.exp(alpha * (np.log(2.0) - xp.log1p(r2 + 1.0))) * xp.log1p(r2 / 2.0)
+
+
+def expquad_k_of_r(r, variance, backend: Backend = NUMPY):
+    """Exponentiated quadratic (squared exponential): ``variance * exp(-r**2 / 2)``."""
+    xp = backend.xp
+    return as_scalar(backend, variance) * xp.exp(-0.5 * xp.square(as_f64(backend, r)))
+
+
+def expquad_dk_dr(r, variance, backend: Backend = NUMPY):
+    """Derivative of the exponentiated quadratic with respect to ``r``: ``-r * k(r)``."""
+    return -as_f64(backend, r) * expquad_k_of_r(r, variance, backend)

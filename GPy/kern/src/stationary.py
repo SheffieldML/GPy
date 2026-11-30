@@ -701,10 +701,10 @@ class ExpQuad(Stationary):
         return ExpQuad(**input_dict)
 
     def K_of_r(self, r):
-        return self.variance * np.exp(-0.5 * r**2)
+        return stationary_variant_ops.expquad_k_of_r(r, self.variance.values)
 
     def dK_dr(self, r):
-        return -r * self.K_of_r(r)
+        return stationary_variant_ops.expquad_dk_dr(r, self.variance.values)
 
 
 class Cosine(Stationary):

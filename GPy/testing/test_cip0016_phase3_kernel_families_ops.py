@@ -17,6 +17,13 @@ from GPy.util.backend import NUMPY
 
 # (name, factory, input_dim, supports gradients_X)
 FAMILIES = [
+    ("expquad", lambda: GPy.kern.ExpQuad(2, variance=1.2, lengthscale=1.1), 2, True),
+    ("expquad_ard", lambda: GPy.kern.ExpQuad(2, variance=1.2, lengthscale=[0.9, 1.3], ARD=True), 2, True),
+    # Already on stationary_cov_ops (CIP-000F Stage 2); included for coverage of the whole stationary surface.
+    ("exponential", lambda: GPy.kern.Exponential(2, variance=1.0, lengthscale=1.2), 2, True),
+    ("ou", lambda: GPy.kern.OU(2, variance=1.0, lengthscale=1.2), 2, True),
+    ("matern32", lambda: GPy.kern.Matern32(2, variance=1.0, lengthscale=1.2), 2, True),
+    ("matern52", lambda: GPy.kern.Matern52(2, variance=1.0, lengthscale=[0.9, 1.5], ARD=True), 2, True),
     ("cosine", lambda: GPy.kern.Cosine(2, variance=1.3, lengthscale=0.9), 2, True),
     ("cosine_ard", lambda: GPy.kern.Cosine(2, variance=1.3, lengthscale=[0.7, 1.2], ARD=True), 2, True),
     ("sinc", lambda: GPy.kern.Sinc(2, variance=0.8, lengthscale=1.4), 2, True),
@@ -105,6 +112,14 @@ def test_kdiag_matches_diagonal_of_K(name, factory, d, has_gradX):
     np.testing.assert_allclose(k.Kdiag(X), np.diag(k.K(X)), rtol=1e-12, atol=1e-12)
 
 
+def test_expquad_matches_closed_form():
+    k = GPy.kern.ExpQuad(2, variance=1.2, lengthscale=1.1)
+    X, _, _, _ = _data(2)
+    Xs = X / 1.1
+    r2 = np.sum((Xs[:, None, :] - Xs[None, :, :]) ** 2, axis=-1)
+    np.testing.assert_allclose(k.K(X), 1.2 * np.exp(-0.5 * r2), rtol=1e-12, atol=1e-12)
+
+
 @pytest.mark.parametrize(
     "name,factory,d,has_gradX", [f for f in FAMILIES if f[3]], ids=[f[0] for f in FAMILIES if f[3]]
 )
@@ -138,6 +153,7 @@ def test_stationary_variant_dk_dr_matches_finite_differences(r):
     v, p, power = 1.3, 1.7, 1.6
     cases = [
         (stationary_variant_ops.cosine_k_of_r, stationary_variant_ops.cosine_dk_dr, (v,)),
+        (stationary_variant_ops.expquad_k_of_r, stationary_variant_ops.expquad_dk_dr, (v,)),
         (stationary_variant_ops.sinc_k_of_r, stationary_variant_ops.sinc_dk_dr, (v,)),
         (stationary_variant_ops.expquadcos_k_of_r, stationary_variant_ops.expquadcos_dk_dr, (v, p)),
         (stationary_variant_ops.ratquad_k_of_r, stationary_variant_ops.ratquad_dk_dr, (v, power)),
@@ -170,6 +186,7 @@ def test_ratquad_dk_dpower_matches_finite_differences():
     "fn,args",
     [
         (stationary_variant_ops.cosine_k_of_r, (1.0,)),
+        (stationary_variant_ops.expquad_k_of_r, (1.0,)),
         (stationary_variant_ops.sinc_k_of_r, (1.0,)),
         (stationary_variant_ops.expquadcos_k_of_r, (1.0, 1.0)),
         (stationary_variant_ops.ratquad_k_of_r, (1.0, 2.0)),
@@ -213,6 +230,7 @@ def _jit_matches_numpy(fn, args, rtol=1e-12, atol=1e-12):
 def test_jax_stationary_variant_primitives_match_numpy():
     r = np.linspace(0.0, 1.5, 12).reshape(3, 4)
     _jit_matches_numpy(lambda be, rr, v: stationary_variant_ops.cosine_k_of_r(rr, v, backend=be), (r, 1.3))
+    _jit_matches_numpy(lambda be, rr, v: stationary_variant_ops.expquad_dk_dr(rr, v, backend=be), (r, 1.3))
     _jit_matches_numpy(lambda be, rr, v: stationary_variant_ops.sinc_dk_dr(rr, v, backend=be), (r, 1.3))
     _jit_matches_numpy(
         lambda be, rr, v, p: stationary_variant_ops.expquadcos_dk_dperiod(rr, v, p, backend=be), (r, 1.3, 1.7)

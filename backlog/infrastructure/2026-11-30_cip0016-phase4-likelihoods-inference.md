@@ -87,6 +87,15 @@ Implemented on branch `cip0016-phase4b-probit`, stacked on `cip0016-phase4b-pois
 - `scripts/ops_audit_baseline.json` regenerated to list `normal_cdf_ops.py`. Ops audit, `paramz_inventory` and `api_inventory` checks all pass.
 - Full `GPy/testing` suite: 1074 passed, 23 skipped.
 
+## Slice 4c status
+
+Implemented on branch `cip0016-phase4c-exact-state`, stacked on `cip0016-phase4b-probit`, not yet pushed.
+
+- `exact_gp_ops` adds `ExactConditionedState(L, alpha, log_det)`, a NamedTuple (rule R7). `condition(K, Y, noise_variance, jitter, backend)` returns the log marginal and the state. `predict(state, Kxz, Kxx_diag, backend)` returns the latent predictive mean and variance.
+- `log_marginal_and_gradients` delegates to `condition` and keeps its return values. `ExactGaussianInference` is unchanged.
+- Golden values: 85 arrays (values and gradients) are bit-identical to the pre-change code.
+- Tests: `GPy/testing/test_cip0016_phase4c_exact_state.py` (18 tests). They match `GPRegression` for the log likelihood and the noiseless predictive mean and variance, check the variance against an explicit inverse, check the state's fields, check the 1-d and multi-output shapes, check finite differences of `dL_dK` and of the noise gradient, check float32 input returning float64, and check JAX jit, `jax.grad` and pytree parity.
+
 ## Related
 
 - CIP: `cip/cip0016.md` (Phase 4)

@@ -1,7 +1,12 @@
-"""Pure NumPy exact-GP inference primitives (CIP-000F Stage 2).
+"""Pure NumPy exact-GP inference primitives (CIP-000F Stage 2, CIP-0016 Phase 4c).
 
 Array-in / array-out helpers with no ``Model`` / ``Kern`` / ``paramz`` coupling.
 ``ExactGaussianInference.inference`` unwraps parameters and delegates here.
+
+``condition`` returns the log marginal and an explicit conditioned state (a tuple of
+arrays, rule R7). ``predict`` computes the latent predictive from that state, using
+only the Cholesky factor. ``log_marginal_and_gradients`` keeps its signature and its
+gradients, and is built on ``condition``.
 """
 
 from __future__ import annotations
@@ -13,6 +18,56 @@ from typing import Any, NamedTuple
 from ...util.backend import NUMPY, Backend, as_f64
 
 log_2_pi = np.log(2 * np.pi)
+
+
+class ExactConditionedState(NamedTuple):
+    """Conditioned exact-GP posterior (CIP-0016 rule R7): a tuple of arrays.
+
+    ``L`` is the lower Cholesky factor of ``K + (noise + jitter) I``. ``alpha`` is
+    ``(K + noise I)^{-1} Y`` with shape ``(N, D)``. ``log_det`` is ``log |K + noise I|``,
+    a scalar.
+    """
+
+    L: Any  # (N, N), lower
+    alpha: Any  # (N, D)
+    log_det: Any  # scalar
+
+
+def condition(K, Y, noise_variance, jitter=1e-8, backend: Backend = NUMPY):
+    """Exact GP log marginal likelihood and conditioned state from plain arrays.
+
+    Parameters are as in ``log_marginal_and_gradients``. Returns
+    ``(log_marginal, ExactConditionedState)``.
+    """
+    xp = backend.xp
+    K = as_f64(backend, K)
+    Y = as_f64(backend, Y)
+    if Y.ndim == 1:
+        Y = Y[:, None]
+    # Broadcasting, not first-element extraction: noise may be per-observation.
+    Ky = K + (as_f64(backend, noise_variance) + jitter) * xp.eye(K.shape[0])
+    LW = backend.cholesky(Ky)
+    alpha = backend.cho_solve(LW, Y)
+    W_logdet = 2.0 * xp.sum(xp.log(xp.diagonal(LW)))
+    log_marginal = 0.5 * (-Y.size * log_2_pi - Y.shape[1] * W_logdet - xp.sum(alpha * Y))
+    # Not wrapped in float(): that would fail on a JAX tracer. NumPy returns np.float64.
+    return log_marginal, ExactConditionedState(LW, alpha, W_logdet)
+
+
+def predict(state, Kxz, Kxx_diag, backend: Backend = NUMPY):
+    """Latent predictive mean ``(n, D)`` and variance ``(n,)`` at new inputs.
+
+    ``Kxz`` is ``(n, N)``, the covariance between the new and the training inputs, and
+    ``Kxx_diag`` is ``(n,)``. The variance is latent (no observation noise):
+    ``Kxx - ||L^{-1} Kzx||^2``, so ``state`` needs only the Cholesky factor.
+    """
+    xp = backend.xp
+    Kxz = as_f64(backend, Kxz)
+    Kxx_diag = as_f64(backend, Kxx_diag)
+    mean = Kxz @ state.alpha
+    V = backend.solve_triangular(state.L, Kxz.T)  # (N, n)
+    var = Kxx_diag - xp.sum(V * V, axis=0)
+    return mean, var
 
 
 def log_marginal_and_gradients(K, Y, noise_variance, jitter=1e-8, backend: Backend = NUMPY):
@@ -41,21 +96,14 @@ def log_marginal_and_gradients(K, Y, noise_variance, jitter=1e-8, backend: Backe
     Wi : ndarray, shape (N, N)
         Inverse of ``K + noise + jitter``.
     """
-    xp = backend.xp
     K = as_f64(backend, K)
     Y = as_f64(backend, Y)
     if Y.ndim == 1:
         Y = Y[:, None]
-    # Broadcasting, not first-element extraction: noise may be per-observation.
-    Ky = K + (as_f64(backend, noise_variance) + jitter) * xp.eye(K.shape[0])
-    LW = backend.cholesky(Ky)
-    Wi = backend.chol_inverse(LW)
-    alpha = backend.cho_solve(LW, Y)
-    W_logdet = 2.0 * xp.sum(xp.log(xp.diagonal(LW)))
-    log_marginal = 0.5 * (-Y.size * log_2_pi - Y.shape[1] * W_logdet - xp.sum(alpha * Y))
-    dL_dK = 0.5 * (alpha @ alpha.T - Y.shape[1] * Wi)
-    # Not wrapped in float(): that would fail on a JAX tracer. NumPy returns np.float64.
-    return log_marginal, dL_dK, alpha, LW, Wi
+    log_marginal, state = condition(K, Y, noise_variance, jitter=jitter, backend=backend)
+    Wi = backend.chol_inverse(state.L)
+    dL_dK = 0.5 * (state.alpha @ state.alpha.T - Y.shape[1] * Wi)
+    return log_marginal, dL_dK, state.alpha, state.L, Wi
 
 
 class ExactExtras(NamedTuple):

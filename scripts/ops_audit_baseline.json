@@ -17,6 +17,7 @@
     "GPy/likelihoods/bernoulli_ops.py",
     "GPy/likelihoods/gaussian_ops.py",
     "GPy/likelihoods/poisson_ops.py",
+    "GPy/util/normal_cdf_ops.py",
     "GPy/util/sparse_linalg.py"
   ],
   "findings": []

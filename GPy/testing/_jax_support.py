@@ -5,9 +5,28 @@ module does not import JAX; ``jax_backend()`` does, and skips the calling test
 when JAX is absent.
 """
 
+from functools import partial
+
 import pytest
 
-from GPy.util.backend import Backend
+from GPy.util import normal_cdf_ops
+from GPy.util.backend import Backend, Special
+
+
+def jax_special(jnp):
+    """The ``Special`` functions built from JAX primitives (CIP-0016 Phase 4b).
+
+    ``log_ndtr`` and ``ndtr`` are JAX's own. The Cody helpers are the same branch-free code the
+    NumPy backend runs, traced with ``jnp``.
+    """
+    import jax.scipy.special as jss
+
+    return Special(
+        jss.log_ndtr,
+        jss.ndtr,
+        partial(normal_cdf_ops.log_cdf_normal, jnp),
+        partial(normal_cdf_ops.deriv_log_cdf_normal, jnp),
+    )
 
 
 def jax_backend():
@@ -31,5 +50,13 @@ def jax_backend():
     def chol_inverse(L):
         return jsl.cho_solve((L, True), jnp.eye(L.shape[0], dtype=L.dtype))
 
-    backend = Backend(jnp, jnp.linalg.cholesky, solve_triangular, jnp.linalg.qr, cho_solve, chol_inverse)
+    backend = Backend(
+        jnp,
+        jnp.linalg.cholesky,
+        solve_triangular,
+        jnp.linalg.qr,
+        cho_solve,
+        chol_inverse,
+        jax_special(jnp),
+    )
     return jax, jnp, backend

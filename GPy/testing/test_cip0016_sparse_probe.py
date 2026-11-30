@@ -9,6 +9,7 @@ import pytest
 
 import GPy
 from GPy.inference.latent_function_inference import var_dtc_ops as ops
+from GPy.testing._jax_support import jax_special
 
 MODES = ["stable", "lq"]
 
@@ -154,7 +155,7 @@ def _jax_backend():
     def chol_inverse(L):
         return jsl.cho_solve((L, True), jnp.eye(L.shape[0], dtype=L.dtype))
 
-    be = ops.Backend(jnp, jnp.linalg.cholesky, solve_tri, jnp.linalg.qr, cho_solve, chol_inverse)
+    be = ops.Backend(jnp, jnp.linalg.cholesky, solve_tri, jnp.linalg.qr, cho_solve, chol_inverse, jax_special(jnp))
     return jax, jnp, be
 
 

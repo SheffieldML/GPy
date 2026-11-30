@@ -73,6 +73,29 @@ Implemented on branch `cip0016-phase4b-poisson-bernoulli`, stacked on `cip0016-p
 - `scripts/ops_audit_baseline.json` regenerated to list the two new ops modules.
 - Full `GPy/testing` suite: 1047 passed, 23 skipped.
 
+## Slice 4b-probit status
+
+Implemented on branch `cip0016-phase4b-probit`, stacked on `cip0016-phase4b-poisson-bernoulli`, not yet pushed.
+
+- `Backend` gains a `special` field (`Special` NamedTuple: `log_ndtr`, `ndtr`, `log_cdf_normal`, `deriv_log_cdf_normal`). `NUMPY` binds SciPy's `log_ndtr` and `ndtr`, and the Cody helpers from `normal_cdf_ops` through `partial(..., np)`. The three `Backend(...)` construction sites pass `jax_special(jnp)` in the tests.
+- `GPy/util/normal_cdf_ops.py` holds the Cody erf-based log-CDF and derivative as branch-free `xp.where` code, so it vectorises and emits no warnings from unselected lanes. `univariate_Gaussian` now delegates to it.
+- `bernoulli_ops` now covers the probit and Heaviside latent-space `logpdf`, `dlogpdf_df`, `d2logpdf_df2` and `d3logpdf_df3`, EP moment matching (probit with Seeger's Q-rewrite for the z<0 tail, Heaviside as a truncated normal), variational expectations (Gauss-Hermite), and predictive means. Sigma2 is capped at `1/tau`, and non-finite or non-positive values are floored at `_TINY`.
+- `bernoulli.py` delegates these paths to ops. It keeps label validation, the `ValueError` for unsupported links, the `gh_points` and `gh_w/sqrt(pi)` handling, and the `errstate` and shape checks on the class.
+- Golden values: 21 arrays (probit and Heaviside logpdf, derivatives, EP, variational, predictive) and 16 arrays from 4b are bit-identical to the pre-change code.
+- Tests: `GPy/testing/test_cip0016_phase4b_probit_ops.py` (27 tests). They cover Cody against SciPy, derivative forms, vectorised against scalar, the left tail, EP against quadrature (probit) and a truncated-normal closed form (Heaviside), warning-free evaluation on the extended grid, variational FD, class delegation, and JAX jit and grad parity.
+- Latent-space probit uses SciPy `log_ndtr`, while EP moments use the Cody helpers. The two differ in tail accuracy, so they are not interchangeable.
+- `scripts/ops_audit_baseline.json` regenerated to list `normal_cdf_ops.py`. Ops audit, `paramz_inventory` and `api_inventory` checks all pass.
+- Full `GPy/testing` suite: 1074 passed, 23 skipped.
+
+## Slice 4c status
+
+Implemented on branch `cip0016-phase4c-exact-state`, stacked on `cip0016-phase4b-probit`, not yet pushed.
+
+- `exact_gp_ops` adds `ExactConditionedState(L, alpha, log_det)`, a NamedTuple (rule R7). `condition(K, Y, noise_variance, jitter, backend)` returns the log marginal and the state. `predict(state, Kxz, Kxx_diag, backend)` returns the latent predictive mean and variance.
+- `log_marginal_and_gradients` delegates to `condition` and keeps its return values. `ExactGaussianInference` is unchanged.
+- Golden values: 85 arrays (values and gradients) are bit-identical to the pre-change code.
+- Tests: `GPy/testing/test_cip0016_phase4c_exact_state.py` (18 tests). They match `GPRegression` for the log likelihood and the noiseless predictive mean and variance, check the variance against an explicit inverse, check the state's fields, check the 1-d and multi-output shapes, check finite differences of `dL_dK` and of the noise gradient, check float32 input returning float64, and check JAX jit, `jax.grad` and pytree parity.
+
 ## Related
 
 - CIP: `cip/cip0016.md` (Phase 4)

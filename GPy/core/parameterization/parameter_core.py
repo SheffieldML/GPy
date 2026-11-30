@@ -288,7 +288,7 @@ class OptimizationHandlable(Constrainable):
         #if self.gradient.size != self.size:
         #    self._gradient_array_ = np.empty(self.size, dtype=np.float64)
 
-        from ._paramz.param import Param
+        from .param import Param
 
         if isinstance(self, Param):
             self._gradient_array_ = garray.reshape(self.shape)
@@ -308,7 +308,7 @@ class OptimizationHandlable(Constrainable):
 
     def _sync_params_to_children(self):
         """Copy the canonical flat parameter array into ndarray leaf parameters."""
-        from ._paramz.param import Param
+        from .param import Param
 
         offset = 0
         for parameter in self.parameters:
@@ -591,7 +591,7 @@ class Parameterizable(OptimizationHandlable):
 
         This is less then optimal, we are working on a better solution to that.
         """
-        from ._paramz.param import Param
+        from .param import Param
 
         def gather_params(self, plist):
             if isinstance(self,Param):

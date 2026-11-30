@@ -17,20 +17,19 @@ support parameterization of priors (:py:class:`GPy.core.parameterization.priors`
 from . import _paramz_bootstrap  # noqa: F401
 
 from .param import Param
-from .parameterized import Parameterized
+from .parameterized import Parameterized, ParametersChangedMeta
 from . import transformations
 from . import caching
 from . import domains
 from .caching import Cache_this, Cacher
 from .domains import _NEGATIVE, _POSITIVE, _REAL
 
-# CIP-0017 Phase 4f-2 / 4f-3: GPy owns core parameterization infrastructure.
+# CIP-0017 Phase 4f-2 / 4f-3 / 4f-4: GPy owns parameterization infrastructure.
 from . import index_operations, lists_and_dicts, observable, observable_array
 from .pickleable import Pickleable
 from .observable_array import ObsAr
 
-# Remaining vendored paramz symbols (to be migrated in 4f-4).
-from paramz.parameterized import ParametersChangedMeta
+# Remaining vendored paramz façade symbols (deprecated in 5a, removed in 5b).
 from paramz import Model as ParamzModel
 from paramz import load as paramz_load
 

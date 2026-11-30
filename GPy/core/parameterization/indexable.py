@@ -58,7 +58,7 @@ class Indexable(Nameable, Updateable):
         if not hasattr(self, "_index_operations"):
             self._index_operations = OrderedDict()
             from .index_operations import ParameterIndexOperations, ParameterIndexOperationsView
-            from ._paramz.param import Param
+            from .param import Param
             if isinstance(self, Param):
                 state = state[1]
             for name, io in state.iteritems():
@@ -156,7 +156,7 @@ class Indexable(Nameable, Updateable):
         !Warning! be sure to call this method on the highest parent of a hierarchy,
         as it uses the fixes to do its work
         """
-        from ._paramz.param import ParamConcatenation
+        from .param import ParamConcatenation
         if isinstance(param, ParamConcatenation):
             return np.hstack([self._raveled_index_for(p) for p in param.params])
         return param._raveled_index() + self._offset_for(param)

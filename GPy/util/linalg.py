@@ -9,6 +9,7 @@ from functools import lru_cache
 import logging
 
 import numpy as np
+from .rng import as_rng
 from scipy import linalg
 from scipy.linalg import lapack, blas
 
@@ -285,7 +286,7 @@ def pca(Y, input_dim):
     return X, W.T
 
 
-def ppca(Y, Q, iterations=100):
+def ppca(Y, Q, iterations=100, rng=None):
     """
     EM implementation for probabilistic pca.
 
@@ -293,11 +294,12 @@ def ppca(Y, Q, iterations=100):
     :param int Q: Dimensionality for reduced array
     :param int iterations: number of iterations for EM
     """
+    rng_gen = as_rng(rng)
     from numpy.ma import dot as madot
 
     N, D = Y.shape
     # Initialise W randomly
-    W = np.random.randn(D, Q) * 1e-3
+    W = rng_gen.standard_normal(size=(D, Q)) * 1e-3
     Y = np.ma.masked_invalid(Y, copy=0)
     mu = Y.mean(0)
     Ycentered = Y - mu

@@ -20,11 +20,11 @@ class SparseGPLVM(SparseGPRegression):
 
     """
 
-    def __init__(self, Y, input_dim, X=None, kernel=None, init="PCA", num_inducing=10):
+    def __init__(self, Y, input_dim, X=None, kernel=None, init="PCA", num_inducing=10, rng=None):
         if X is None:
             from ..util.initialization import initialize_latent
 
-            X, fracs = initialize_latent(init, input_dim, Y)
+            X, fracs = initialize_latent(init, input_dim, Y, rng=rng)
         X = Param("latent space", X)
         super(SparseGPLVM, self).__init__(X, Y, kernel=kernel, num_inducing=num_inducing)
         self.link_parameter(self.X, 0)

@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 
 from ..core.sparse_gp_mpi import SparseGP_MPI
 from .. import kern
@@ -515,8 +516,10 @@ class IBPLFM(SparseGP_MPI):
         mpi_comm=None,
         normalizer=False,
         variational_prior=None,
+        rng=None,
         **kwargs,
     ):
+        rng_gen = as_rng(rng)
         if kernel is None:
             kernel = kern.EQ_ODE2(input_dim, output_dim, rank)
 
@@ -524,7 +527,7 @@ class IBPLFM(SparseGP_MPI):
             gamma = np.empty(
                 (output_dim, rank)
             )  # The posterior probabilities of the binary variable in the variational approximation
-            gamma[:] = 0.5 + 0.1 * np.random.randn(output_dim, rank)
+            gamma[:] = 0.5 + 0.1 * rng_gen.standard_normal(size=(output_dim, rank))
             gamma[gamma > 1.0 - 1e-9] = 1.0 - 1e-9
             gamma[gamma < 1e-9] = 1e-9
         else:
@@ -532,7 +535,7 @@ class IBPLFM(SparseGP_MPI):
 
         # TODO: create a vector of inducing points
         if Z is None:
-            Z = np.random.permutation(X.copy())[:num_inducing]
+            Z = rng_gen.permutation(X.copy())[:num_inducing]
         assert Z.shape[1] == X.shape[1]
 
         if likelihood is None:

@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core import SparseGP
 from .. import likelihoods
 from .. import kern
@@ -78,7 +79,9 @@ class GPMultioutRegressionMD(SparseGP):
         init="GP",
         heter_noise=False,
         name="GPMRMD",
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         assert len(Y.shape) == 1 or Y.shape[1] == 1
 
         self.output_dim = int(np.max(indexD)) + 1
@@ -128,22 +131,28 @@ class GPMultioutRegressionMD(SparseGP):
         else:
             qU_mean = np.zeros(num_inducing)
             qU_var_col_W = (
-                np.random.randn(num_inducing[0], num_inducing[0] if qU_var_c_W_dim is None else qU_var_c_W_dim) * 0.01
+                rng_gen.standard_normal(
+                    size=(num_inducing[0], num_inducing[0] if qU_var_c_W_dim is None else qU_var_c_W_dim)
+                )
+                * 0.01
             )
             qU_var_col_diag = np.full(num_inducing[0], 1e-5)
             qU_var_row_W = (
-                np.random.randn(num_inducing[1], num_inducing[1] if qU_var_r_W_dim is None else qU_var_r_W_dim) * 0.01
+                rng_gen.standard_normal(
+                    size=(num_inducing[1], num_inducing[1] if qU_var_r_W_dim is None else qU_var_r_W_dim)
+                )
+                * 0.01
             )
             qU_var_row_diag = np.full(num_inducing[1], 1e-5)
 
         if Z is None:
-            Z = X[np.random.permutation(X.shape[0])[: num_inducing[0]]].copy()
+            Z = X[rng_gen.permutation(X.shape[0])[: num_inducing[0]]].copy()
         if X_row is None:
-            X_row = np.random.randn(self.output_dim, Xr_dim)
+            X_row = rng_gen.standard_normal(size=(self.output_dim, Xr_dim))
         if Xvariance_row is None:
             Xvariance_row = np.ones((self.output_dim, Xr_dim)) * 0.0001
         if Z_row is None:
-            Z_row = X_row[np.random.permutation(X_row.shape[0])[: num_inducing[1]]].copy()
+            Z_row = X_row[rng_gen.permutation(X_row.shape[0])[: num_inducing[1]]].copy()
 
         self.kern_row = kernel_row
         self.X_row = NormalPosterior(X_row, Xvariance_row, name="Xr")

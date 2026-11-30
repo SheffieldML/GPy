@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 import itertools
 import logging
 
@@ -76,6 +77,7 @@ class MRD(BayesianGPLVMMiniBatch):
         normalizer=False,
         stochastic=False,
         batchsize=10,
+        rng=None,
     ):
         self.logger = logging.getLogger(self.__class__.__name__)
         self.num_inducing = num_inducing
@@ -105,12 +107,12 @@ class MRD(BayesianGPLVMMiniBatch):
             self.inference_method = inference_method
 
         if X is None:
-            X, fracs = self._init_X(input_dim, initx, Ylist)
+            X, fracs = self._init_X(input_dim, initx, Ylist, rng=rng)
         else:
             fracs = [X.var(0)] * len(Ylist)
 
         if Z is None:
-            Z = self._init_Z(initz, X, input_dim)
+            Z = self._init_Z(initz, X, input_dim, rng=rng)
         self.Z = Param("inducing inputs", Z)
         self.num_inducing = self.Z.shape[0]  # ensure M==N if M>N
 
@@ -264,32 +266,34 @@ class MRD(BayesianGPLVMMiniBatch):
     def log_likelihood(self):
         return self._log_marginal_likelihood
 
-    def _init_X(self, input_dim, init="PCA", Ylist=None):
+    def _init_X(self, input_dim, init="PCA", Ylist=None, rng=None):
+        rng_gen = as_rng(rng)
         if Ylist is None:
             Ylist = self.Ylist
         if init in "PCA_concat":
-            X, fracs = initialize_latent("PCA", input_dim, np.hstack(Ylist))
+            X, fracs = initialize_latent("PCA", input_dim, np.hstack(Ylist), rng=rng)
             fracs = [fracs] * len(Ylist)
         elif init in "PCA_single":
             X = np.zeros((Ylist[0].shape[0], input_dim))
             fracs = np.empty((len(Ylist), input_dim))
             for qs, Y in zip(np.array_split(np.arange(input_dim), len(Ylist)), Ylist, strict=False):
-                x, frcs = initialize_latent("PCA", len(qs), Y)
+                x, frcs = initialize_latent("PCA", len(qs), Y, rng=rng)
                 X[:, qs] = x
                 fracs[:, qs] = frcs
         else:  # init == 'random':
-            X = np.random.randn(Ylist[0].shape[0], input_dim)
+            X = rng_gen.standard_normal(size=(Ylist[0].shape[0], input_dim))
             fracs = X.var(0)
             fracs = [fracs] * len(Ylist)
         X -= X.mean()
         X /= X.std()
         return X, fracs
 
-    def _init_Z(self, init, X, input_dim):
+    def _init_Z(self, init, X, input_dim, rng=None):
+        rng_gen = as_rng(rng)
         if init in "permute":
-            Z = np.random.permutation(X.copy())[: self.num_inducing]
+            Z = rng_gen.permutation(X.copy())[: self.num_inducing]
         elif init in "random":
-            Z = np.random.randn(self.num_inducing, input_dim) * X.var()
+            Z = rng_gen.standard_normal(size=(self.num_inducing, input_dim)) * X.var()
         return Z
 
     def predict(self, Xnew, full_cov=False, Y_metadata=None, kern=None, Yindex=0):

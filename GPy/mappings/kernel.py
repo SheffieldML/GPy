@@ -3,6 +3,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core.mapping import Mapping
 from ..core import Param
 
@@ -33,13 +34,14 @@ class Kernel(Mapping):
 
     """
 
-    def __init__(self, input_dim, output_dim, Z, kernel, name="kernmap"):
+    def __init__(self, input_dim, output_dim, Z, kernel, name="kernmap", rng=None):
+        rng_gen = as_rng(rng)
         super(Kernel, self).__init__(input_dim=input_dim, output_dim=output_dim, name=name)
         self.kern = kernel
         self.Z = Z
         self.num_bases, Zdim = Z.shape
         assert Zdim == self.input_dim
-        self.A = Param("A", np.random.randn(self.num_bases, self.output_dim))
+        self.A = Param("A", rng_gen.standard_normal(size=(self.num_bases, self.output_dim)))
         self.link_parameter(self.A)
 
     def f(self, X):

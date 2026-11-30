@@ -4,6 +4,7 @@ import warnings
 
 import numpy as np
 from ...util.linalg import jitchol, DSYR, dtrtrs, dpotrs, tdot, symmetrify
+from ...util.rng import as_rng
 from GPy.core.parameterization import ObsAr
 from . import ExactGaussianInference, VarDTC
 from ...util import diag
@@ -199,6 +200,8 @@ class posteriorParamsDTC(posteriorParamsBase):
 
 
 class EPBase:
+    rng = None
+
     def __init__(
         self,
         epsilon=1e-6,
@@ -209,6 +212,7 @@ class EPBase:
         ep_mode="alternated",
         parallel_updates=False,
         loading=False,
+        rng=None,
     ):
         """
         The expectation-propagation algorithm.
@@ -231,6 +235,8 @@ class EPBase:
         :ep_mode: string. It can be "nested" (EP is run every time the Hyperparameters change) or "alternated" (It runs EP at the beginning and then optimize the Hyperparameters).
         :parallel_updates: boolean. If true, updates of the parameters of the sites in parallel
         :loading: boolean. If True, prevents the EP parameters to change. Hack used when loading a serialized model
+        :param rng: optional random number generator used to draw the EP update order (None, int seed,
+            ``numpy.random.Generator``, or ``numpy.random.RandomState``); ``None`` uses the global ``numpy.random`` state
         """
         super(EPBase, self).__init__()
 
@@ -238,6 +244,7 @@ class EPBase:
         self.epsilon, self.eta, self.delta, self.max_iters = epsilon, eta, delta, max_iters
         self.ep_mode = ep_mode
         self.parallel_updates = parallel_updates
+        self.rng = None if rng is None else as_rng(rng)
         # FIXME: Hack for serialiation. If True, prevents the EP parameters to change when loading a serialized model
         self.loading = loading
         self.reset()
@@ -373,7 +380,7 @@ class EP(EPBase, ExactGaussianInference):
         self, num_data, cav_params, post_params, marg_moments, ga_approx, likelihood, Y, Y_metadata, update_order=None
     ):
         if update_order is None:
-            update_order = np.random.permutation(num_data)
+            update_order = as_rng(self.rng).permutation(num_data)
         for i in update_order:
             # Cavity distribution parameters
             cav_params._update_i(self.eta, ga_approx, post_params, i)
@@ -663,7 +670,7 @@ class EPDTC(EPBase, VarDTC):
         update_order=None,
     ):
         if update_order is None:
-            update_order = np.random.permutation(num_data)
+            update_order = as_rng(self.rng).permutation(num_data)
         for i in update_order:
             # Cavity distribution parameters
             cav_params._update_i(self.eta, ga_approx, post_params, i)

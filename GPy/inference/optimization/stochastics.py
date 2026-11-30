@@ -28,6 +28,8 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 # ===============================================================================
 
+from ...util.rng import as_rng
+
 
 class StochasticStorage:
     """
@@ -38,6 +40,8 @@ class StochasticStorage:
     [dimension indices, nan indices for those dimensions]
     so that the minibatches can be used as efficiently as possible.
     """
+
+    rng = None
 
     def __init__(self, model):
         """
@@ -89,11 +93,12 @@ class SparseGPStochastics(StochasticStorage):
     and the indices corresponding to those
     """
 
-    def __init__(self, model, batchsize=1, missing_data=True):
+    def __init__(self, model, batchsize=1, missing_data=True, rng=None):
         self.batchsize = batchsize
         self.output_dim = model.Y.shape[1]
         self.Y = model.Y_normalized
         self.missing_data = missing_data
+        self.rng = None if rng is None else as_rng(rng)
         self.reset()
         self.do_stochastics()
 
@@ -104,7 +109,7 @@ class SparseGPStochastics(StochasticStorage):
             self.current_dim = (self.current_dim + 1) % self.output_dim
             self.d = [[[self.current_dim], np.isnan(self.Y[:, self.current_dim]) if self.missing_data else None]]
         else:
-            self.d = np.random.choice(self.output_dim, size=self.batchsize, replace=False)
+            self.d = as_rng(self.rng).choice(self.output_dim, size=self.batchsize, replace=False)
             bdict = {}
             if self.missing_data:
                 opt = np.get_printoptions()

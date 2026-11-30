@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core.mapping import Mapping
 from ..core import Param
 
@@ -11,13 +12,14 @@ class MLP(Mapping):
     Mapping based on a multi-layer perceptron neural network model, with a single hidden layer
     """
 
-    def __init__(self, input_dim=1, output_dim=1, hidden_dim=3, name="mlpmap"):
+    def __init__(self, input_dim=1, output_dim=1, hidden_dim=3, name="mlpmap", rng=None):
+        rng_gen = as_rng(rng)
         super(MLP, self).__init__(input_dim=input_dim, output_dim=output_dim, name=name)
         self.hidden_dim = hidden_dim
-        self.W1 = Param("W1", np.random.randn(self.input_dim, self.hidden_dim))
-        self.b1 = Param("b1", np.random.randn(self.hidden_dim))
-        self.W2 = Param("W2", np.random.randn(self.hidden_dim, self.output_dim))
-        self.b2 = Param("b2", np.random.randn(self.output_dim))
+        self.W1 = Param("W1", rng_gen.standard_normal(size=(self.input_dim, self.hidden_dim)))
+        self.b1 = Param("b1", rng_gen.standard_normal(size=(self.hidden_dim,)))
+        self.W2 = Param("W2", rng_gen.standard_normal(size=(self.hidden_dim, self.output_dim)))
+        self.b2 = Param("b2", rng_gen.standard_normal(size=(self.output_dim,)))
         self.link_parameters(self.W1, self.b1, self.W2, self.b2)
 
     def f(self, X):

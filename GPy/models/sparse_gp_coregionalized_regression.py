@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core import SparseGP
 from ..inference.latent_function_inference import VarDTC
 from .. import kern
@@ -51,7 +52,9 @@ class SparseGPCoregionalizedRegression(SparseGP):
         W_rank=1,
         kernel_name="coreg",
         normalizer=False,
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         # Input and Output
         if Z_list is None:
             Z_list = []
@@ -82,7 +85,7 @@ class SparseGPCoregionalizedRegression(SparseGP):
             num_inducing = np.asarray(num_inducing)
             assert num_inducing.size == Ny, "Number of outputs do not match length of inducing inputs list."
             for ni, Xi in zip(num_inducing, X_list, strict=False):
-                i = np.random.permutation(Xi.shape[0])[:ni]
+                i = rng_gen.permutation(Xi.shape[0])[:ni]
                 Z_list.append(Xi[i].copy())
 
         Z, _, Iz = util.multioutput.build_XY(Z_list)

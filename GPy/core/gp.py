@@ -734,17 +734,29 @@ class GP(Model):
         :returns: Ysim: set of simulations,
         :rtype: np.ndarray (D x N x samples) (if D==1 we flatten out the first dimension)
         """
-        fsim = self.posterior_samples_f(X, size, rng=rng, **predict_kwargs)
+        from ..util.rng import as_rng
+
+        r = None if rng is None else as_rng(rng)
+        fsim = self.posterior_samples_f(X, size, rng=r, **predict_kwargs)
         if likelihood is None:
             likelihood = self.likelihood
         if self.normalizer is not None:
             # The likelihood is defined on the normalized scale (axis 1 is the output)
             fsim = np.moveaxis(self.normalizer.normalize(np.moveaxis(fsim, 1, -1)), -1, 1)
+
+        def _sample_likelihood(gp_slice):
+            if r is None:
+                return likelihood.samples(gp_slice, Y_metadata=Y_metadata)
+            try:
+                return likelihood.samples(gp_slice, Y_metadata=Y_metadata, rng=r)
+            except TypeError:
+                return likelihood.samples(gp_slice, Y_metadata=Y_metadata)
+
         if fsim.ndim == 3:
             for d in range(fsim.shape[1]):
-                fsim[:, d] = likelihood.samples(fsim[:, d], Y_metadata=Y_metadata)
+                fsim[:, d] = _sample_likelihood(fsim[:, d])
         else:
-            fsim = likelihood.samples(fsim, Y_metadata=Y_metadata)
+            fsim = _sample_likelihood(fsim)
         if self.normalizer is not None:
             fsim = np.moveaxis(self.normalizer.inverse_mean(np.moveaxis(fsim, 1, -1)), -1, 1)
         return fsim

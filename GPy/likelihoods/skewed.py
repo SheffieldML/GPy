@@ -233,10 +233,13 @@ class SkewGaussian(Likelihood):
         delta = alpha / np.sqrt(1.0 + alpha**2)
         return np.ones_like(gp) * (scale2 * (1.0 - 2.0 * delta**2 / np.pi))
 
-    def samples(self, gp, Y_metadata=None):
+    def samples(self, gp, Y_metadata=None, rng=None):
+        from ..util.rng import as_rng
+
         orig_shape = gp.shape
         loc = self.gp_link.transf(gp.flatten())
-        samples = stats.skewnorm.rvs(self._alpha(), loc=loc, scale=self._sigma())
+        random_state = None if rng is None else as_rng(rng)
+        samples = stats.skewnorm.rvs(self._alpha(), loc=loc, scale=self._sigma(), random_state=random_state)
         return np.asarray(samples).reshape(orig_shape)
 
 
@@ -395,11 +398,15 @@ class SkewExponential(Likelihood):
             )
         )
 
-    def samples(self, gp, Y_metadata=None):
+    def samples(self, gp, Y_metadata=None, rng=None):
         """
         Sample via the Azzalini conditioning representation:
         draw Laplace Z0 and independent N(0,1) Z1; accept Z0 if Z1 < α Z0.
         """
+        from ..util.rng import as_rng
+
+        r = as_rng(rng)
+        random_state = None if rng is None else r
         orig_shape = gp.shape
         n = int(np.prod(orig_shape))
         loc = self.gp_link.transf(gp.flatten())
@@ -410,8 +417,8 @@ class SkewExponential(Likelihood):
         # Rejection sampling; expected acceptance is 1/2
         while filled < n:
             need = n - filled
-            z0 = stats.laplace.rvs(scale=1.0 / rate, size=need * 2)
-            z1 = np.random.standard_normal(size=z0.shape)
+            z0 = stats.laplace.rvs(scale=1.0 / rate, size=need * 2, random_state=random_state)
+            z1 = r.standard_normal(size=z0.shape)
             keep = z1 < alpha * z0
             taken = z0[keep]
             take_n = min(need, taken.size)

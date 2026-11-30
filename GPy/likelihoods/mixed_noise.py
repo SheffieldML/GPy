@@ -75,12 +75,15 @@ class MixedNoise(Likelihood):
             )
         return lpd
 
-    def samples(self, gp, Y_metadata):
+    def samples(self, gp, Y_metadata, rng=None):
         """
         Returns a set of samples of observations based on a given value of the latent variable.
 
         :param gp: latent variable
         """
+        from ..util.rng import as_rng
+
+        r = as_rng(rng)
         N1, N2 = gp.shape
         Ysim = np.zeros((N1, N2))
         ind = Y_metadata["output_index"].flatten()
@@ -91,7 +94,7 @@ class MixedNoise(Likelihood):
             lik = self.likelihoods_list[j]
             _ysim = np.array(
                 [
-                    np.random.normal(lik.gp_link.transf(gpj), scale=np.sqrt(lik.variance), size=1)
+                    r.normal(lik.gp_link.transf(gpj), scale=np.sqrt(lik.variance), size=1)
                     for gpj in gp_filtered.flatten()
                 ]
             )

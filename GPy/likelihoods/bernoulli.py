@@ -244,16 +244,18 @@ class Bernoulli(Likelihood):
         p = self.predictive_mean(mu, var)
         return [np.asarray(p > (q / 100.0), dtype=np.int32) for q in quantiles]
 
-    def samples(self, gp, Y_metadata=None):
+    def samples(self, gp, Y_metadata=None, rng=None):
         """
         Returns a set of samples of observations based on a given value of the latent variable.
 
         :param gp: latent variable
         """
+        from ..util.rng import as_rng
+
         orig_shape = gp.shape
         gp = gp.flatten()
         ns = np.ones_like(gp, dtype=int)
-        Ysim = np.random.binomial(ns, self.gp_link.transf(gp))
+        Ysim = as_rng(rng).binomial(ns, self.gp_link.transf(gp))
         return Ysim.reshape(orig_shape)
 
     def exact_inference_gradients(self, dL_dKdiag, Y_metadata=None):

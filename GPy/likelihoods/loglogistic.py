@@ -345,17 +345,22 @@ class LogLogistic(Likelihood):
         """
         self.r.gradient = grads[0]
 
-    def samples(self, gp, Y_metadata=None):
+    def samples(self, gp, Y_metadata=None, rng=None):
         """
         Returns a set of samples of observations based on a given value of the latent variable.
 
         :param gp: latent variable
         """
+        from ..util.rng import as_rng
+
+        random_state = None if rng is None else as_rng(rng)
         orig_shape = gp.shape
         gp = gp.flatten()
         # rs = np.ones_like(gp)*self.r
         # scales = np.ones_like(gp)*np.sqrt(self.sigma2)
         # Ysim = sp.stats.fisk.rvs(rs, scale=self.gp_link.transf(gp))
-        Ysim = np.array([sp.stats.fisk.rvs(self.r, loc=0, scale=self.gp_link.transf(f)) for f in gp])
+        Ysim = np.array(
+            [sp.stats.fisk.rvs(self.r, loc=0, scale=self.gp_link.transf(f), random_state=random_state) for f in gp]
+        )
         # np.random.fisk(self.gp_link.transf(gp), c=self.r)
         return Ysim.reshape(orig_shape)

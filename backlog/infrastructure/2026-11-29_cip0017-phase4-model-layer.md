@@ -1,10 +1,10 @@
 ---
 id: 2026-11-29_cip0017-phase4-model-layer
 title: "CIP-0017 Phase 4 switch the model layer off paramz"
-status: Ready
+status: Completed
 priority: Medium
 created: "2026-11-29"
-last_updated: "2026-11-29"
+last_updated: "2026-11-30"
 category: infrastructure
 related_cips:
 - "0017"
@@ -58,3 +58,7 @@ Split into tasks 4a to 4e, done in order, with a speed bar of within 2% of param
 ### 2026-11-30
 
 Phase 4 reopened. The umbrella acceptance now requires 4f (base classes and transformations), 4g (index operations) and 4h (save, load and HDF5) to be complete. The earlier note that the vendored base is removed in Phase 5 is superseded: Phase 5a (1.20) only adds warnings, and Phase 5b (GPy2) removes the vendor. See CIP-0017 Phase 4 status.
+
+### 2026-11-30 (complete)
+
+Subtasks 4f, 4g and 4h are complete and merged into `main` (`a378b15d`). All GPy base classes (`Parameterized`, `Param`, `ObsAr`, `Priorizable`, `Model`, transformations) are owned by GPy with zero `_paramz` classes in their MROs, all `_parent_index_` uses are removed from GPy code, and `GPy.load` uses a GPy-owned compatibility unpickler. Marked Completed.

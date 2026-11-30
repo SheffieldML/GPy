@@ -87,6 +87,9 @@ class _ParamBase(Priorizable, ObsAr):
     _fixes_ = None
     parameters = []
     def __new__(cls, name, input_array, default_constraint=None):
+        from ...util.deprecation import warn_deprecated_if_external
+
+        warn_deprecated_if_external("param-class")
         obj = super(_ParamBase, cls).__new__(cls, input_array=input_array)
         obj._current_slice_ = (slice(obj.shape[0]),)
         obj._realshape_ = obj.shape

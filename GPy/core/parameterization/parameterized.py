@@ -70,6 +70,12 @@ def _inherit_doc(fromclass, done_classes=None):
 class ParametersChangedMeta(type):
 
     def __call__(self, *args, **kw):
+        from ...util.deprecation import _is_gpy_internal_module, warn_deprecated_if_external
+
+        if self is Parameterized or (
+            not _is_gpy_internal_module(self.__module__) and Parameterized in self.__bases__
+        ):
+            warn_deprecated_if_external("parameterized-class")
         self._in_init_ = True
         #import ipdb;ipdb.set_trace()
         initialize = kw.pop('initialize', True)

@@ -1,7 +1,7 @@
 ---
 id: 2026-11-30_cip0017-phase5a-deprecate-paramz-names
 title: "CIP-0017 Phase 5a (1.20): FutureWarning on paramz-facing public names"
-status: Ready
+status: Completed
 priority: Medium
 created: "2026-11-30"
 last_updated: "2026-11-30"
@@ -45,10 +45,10 @@ Use replacement text where one exists, otherwise "not carried into GPy2".
 
 ## Acceptance Criteria
 
-- [ ] Each entry in the list above emits one `FutureWarning` on user access
-- [ ] No warning on GPy's own internal use (test by running the full suite with warnings as errors for these keys, filtered to user call sites)
-- [ ] `DEPRECATIONS.md` and `REGISTRY` agree (`test_deprecation_helper` green)
-- [ ] Full suite green
+- [x] Each entry in the list above emits one `FutureWarning` on user access
+- [x] No warning on GPy's own internal use (test by running the full suite with warnings as errors for these keys, filtered to user call sites)
+- [x] `DEPRECATIONS.md` and `REGISTRY` agree (`test_deprecation_helper` green)
+- [x] Full suite green
 
 ## Implementation Notes
 
@@ -67,3 +67,9 @@ Use replacement text where one exists, otherwise "not carried into GPy2".
 ### 2026-11-30
 
 Created when Phase 5 was split into 5a (now, 1.20) and 5b (GPy2).
+
+Completed on branch `cip0017-phase5a-deprecations`:
+- Registered six Phase 5a entries in `GPy/util/deprecation.py` and regenerated `DEPRECATIONS.md`: `param-class` (`GPy.Param`), `parameterized-class` (`GPy.Parameterized`), `obsar-class` (`GPy.ObsAr`), `pickleable-pickle` (`Pickleable.pickle` -> `Model.save_model`), `paramz-load` (`GPy.core.parameterization.paramz_load` -> `GPy.load`), and `parameterized-save-hdf5` (`Parameterized.save` -> `Model.save_model`, per Phase 4h).
+- Added `warn_deprecated_if_external` so GPy's own internal use emits zero `FutureWarning`s while user call sites (including direct instantiation and user `Parameterized` subclasses) emit one `FutureWarning`.
+- Added triggers, transformation non-deprecation guard, internal zero-warning check, and user subclass test in `GPy/testing/test_deprecation_helper.py`.
+- Verified `scripts/api_inventory.py --check`, refreshed `PARAMZ_INVENTORY.txt`, and ran the full suite with `-W 'error::FutureWarning:GPy\.(?!testing\.)'` (1206 passed, 11 skipped, 0 failed).

@@ -61,6 +61,18 @@ Implemented on branch `cip0016-phase4a-gaussian-ops`, not yet pushed.
 - Tests: `GPy/testing/test_cip0016_phase4a_gaussian_ops.py`. They check the closed form against quadrature of the tilted density, class delegation, length-1 shapes, float32 input, and JAX jit and gradient parity against finite differences.
 - Full `GPy/testing` suite: 1034 passed, 23 skipped, once `PARAMZ_INVENTORY.txt` was regenerated for the moved `gaussian.py` line numbers.
 
+## Slice 4b status
+
+Implemented on branch `cip0016-phase4b-poisson-bernoulli`, stacked on `cip0016-phase4a-gaussian-ops`, not yet pushed.
+
+- `poisson_ops` covers the Log-link `logpdf`, `dlogpdf_df`, `d2logpdf_df2` and `d3logpdf_df3`, and the link-space `logpdf_link`, `dlogpdf_dlink`, `d2logpdf_dlink2` and `d3logpdf_dlink3`. The factorial term `gammaln(y+1)` is supplied by the caller, because the backend has no special functions. The `np.errstate` contexts stay on the class.
+- `bernoulli_ops` covers the link-space `logpdf_link`, `dlogpdf_dlink`, `d2logpdf_dlink2` and `d3logpdf_dlink3`.
+- Deferred: the Bernoulli probit paths and the EP moments. Both need special functions (`log_ndtr`, Cody helpers), which the backend does not provide. This needs a design decision about how special functions enter the backend-generic layer.
+- Golden values: 16 arrays (Poisson and link-space Bernoulli, both label conventions) are bit-identical to the pre-change code.
+- Tests: `GPy/testing/test_cip0016_phase4b_poisson_bernoulli_ops.py`. They check each derivative against central differences of the previous level, the zero-rate edge case, float32 input returning float64, class delegation, and JAX jit and gradient parity.
+- `scripts/ops_audit_baseline.json` regenerated to list the two new ops modules.
+- Full `GPy/testing` suite: 1047 passed, 23 skipped.
+
 ## Related
 
 - CIP: `cip/cip0016.md` (Phase 4)

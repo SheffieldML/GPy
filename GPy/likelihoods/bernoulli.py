@@ -4,7 +4,7 @@
 import numpy as np
 from scipy import special
 from ..util.univariate_Gaussian import std_norm_cdf, derivLogCdfNormal, logCdfNormal
-from . import link_functions
+from . import bernoulli_ops, link_functions
 from .likelihood import Likelihood
 
 
@@ -229,10 +229,8 @@ class Bernoulli(Likelihood):
         :rtype: float
         """
         # Prefer logpdf(f) for Probit; keep a stable link-space fallback for other links.
-        p = np.where(y == 1, inv_link_f, 1.0 - inv_link_f)
-        p = np.asarray(p, dtype=float)
         with np.errstate(divide="ignore"):
-            return np.log(np.clip(p, 0.0, 1.0))
+            return bernoulli_ops.logpdf_link(inv_link_f, y)
 
     def dlogpdf_dlink(self, inv_link_f, y, Y_metadata=None):
         """
@@ -249,9 +247,7 @@ class Bernoulli(Likelihood):
         :returns: gradient of log likelihood evaluated at points inverse link of f.
         :rtype: Nx1 array
         """
-        ff = np.clip(inv_link_f, 1e-300, 1 - 1e-300)
-        denom = np.where(y == 1, ff, -(1 - ff))
-        return 1.0 / denom
+        return bernoulli_ops.dlogpdf_dlink(inv_link_f, y)
 
     def d2logpdf_dlink2(self, inv_link_f, y, Y_metadata=None):
         """
@@ -274,8 +270,7 @@ class Bernoulli(Likelihood):
             Will return diagonal of hessian, since every where else it is 0, as the likelihood factorizes over cases
             (the distribution for y_i depends only on inverse link of f_i not on inverse link of f_(j!=i)
         """
-        arg = np.where(y == 1, inv_link_f, 1.0 - inv_link_f)
-        ret = -1.0 / np.square(np.clip(arg, 1e-300, 1e300))
+        ret = bernoulli_ops.d2logpdf_dlink2(inv_link_f, y)
         if np.any(np.isinf(ret)):
             raise FloatingPointError("Inf values in Bernoulli d2log_pdf")
         return ret
@@ -296,8 +291,7 @@ class Bernoulli(Likelihood):
         :rtype: Nx1 array
         """
         assert np.atleast_1d(inv_link_f).shape == np.atleast_1d(y).shape
-        arg = np.clip(np.where(y == 1, inv_link_f, 1.0 - inv_link_f), 1e-300, 1e300)
-        return np.where(y == 1, 2.0 / (arg**3), -2.0 / (arg**3))
+        return bernoulli_ops.d3logpdf_dlink3(inv_link_f, y)
 
     def predictive_quantiles(self, mu, var, quantiles, Y_metadata=None):
         """

@@ -6,10 +6,11 @@ from ...core.parameterization.param import Param
 from GPy.core.parameterization.transformations import Logexp
 from GPy.core.parameterization.caching import Cache_this
 from ...util.linalg import tdot, mdot
+from ...util.rng import as_rng
 
 
 class BasisFuncKernel(Kern):
-    def __init__(self, input_dim, variance=1.0, active_dims=None, ARD=False, name="basis func kernel"):
+    def __init__(self, input_dim, variance=1.0, active_dims=None, ARD=False, name="basis func kernel", rng=None):
         """
         Abstract superclass for kernels with explicit basis functions for use in GPy.
 
@@ -21,7 +22,7 @@ class BasisFuncKernel(Kern):
         )
         self.ARD = ARD
         if self.ARD:
-            phi_test = self._phi(np.random.normal(0, 1, (1, self.input_dim)))
+            phi_test = self._phi(as_rng(rng).normal(0, 1, (1, self.input_dim)))
             variance = variance * np.ones(phi_test.shape[1])
         else:
             variance = np.array(variance)
@@ -115,7 +116,7 @@ class BasisFuncKernel(Kern):
 
 
 class PolynomialBasisFuncKernel(BasisFuncKernel):
-    def __init__(self, input_dim, degree, variance=1.0, active_dims=None, ARD=True, name="polynomial_basis"):
+    def __init__(self, input_dim, degree, variance=1.0, active_dims=None, ARD=True, name="polynomial_basis", rng=None):
         """
         A linear segment transformation. The segments start at start, \
         are then linear to stop and constant again. The segments are
@@ -126,7 +127,7 @@ class PolynomialBasisFuncKernel(BasisFuncKernel):
         Behaviour of start stop is as np.where(X<start) would do.
         """
         self.degree = degree
-        super(PolynomialBasisFuncKernel, self).__init__(input_dim, variance, active_dims, ARD, name)
+        super(PolynomialBasisFuncKernel, self).__init__(input_dim, variance, active_dims, ARD, name, rng=rng)
 
     @Cache_this(limit=3, ignore_args=())
     def _phi(self, X):
@@ -137,7 +138,9 @@ class PolynomialBasisFuncKernel(BasisFuncKernel):
 
 
 class LinearSlopeBasisFuncKernel(BasisFuncKernel):
-    def __init__(self, input_dim, start, stop, variance=1.0, active_dims=None, ARD=False, name="linear_segment"):
+    def __init__(
+        self, input_dim, start, stop, variance=1.0, active_dims=None, ARD=False, name="linear_segment", rng=None
+    ):
         """
         A linear segment transformation. The segments start at start, \
         are then linear to stop and constant again. The segments are
@@ -150,7 +153,7 @@ class LinearSlopeBasisFuncKernel(BasisFuncKernel):
 
         self.start = np.array(start)
         self.stop = np.array(stop)
-        super(LinearSlopeBasisFuncKernel, self).__init__(input_dim, variance, active_dims, ARD, name)
+        super(LinearSlopeBasisFuncKernel, self).__init__(input_dim, variance, active_dims, ARD, name, rng=rng)
 
     @Cache_this(limit=3, ignore_args=())
     def _phi(self, X):
@@ -167,9 +170,9 @@ class ChangePointBasisFuncKernel(BasisFuncKernel):
     np.where(self.X < self.changepoint), -1, 1)
     """
 
-    def __init__(self, input_dim, changepoint, variance=1.0, active_dims=None, ARD=False, name="changepoint"):
+    def __init__(self, input_dim, changepoint, variance=1.0, active_dims=None, ARD=False, name="changepoint", rng=None):
         self.changepoint = np.array(changepoint)
-        super(ChangePointBasisFuncKernel, self).__init__(input_dim, variance, active_dims, ARD, name)
+        super(ChangePointBasisFuncKernel, self).__init__(input_dim, variance, active_dims, ARD, name, rng=rng)
 
     @Cache_this(limit=3, ignore_args=())
     def _phi(self, X):
@@ -183,8 +186,10 @@ class DomainKernel(LinearSlopeBasisFuncKernel):
     in the range from start to stop.
     """
 
-    def __init__(self, input_dim, start, stop, variance=1.0, active_dims=None, ARD=False, name="constant_domain"):
-        super(DomainKernel, self).__init__(input_dim, start, stop, variance, active_dims, ARD, name)
+    def __init__(
+        self, input_dim, start, stop, variance=1.0, active_dims=None, ARD=False, name="constant_domain", rng=None
+    ):
+        super(DomainKernel, self).__init__(input_dim, start, stop, variance, active_dims, ARD, name, rng=rng)
 
     @Cache_this(limit=3, ignore_args=())
     def _phi(self, X):
@@ -200,7 +205,16 @@ class LogisticBasisFuncKernel(BasisFuncKernel):
     """
 
     def __init__(
-        self, input_dim, centers, variance=1.0, slope=1.0, active_dims=None, ARD=False, ARD_slope=True, name="logistic"
+        self,
+        input_dim,
+        centers,
+        variance=1.0,
+        slope=1.0,
+        active_dims=None,
+        ARD=False,
+        ARD_slope=True,
+        name="logistic",
+        rng=None,
     ):
         self.centers = np.atleast_2d(centers)
         if ARD:
@@ -210,7 +224,7 @@ class LogisticBasisFuncKernel(BasisFuncKernel):
             self.slope = Param("slope", slope * np.ones(self.centers.size))
         else:
             self.slope = Param("slope", slope)
-        super(LogisticBasisFuncKernel, self).__init__(input_dim, variance, active_dims, ARD, name)
+        super(LogisticBasisFuncKernel, self).__init__(input_dim, variance, active_dims, ARD, name, rng=rng)
         self.link_parameter(self.slope)
 
     @Cache_this(limit=3, ignore_args=())

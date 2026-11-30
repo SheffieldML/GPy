@@ -3,6 +3,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core.mapping import Mapping
 from ..core.parameterization import Param
 
@@ -25,9 +26,10 @@ class Linear(Mapping):
 
     """
 
-    def __init__(self, input_dim, output_dim, name="linmap"):
+    def __init__(self, input_dim, output_dim, name="linmap", rng=None):
+        rng_gen = as_rng(rng)
         super(Linear, self).__init__(input_dim=input_dim, output_dim=output_dim, name=name)
-        self.A = Param("A", np.random.randn(self.input_dim, self.output_dim))
+        self.A = Param("A", rng_gen.standard_normal(size=(self.input_dim, self.output_dim)))
         self.link_parameter(self.A)
 
     def f(self, X):

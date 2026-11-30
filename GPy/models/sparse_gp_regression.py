@@ -3,6 +3,7 @@
 
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core.sparse_gp_mpi import SparseGP_MPI
 from .. import likelihoods
 from .. import kern
@@ -43,7 +44,9 @@ class SparseGPRegression(SparseGP_MPI):
         normalizer=None,
         mpi_comm=None,
         name="sparse_gp",
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         num_data, input_dim = X.shape
 
         # kern defaults to rbf (plus white for stability)
@@ -52,7 +55,7 @@ class SparseGPRegression(SparseGP_MPI):
 
         # Z defaults to a subset of the data
         if Z is None:
-            i = np.random.permutation(num_data)[: min(num_inducing, num_data)]
+            i = rng_gen.permutation(num_data)[: min(num_inducing, num_data)]
             Z = X.view(np.ndarray)[i].copy()
         else:
             assert Z.shape[1] == input_dim

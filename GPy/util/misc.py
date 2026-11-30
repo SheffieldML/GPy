@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from .rng import as_rng
 
 _lim_val = np.finfo(np.float64).max
 _lim_val_exp = np.log(_lim_val)
@@ -101,7 +102,7 @@ def linear_grid(D, n=100, min_max=(-100, 100)):
     return G * g[:, None]
 
 
-def kmm_init(X, m=10):
+def kmm_init(X, m=10, rng=None):
     """
     This is the same initialization algorithm that is used
     in Kmeans++. It's quite simple and very useful to initialize
@@ -111,18 +112,19 @@ def kmm_init(X, m=10):
     :param m: number of inducing points
 
     """
+    rng_gen = as_rng(rng)
 
     # compute the distances
     XXT = np.dot(X, X.T)
     D = -2.0 * XXT + np.diag(XXT)[:, np.newaxis] + np.diag(XXT)[np.newaxis, :]
 
     # select the first point
-    s = np.random.permutation(X.shape[0])[0]
+    s = rng_gen.permutation(X.shape[0])[0]
     inducing = [s]
     prob = D[s] / D[s].sum()
 
     for _z in range(m - 1):
-        s = np.random.multinomial(1, prob.flatten()).argmax()
+        s = rng_gen.multinomial(1, prob.flatten()).argmax()
         inducing.append(s)
         prob = D[s] / D[s].sum()
 

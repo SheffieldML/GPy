@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ...util.rng import as_rng
 from ...util.gaussian_special import wofz
 from .kern import Kern
 from ...core.parameterization import Param
@@ -65,7 +66,9 @@ class EQ_ODE2(Kern):
         B=None,
         active_dims=None,
         name="eq_ode2",
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         # input_dim should be 1, but kern._slice_X is not returning index information required to evaluate kernels
         assert input_dim == 2, "only defined for 1 input dims"
         super(EQ_ODE2, self).__init__(input_dim=input_dim, active_dims=active_dims, name=name)
@@ -73,7 +76,7 @@ class EQ_ODE2(Kern):
         self.output_dim = output_dim
 
         if lengthscale is None:
-            lengthscale = 0.5 + np.random.rand(self.rank)
+            lengthscale = 0.5 + rng_gen.random(size=(self.rank,))
         else:
             lengthscale = np.asarray(lengthscale)
             assert lengthscale.size in [1, self.rank], "Bad number of lengthscales"

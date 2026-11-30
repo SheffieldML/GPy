@@ -7,6 +7,7 @@ from ..core import Mapping
 from ..kern import Kern, RBF
 from ..inference.latent_function_inference import ExactStudentTInference
 from ..util.normalizer import Standardize
+from ..util.rng import as_rng
 
 import numpy as np
 from scipy import stats
@@ -259,13 +260,15 @@ class TPRegression(Model):
 
         return quantiles
 
-    def posterior_samples(self, X, size=10, full_cov=False, Y_metadata=None, likelihood=None, **predict_kwargs):
+    def posterior_samples(
+        self, X, size=10, full_cov=False, Y_metadata=None, likelihood=None, rng=None, **predict_kwargs
+    ):
         """
         Samples the posterior GP at the points X, equivalent to posterior_samples_f due to the absence of a likelihood.
         """
-        return self.posterior_samples_f(X, size, full_cov=full_cov, **predict_kwargs)
+        return self.posterior_samples_f(X, size, full_cov=full_cov, rng=rng, **predict_kwargs)
 
-    def posterior_samples_f(self, X, size=10, full_cov=True, **predict_kwargs):
+    def posterior_samples_f(self, X, size=10, full_cov=True, rng=None, **predict_kwargs):
         """
         Samples the posterior TP at the points X.
 
@@ -275,18 +278,21 @@ class TPRegression(Model):
         :type size: int.
         :param full_cov: whether to return the full covariance matrix, or just the diagonal.
         :type full_cov: bool.
+        :param rng: optional random number generator (None, int seed,
+            ``numpy.random.Generator``, or ``numpy.random.RandomState``); ``None`` uses the global ``numpy.random`` state
         :returns: fsim: set of simulations
         :rtype: np.ndarray (D x N x samples) (if D==1 we flatten out the first dimension)
         """
         mu, var = self._raw_predict(X, full_cov=full_cov, **predict_kwargs)
         if self.normalizer is not None:
             mu, var = self.normalizer.inverse_mean(mu), self.normalizer.inverse_variance(var)
+        rng_gen = as_rng(rng)
 
         def sim_one_dim(m, v):
             nu = self.nu + 2 + self.num_data
             v = np.diag(v.flatten()) if not full_cov else v
-            Z = np.random.multivariate_normal(np.zeros(X.shape[0]), v, size).T
-            g = np.tile(np.random.gamma(nu / 2.0, 2.0 / nu, size), (X.shape[0], 1))
+            Z = rng_gen.multivariate_normal(np.zeros(X.shape[0]), v, size).T
+            g = np.tile(rng_gen.gamma(nu / 2.0, 2.0 / nu, size), (X.shape[0], 1))
             return m + Z / np.sqrt(g)
 
         if self.output_dim == 1:

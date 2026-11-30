@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core.mapping import Mapping
 from ..core import Param
 from ..core.parameterization.priors import Gaussian
@@ -14,7 +15,9 @@ class MLPext(Mapping):
     last layer is linear.
     """
 
-    def __init__(self, input_dim=1, output_dim=1, hidden_dims=None, prior=None, activation="tanh", name="mlpmap"):
+    def __init__(
+        self, input_dim=1, output_dim=1, hidden_dims=None, prior=None, activation="tanh", name="mlpmap", rng=None
+    ):
         """
         :param input_dim: number of input dimensions
         :param output_dim: number of output dimensions
@@ -23,6 +26,7 @@ class MLPext(Mapping):
         :param activation: choose activation function. Allowed values are 'tanh' and 'sigmoid'
         :param name:
         """
+        rng_gen = as_rng(rng)
         if hidden_dims is None:
             hidden_dims = [3]
         super(MLPext, self).__init__(input_dim=input_dim, output_dim=output_dim, name=name)
@@ -35,8 +39,8 @@ class MLPext(Mapping):
         for i in np.arange(len(hidden_dims) + 1):
             in_dim = input_dim if i == 0 else hidden_dims[i - 1]
             out_dim = output_dim if i == len(hidden_dims) else hidden_dims[i]
-            self.W_list.append(Param(f"W{i}", np.random.randn(in_dim, out_dim)))
-            self.b_list.append(Param(f"b{i}", np.random.randn(out_dim)))
+            self.W_list.append(Param(f"W{i}", rng_gen.standard_normal(size=(in_dim, out_dim))))
+            self.b_list.append(Param(f"b{i}", rng_gen.standard_normal(size=(out_dim,))))
 
         if prior is not None:
             for W, b in zip(self.W_list, self.b_list, strict=False):

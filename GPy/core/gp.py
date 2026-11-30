@@ -820,7 +820,7 @@ class GP(Model):
         self.parameters_changed()
         return runs
 
-    def infer_newX(self, Y_new, optimize=True):
+    def infer_newX(self, Y_new, optimize=True, rng=None):
         """
         Infer X for the new observed data *Y_new*.
 
@@ -828,12 +828,14 @@ class GP(Model):
         :type Y_new: numpy.ndarray
         :param optimize: whether to optimize the location of new X (True by default)
         :type optimize: boolean
+        :param rng: optional random number generator used for the ``"rand"`` initialisation (None, int seed,
+            ``numpy.random.Generator``, or ``numpy.random.RandomState``)
         :return: a tuple containing the posterior estimation of X and the model that optimize X
         :rtype: (:class:`~GPy.core.parameterization.variational.VariationalPosterior` and numpy.ndarray, :class:`~GPy.core.model.Model`)
         """
         from ..inference.latent_function_inference.inferenceX import infer_newX
 
-        return infer_newX(self, Y_new, optimize=optimize)
+        return infer_newX(self, Y_new, optimize=optimize, rng=rng)
 
     def log_predictive_density(self, x_test, y_test, Y_metadata=None):
         """

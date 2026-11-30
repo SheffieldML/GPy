@@ -5,9 +5,10 @@ import numpy as np
 from ...core import Model
 from GPy.core.parameterization import variational
 from ...util.linalg import tdot
+from ...util.rng import as_rng
 
 
-def infer_newX(model, Y_new, optimize=True, init="L2"):
+def infer_newX(model, Y_new, optimize=True, init="L2", rng=None):
     """
     Infer the distribution of X for the new observed data *Y_new*.
 
@@ -20,7 +21,7 @@ def infer_newX(model, Y_new, optimize=True, init="L2"):
     :return: a tuple containing the estimated posterior distribution of X and the model that optimize X
     :rtype: (GPy.core.parameterization.variational.VariationalPosterior, GPy.core.Model)
     """
-    infr_m = InferenceX(model, Y_new, init=init)
+    infr_m = InferenceX(model, Y_new, init=init, rng=rng)
 
     if optimize:
         infr_m.optimize()
@@ -45,7 +46,7 @@ class InferenceX(Model):
     :type init: 'L2', 'NCC' and 'rand'
     """
 
-    def __init__(self, model, Y, name="inferenceX", init="L2"):
+    def __init__(self, model, Y, name="inferenceX", init="L2", rng=None):
         if np.isnan(Y).any() or getattr(model, "missing_data", False):
             assert Y.shape[0] == 1, (
                 "The current implementation of inference X only support one data point at a time with missing data!"
@@ -86,12 +87,12 @@ class InferenceX(Model):
             self.uncertain_input = False
             self.Z = model.X.copy()
         self.Y = Y
-        self.X = self._init_X(model, Y, init=init)
+        self.X = self._init_X(model, Y, init=init, rng=rng)
         self.compute_dL()
 
         self.link_parameter(self.X)
 
-    def _init_X(self, model, Y_new, init="L2"):
+    def _init_X(self, model, Y_new, init="L2", rng=None):
         # Initialize the new X by finding the nearest point in Y space.
 
         Y = model.Y
@@ -105,7 +106,7 @@ class InferenceX(Model):
             elif init == "NCC":
                 dist = Y_new.dot(Y.T)
             elif init == "rand":
-                dist = np.random.rand(Y_new.shape[0], Y.shape[0])
+                dist = as_rng(rng).random(size=(Y_new.shape[0], Y.shape[0]))
         idx = dist.argmin(axis=1)
 
         from ...models import SSGPLVM

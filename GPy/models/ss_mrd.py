@@ -3,6 +3,7 @@ The Maniforld Relevance Determination model with the spike-and-slab prior
 """
 
 import numpy as np
+from ..util.rng import as_rng
 from ..core import Model
 from .ss_gplvm import SSGPLVM
 from GPy.core.parameterization.variational import (
@@ -38,13 +39,14 @@ class SSMRD(Model):
         IBP=False,
         alpha=2.0,
         taus=None,
+        rng=None,
     ):
         super(SSMRD, self).__init__(name)
         self.mpi_comm = mpi_comm
         self._PROPAGATE_ = False
 
         # initialize X for individual models
-        X, X_variance, Gammas, fracs = self._init_X(Ylist, input_dim, X, X_variance, Gammas, initx)
+        X, X_variance, Gammas, fracs = self._init_X(Ylist, input_dim, X, X_variance, Gammas, initx, rng=rng)
         self.X = NormalPosterior(means=X, variances=X_variance)
 
         if kernels is None:
@@ -115,7 +117,8 @@ class SSMRD(Model):
     def log_likelihood(self):
         return self._log_marginal_likelihood
 
-    def _init_X(self, Ylist, input_dim, X=None, X_variance=None, Gammas=None, initx="PCA_concat"):
+    def _init_X(self, Ylist, input_dim, X=None, X_variance=None, Gammas=None, initx="PCA_concat", rng=None):
+        rng_gen = as_rng(rng)
         # Divide latent dimensions
         idx = np.empty((input_dim,), dtype=int)
         residue = (input_dim) % (len(Ylist))
@@ -137,22 +140,22 @@ class SSMRD(Model):
                     Y = Ylist[i]
                     dim = (idx == i).sum()
                     if dim > 0:
-                        x, fr = initialize_latent("PCA", dim, Y)
+                        x, fr = initialize_latent("PCA", dim, Y, rng=rng)
                         X[:, idx == i] = x
                         fracs[idx == i] = fr
             elif initx == "PCA_joint":
                 y = np.hstack(Ylist)
                 from ..util.initialization import initialize_latent
 
-                X, fracs = initialize_latent("PCA", input_dim, y)
+                X, fracs = initialize_latent("PCA", input_dim, y, rng=rng)
             else:
-                X = np.random.randn(Ylist[0].shape[0], input_dim)
+                X = rng_gen.standard_normal(size=(Ylist[0].shape[0], input_dim))
                 fracs = np.ones(input_dim)
         else:
             fracs = np.ones(input_dim)
 
         if X_variance is None:  # The variance of the variational approximation (S)
-            X_variance = np.random.uniform(0, 0.1, X.shape)
+            X_variance = rng_gen.uniform(0, 0.1, X.shape)
 
         if Gammas is None:
             Gammas = []
@@ -160,7 +163,7 @@ class SSMRD(Model):
                 gamma = np.empty_like(
                     X
                 )  # The posterior probabilities of the binary variable in the variational approximation
-                gamma[:] = 0.5 + 0.1 * np.random.randn(X.shape[0], input_dim)
+                gamma[:] = 0.5 + 0.1 * rng_gen.standard_normal(size=(X.shape[0], input_dim))
                 gamma[gamma > 1.0 - 1e-9] = 1.0 - 1e-9
                 gamma[gamma < 1e-9] = 1e-9
                 Gammas.append(gamma)

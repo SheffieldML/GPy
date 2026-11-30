@@ -3,6 +3,7 @@
 
 from .kern import Kern
 import numpy as np
+from ...util.rng import as_rng
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 from . import coregionalize_ops
@@ -50,14 +51,16 @@ class Coregionalize(Kern):
         kappa=None,
         active_dims=None,
         name="coregion",
+        rng=None,
     ):
+        rng_gen = as_rng(rng)
         super(Coregionalize, self).__init__(input_dim, active_dims, name=name)
         self.output_dim = output_dim
         self.rank = rank
         if self.rank > output_dim:
             print("Warning: Unusual choice of rank, it should normally be less than the output_dim.")
         if W is None:
-            W = 0.5 * np.random.randn(self.output_dim, self.rank) / np.sqrt(self.rank)
+            W = 0.5 * rng_gen.standard_normal(size=(self.output_dim, self.rank)) / np.sqrt(self.rank)
         else:
             assert W.shape == (self.output_dim, self.rank)
         self.W = Param("W", W)

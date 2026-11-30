@@ -15,7 +15,9 @@ class GPLVM(GP):
 
     """
 
-    def __init__(self, Y, input_dim, init="PCA", X=None, kernel=None, name="gplvm", Y_metadata=None, normalizer=False):
+    def __init__(
+        self, Y, input_dim, init="PCA", X=None, kernel=None, name="gplvm", Y_metadata=None, normalizer=False, rng=None
+    ):
         """
         :param Y: observed data
         :type Y: np.ndarray
@@ -32,7 +34,7 @@ class GPLVM(GP):
         if X is None:
             from ..util.initialization import initialize_latent
 
-            X, fracs = initialize_latent(init, input_dim, Y)
+            X, fracs = initialize_latent(init, input_dim, Y, rng=rng)
         else:
             fracs = np.ones(input_dim)
         if kernel is None:

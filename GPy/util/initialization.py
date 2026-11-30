@@ -5,16 +5,18 @@ Created on 24 Feb 2014
 """
 
 import numpy as np
+from .rng import as_rng
 import warnings
 from ..util.pca import PCA
 from .deprecation import warn_deprecated
 
 
-def initialize_latent(init, input_dim, Y):
+def initialize_latent(init, input_dim, Y, rng=None):
     """
     :param init: initialization method for the latent space, 'PCA' or 'random'
     """
-    Xr = np.asfortranarray(np.random.normal(0, 1, (Y.shape[0], input_dim)))
+    rng_gen = as_rng(rng)
+    Xr = np.asfortranarray(rng_gen.normal(0, 1, (Y.shape[0], input_dim)))
     if init == "PCA":
         p = PCA(Y)
         PC = p.project(Y, min(input_dim, Y.shape[1]))
@@ -30,9 +32,9 @@ def initialize_latent(init, input_dim, Y):
 
         YYT = tdot(Y)
         diag.add(YYT, 1e-6)
-        EMP = np.asfortranarray(np.random.multivariate_normal(np.zeros(Y.shape[0]), YYT, min(input_dim, Y.shape[1])).T)
+        EMP = np.asfortranarray(rng_gen.multivariate_normal(np.zeros(Y.shape[0]), YYT, min(input_dim, Y.shape[1])).T)
         Xr[: EMP.shape[0], : EMP.shape[1]] = EMP
-        var = np.random.uniform(0.5, 1.5, input_dim)
+        var = rng_gen.uniform(0.5, 1.5, input_dim)
     elif init in ("random", "rand"):
         # 'rand' is a long-standing alias used by SSGPLVM / examples (#1210).
         var = Xr.var(0)

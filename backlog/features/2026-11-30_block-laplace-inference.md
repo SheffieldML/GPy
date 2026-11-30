@@ -6,7 +6,7 @@ priority: "Medium"
 created: "2026-11-30"
 last_updated: "2026-11-30"
 category: "features"
-related_cips: []
+related_cips: ["0019"]
 owner: "Neil Lawrence"
 dependencies: []
 tags:
@@ -23,7 +23,7 @@ tags:
 
 GPy's `Laplace` assumes one latent per datum: W is N x 1 and the matrix B = I + W^{1/2} K W^{1/2} is N x N. A K-class softmax needs K latents per datum, a block-diagonal negative Hessian with K x K blocks, and a stacked system of size N K. That is outside what `Laplace.inference` can express.
 
-`LaplaceBlock` (`GPy/inference/latent_function_inference/laplace.py`, class at about line 449) was meant to cover this, but it is not a working implementation. It has no callers and no tests. It clips only the diagonal of W, and it expects a 3-D `dW_df` that no GPy likelihood provides. It is tracked for removal in `2026-11-30_deprecate-laplace-block`.
+`LaplaceBlock` (`GPy/inference/latent_function_inference/laplace.py`, class at about line 449) was meant to cover this, but it is not a working implementation. It has no callers and no tests. It clips only the diagonal of W, and it expects a 3-D `dW_df` that no GPy likelihood provides. It is tracked for removal in `2026-11-30_remove-laplace-block`.
 
 GPc already has a working version to follow. `CLaplaceInference::runBlock` in GPc (`CLaplaceInference.cpp`, around line 375) solves the stacked system with A = K_f^{-1} + W, using a block-diagonal W from `pointDerivsBlock`. Its CIP-003E phase 5 is complete. GPc's block solve is dense and costs O((N K)^3). The CIP states that it is not Rasmussen & Williams Algorithm 3.4.
 
@@ -42,7 +42,7 @@ Steps:
 - [ ] `checkgrad` passes for a block likelihood (kernel and likelihood hyperparameters, where present).
 - [ ] Mode stationarity: the residual of the block first-order condition is below 1e-5 at convergence.
 - [ ] For a shared kernel and the same Y, K and kernel hyperparameters, the log marginal, mode and predictive probabilities agree with GPc `runBlock` for softmax (the Laplace mode is deterministic for softmax, so this can be an exact comparison).
-- [ ] `LaplaceBlock` is no longer the only route to multi-latent Laplace. Its removal is tracked separately in `2026-11-30_deprecate-laplace-block`.
+- [ ] `LaplaceBlock` is no longer the only route to multi-latent Laplace. Its removal is tracked separately in `2026-11-30_remove-laplace-block`.
 
 ## Implementation Notes
 
@@ -54,7 +54,7 @@ Steps:
 ## Related
 
 - Enables: `2026-11-30_softmax-multiclass-likelihood`
-- Replaces: `LaplaceBlock` (see `2026-11-30_deprecate-laplace-block`)
+- Replaces: `LaplaceBlock` (see `2026-11-30_remove-laplace-block`)
 - Prior fix on the scalar path: `fix/laplace-negative-w` (negative curvature handling, PR #1371)
 - Reference: GPc `cip/cip003E.md` (phase 5), GPc `CLaplaceInference::runBlock`; Rasmussen & Williams (2006), Algorithm 3.4
 

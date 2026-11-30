@@ -6,7 +6,7 @@ priority: "Medium"
 created: "2026-11-30"
 last_updated: "2026-11-30"
 category: "features"
-related_cips: []
+related_cips: ["0019"]
 owner: "Neil Lawrence"
 dependencies: ["2026-11-30_block-laplace-inference"]
 tags:
@@ -55,7 +55,7 @@ Scope the first version to Laplace inference. EP, variational and other engines 
 ## Related
 
 - Depends on: `2026-11-30_block-laplace-inference`
-- Replaces the unused `LaplaceBlock`: `2026-11-30_deprecate-laplace-block`
+- Replaces the unused `LaplaceBlock`: `2026-11-30_remove-laplace-block`
 - Reference: GPc `cip/cip003E.md`, GPc `CSoftmaxNoise`, GPc `python/gpc/likelihoods.py` (`Softmax`)
 
 ## Progress Updates

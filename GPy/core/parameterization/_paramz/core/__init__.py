@@ -37,11 +37,7 @@ raised when an error with the hierarchy occurs (circles etc.)
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #===============================================================================
 
-class HierarchyError(Exception):
-    """
-    Gets thrown when something is wrong with the parameter hierarchy.
-    """
-    pass
+from ...parentable import HierarchyError  # noqa: F401
 
 from . import index_operations, lists_and_dicts, observable, observable_array, parameter_core, updateable
 # CIP-000F Stage 4: relative imports so package load does not require

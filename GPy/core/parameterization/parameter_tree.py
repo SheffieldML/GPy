@@ -29,7 +29,7 @@ from typing import Optional, Union
 
 import numpy as np
 from paramz import Param as _ParamzParam
-from paramz.core.parameter_core import OptimizationHandlable
+from .parameter_core import OptimizationHandlable
 from .transformations import __fixed__
 
 

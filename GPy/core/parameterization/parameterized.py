@@ -1,4 +1,4 @@
-#===============================================================================
+# ===============================================================================
 # Copyright (c) 2015, Max Zwiessele
 # All rights reserved.
 #
@@ -26,19 +26,20 @@
 # CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-#===============================================================================
+# ===============================================================================
 
 import numpy
 
 np = numpy
 from re import compile
+
 try:
     from re import _pattern_type
 except ImportError:
     # 3.7 and later
     from re import Pattern as _pattern_type
 
-from .parameter_core import Parameterizable, adjust_name_for_printing
+from .parameter_core import adjust_name_for_printing
 from .parentable import HierarchyError
 from .priorizable import Priorizable
 from .parameter_tree import ParameterTreeMixin
@@ -46,6 +47,7 @@ from .parameter_tree import ParameterTreeMixin
 import logging
 from collections import OrderedDict
 from functools import reduce
+
 logger = logging.getLogger("parameters changed meta")
 
 
@@ -56,7 +58,7 @@ def _inherit_doc(fromclass, done_classes=None):
     for c in fromclass.__bases__:
         if c not in done_classes:
             try:
-                subs = "Inherited from {}: \n".format(c.__name__)
+                subs = f"Inherited from {c.__name__}: \n"
                 subs += c.__doc__
                 subs += "\n"
                 inherited += subs
@@ -68,28 +70,27 @@ def _inherit_doc(fromclass, done_classes=None):
 
 
 class ParametersChangedMeta(type):
-
     def __call__(self, *args, **kw):
         from ...util.deprecation import _is_gpy_internal_module, warn_deprecated_if_external
 
-        if self is Parameterized or (
-            not _is_gpy_internal_module(self.__module__) and Parameterized in self.__bases__
-        ):
+        if self is Parameterized or (not _is_gpy_internal_module(self.__module__) and Parameterized in self.__bases__):
             warn_deprecated_if_external("parameterized-class")
         self._in_init_ = True
-        #import ipdb;ipdb.set_trace()
-        initialize = kw.pop('initialize', True)
+        # import ipdb;ipdb.set_trace()
+        initialize = kw.pop("initialize", True)
         self = super(ParametersChangedMeta, self).__call__(*args, **kw)
-        #logger.debug("finished init")
+        # logger.debug("finished init")
         self._in_init_ = False
         self._model_initialized_ = False
         if initialize:
             self.initialize_parameter()
         else:
             import warnings
-            warnings.warn("Don't forget to initialize by self.initialize_parameter()!", RuntimeWarning)
-        self.__doc__ = (self.__doc__ or '') + _inherit_doc(self.__class__)
+
+            warnings.warn("Don't forget to initialize by self.initialize_parameter()!", RuntimeWarning, stacklevel=2)
+        self.__doc__ = (self.__doc__ or "") + _inherit_doc(self.__class__)
         return self
+
 
 class _ParameterizedBase(Priorizable, metaclass=ParametersChangedMeta):
     """
@@ -131,26 +132,29 @@ class _ParameterizedBase(Priorizable, metaclass=ParametersChangedMeta):
          - If you want to operate on all parameters use m[''] to wildcard select all paramters
            and concatenate them. Printing m[''] will result in printing of all parameters in detail.
     """
-    #===========================================================================
+
+    # ===========================================================================
     # Metaclass for parameters changed after init.
     # This makes sure, that parameters changed will always be called after __init__
     # **Never** call parameters_changed() yourself
-    #This is ignored in Python 3 -- you need to put the meta class in the function definition.
-    #__metaclass__ = ParametersChangedMeta
-    #The six module is used to support both Python 2 and 3 simultaneously
-    #===========================================================================
-    def __init__(self, name=None, parameters=[]):
+    # This is ignored in Python 3 -- you need to put the meta class in the function definition.
+    # __metaclass__ = ParametersChangedMeta
+    # The six module is used to support both Python 2 and 3 simultaneously
+    # ===========================================================================
+    # parameters is only unpacked into link_parameters, never mutated; keep the
+    # historical signature so the public API inventory stays unchanged.
+    def __init__(self, name=None, parameters=[]):  # noqa: B006
         super(_ParameterizedBase, self).__init__(name=name)
         self.size = sum(p.size for p in self.parameters)
         self.add_observer(self, self._parameters_changed_notification, -100)
         self._fixes_ = None
         self._param_slices_ = []
-        #self._connect_parameters()
+        # self._connect_parameters()
         self.link_parameters(*parameters)
 
-    #===========================================================================
+    # ===========================================================================
     # Add remove parameters:
-    #===========================================================================
+    # ===========================================================================
     def link_parameter(self, param, index=None):
         """
         :param parameters:  the parameters to add
@@ -167,9 +171,11 @@ class _ParameterizedBase(Priorizable, metaclass=ParametersChangedMeta):
         #    raise HierarchyError, "parameter {} already in another model ({}), create new object (or copy) for adding".format(param._short(), param._highest_parent_._short())
         elif param not in self.parameters:
             if param.has_parent():
+
                 def visit(parent, self):
                     if parent is self:
                         raise HierarchyError("You cannot add a parameter twice into the hierarchy")
+
                 param.traverse_parents(visit, self)
                 param._parent_.unlink_parameter(param)
             # make sure the size is set
@@ -187,7 +193,7 @@ class _ParameterizedBase(Priorizable, metaclass=ParametersChangedMeta):
                     iop.shift_right(start, param.size)
                     iop.update(param._index_operations[name], start)
                 param._parent_ = self
-                param._parent_index_ = index if index>=0 else len(self.parameters[:index])
+                param._parent_index_ = index if index >= 0 else len(self.parameters[:index])
                 for p in self.parameters[index:]:
                     p._parent_index_ += 1
                 self.parameters.insert(index, param)
@@ -201,8 +207,8 @@ class _ParameterizedBase(Priorizable, metaclass=ParametersChangedMeta):
             self._notify_parent_change()
 
             if not self._in_init_ and self._highest_parent_._model_initialized_:
-                #self._connect_parameters()
-                #self._notify_parent_change()
+                # self._connect_parameters()
+                # self._notify_parent_change()
 
                 self._highest_parent_._connect_parameters()
                 self._highest_parent_._notify_parent_change()
@@ -222,21 +228,24 @@ class _ParameterizedBase(Priorizable, metaclass=ParametersChangedMeta):
         """
         :param param: param object to remove from being a parameter of this parameterized object.
         """
-        if not param in self.parameters:
+        if param not in self.parameters:
             try:
-                raise HierarchyError("{} does not belong to this object {}, remove parameters directly from their respective parents".format(param._short(), self.name))
-            except AttributeError:
-                raise HierarchyError("{} does not seem to be a parameter, remove parameters directly from their respective parents".format(str(param)))
+                raise HierarchyError(
+                    f"{param._short()} does not belong to this object {self.name}, remove parameters directly from their respective parents"
+                )
+            except AttributeError as exc:
+                raise HierarchyError(
+                    f"{str(param)} does not seem to be a parameter, remove parameters directly from their respective parents"
+                ) from exc
 
-        start = sum([p.size for p in self.parameters[:param._parent_index_]])
+        start = sum([p.size for p in self.parameters[: param._parent_index_]])
         self.size -= param.size
         del self.parameters[param._parent_index_]
         self._remove_parameter_name(param)
 
-
         param._disconnect_parent()
         param.remove_observer(self, self._pass_through_notify_observers)
-        for name, iop in self._index_operations.items():
+        for _name, iop in self._index_operations.items():
             iop.shift_left(start, param.size)
 
         self._connect_parameters()
@@ -266,7 +275,7 @@ class _ParameterizedBase(Priorizable, metaclass=ParametersChangedMeta):
         old_size = 0
         self._param_slices_ = []
         for i, p in enumerate(self.parameters):
-            if not p.param_array.flags['C_CONTIGUOUS']:# getattr(p, 'shape', None) != getattr(p, '_realshape_', None):
+            if not p.param_array.flags["C_CONTIGUOUS"]:  # getattr(p, 'shape', None) != getattr(p, '_realshape_', None):
                 raise ValueError("""
 Have you added an additional dimension to a Param object?
 
@@ -301,18 +310,21 @@ All parameter arrays must be C_CONTIGUOUS
             self._add_parameter_name(p)
             old_size += p.size
 
-    #===========================================================================
+    # ===========================================================================
     # Get/set parameters:
-    #===========================================================================
+    # ===========================================================================
     def grep_param_names(self, regexp):
         """
         create a list of parameters, matching regular expression regexp
         """
-        if not isinstance(regexp, _pattern_type): regexp = compile(regexp)
+        if not isinstance(regexp, _pattern_type):
+            regexp = compile(regexp)
         found_params = []
+
         def visit(innerself, regexp):
-            if (innerself is not self) and regexp.match(innerself.hierarchy_name().partition('.')[2]):
+            if (innerself is not self) and regexp.match(innerself.hierarchy_name().partition(".")[2]):
                 found_params.append(innerself)
+
         self.traverse(visit, regexp)
         return found_params
 
@@ -321,15 +333,17 @@ All parameter arrays must be C_CONTIGUOUS
             return self.param_array[name]
         else:
             paramlist = self.grep_param_names(name)
-            if len(paramlist) < 1: raise AttributeError(name)
+            if len(paramlist) < 1:
+                raise AttributeError(name)
             if len(paramlist) == 1:
-                #if isinstance(paramlist[-1], Parameterized) and paramlist[-1].size > 0:
+                # if isinstance(paramlist[-1], Parameterized) and paramlist[-1].size > 0:
                 #    paramlist = paramlist[-1].flattened_parameters
                 #    if len(paramlist) != 1:
                 #        return ParamConcatenation(paramlist)
                 return paramlist[-1]
 
             from .param import ParamConcatenation
+
             return ParamConcatenation(paramlist)
 
     def __setitem__(self, name, value, paramlist=None):
@@ -343,12 +357,12 @@ If you are loading a model, set updates off, then initialize, then set the value
 >>> m.update_model(True)
 """)
         if value is None:
-            return # nothing to do here
+            return  # nothing to do here
         if isinstance(name, (slice, tuple, np.ndarray)):
             try:
                 self.param_array[name] = value
-            except:
-                raise ValueError("Setting by slice or index only allowed with array-like")
+            except BaseException as exc:
+                raise ValueError("Setting by slice or index only allowed with array-like") from exc
             self.trigger_update()
         else:
             param = self.__getitem__(name, paramlist)
@@ -360,12 +374,13 @@ If you are loading a model, set updates off, then initialize, then set the value
             pnames = self.parameter_names(False, adjust_for_printing=True, recursive=False)
             if name in pnames:
                 param = self.parameters[pnames.index(name)]
-                param[:] = val; return
+                param[:] = val
+                return
         return object.__setattr__(self, name, val)
 
-    #===========================================================================
+    # ===========================================================================
     # Pickling
-    #===========================================================================
+    # ===========================================================================
     def __setstate__(self, state):
         super(_ParameterizedBase, self).__setstate__(state)
         self._connect_parameters()
@@ -377,19 +392,20 @@ If you are loading a model, set updates off, then initialize, then set the value
     def copy(self, memo=None):
         if memo is None:
             memo = {}
-        memo[id(self.optimizer_array)] = None # and param_array
-        memo[id(self.param_array)] = None # and param_array
+        memo[id(self.optimizer_array)] = None  # and param_array
+        memo[id(self.param_array)] = None  # and param_array
         copy = super(_ParameterizedBase, self).copy(memo)
         copy._connect_parameters()
         copy._connect_fixes()
         copy._notify_parent_change()
         return copy
 
-    #===========================================================================
+    # ===========================================================================
     # Printing:
-    #===========================================================================
+    # ===========================================================================
     def _short(self):
         return self.hierarchy_name()
+
     @property
     def flattened_parameters(self):
         return [xi for x in self.parameters for xi in x.flattened_parameters]
@@ -420,11 +436,27 @@ If you are loading a model, set updates off, then initialize, then set the value
         to_print = []
 
         if header:
-            to_print.append("<tr><th><b>" + '</b></th><th><b>'.join(format_spec).format(name=name, desc='value', **dict((name, name) for name in iops)) + "</b></th></tr>")
+            to_print.append(
+                "<tr><th><b>"
+                + "</b></th><th><b>".join(format_spec).format(
+                    name=name, desc="value", **dict((name, name) for name in iops)
+                )
+                + "</b></th></tr>"
+            )
 
-        format_spec = "<tr><td class=tg-left>" + format_spec[0] + '</td><td class=tg-right>' + format_spec[1] + '</td><td class=tg-center>' + '</td><td class=tg-center>'.join(format_spec[2:]) + "</td></tr>"
+        format_spec = (
+            "<tr><td class=tg-left>"
+            + format_spec[0]
+            + "</td><td class=tg-right>"
+            + format_spec[1]
+            + "</td><td class=tg-center>"
+            + "</td><td class=tg-center>".join(format_spec[2:])
+            + "</td></tr>"
+        )
         for i in range(len(names)):
-            to_print.append(format_spec.format(name=names[i], desc=desc[i], **dict((name, iops[name][i]) for name in iops)))
+            to_print.append(
+                format_spec.format(name=names[i], desc=desc[i], **dict((name, iops[name][i]) for name in iops))
+            )
 
         style = """<style type="text/css">
 .tg  {font-family:"Courier New", Courier, monospace !important;padding:2px 3px;word-break:normal;border-collapse:collapse;border-spacing:0;border-color:#DCDCDC;margin:0px auto;width:100%;}
@@ -434,21 +466,21 @@ If you are loading a model, set updates off, then initialize, then set the value
 .tg .tg-center{font-family:"Courier New", Courier, monospace !important;font-weight:normal;text-align:center;}
 .tg .tg-right{font-family:"Courier New", Courier, monospace !important;font-weight:normal;text-align:right;}
 </style>"""
-        return style + '\n' + '<table class="tg">' + '\n'.join(to_print) + '\n</table>'
+        return style + "\n" + '<table class="tg">' + "\n".join(to_print) + "\n</table>"
 
     def _format_spec(self, name, names, desc, iops, VT100=True):
         nl = max([len(str(x)) for x in names + [name]])
         sl = max([len(str(x)) for x in desc + ["value"]])
 
-        lls = [reduce(lambda a,b: max(a, len(b)), iops[opname], len(opname)) for opname in iops]
+        lls = [reduce(lambda a, b: max(a, len(b)), iops[opname], len(opname)) for opname in iops]
 
         if VT100:
-            format_spec = ["  \033[1m{{name!s:<{0}}}\033[0;0m".format(nl),"{{desc!s:>{0}}}".format(sl)]
+            format_spec = [f"  \033[1m{{name!s:<{nl}}}\033[0;0m", f"{{desc!s:>{sl}}}"]
         else:
-            format_spec = ["  {{name!s:<{0}}}".format(nl),"{{desc!s:>{0}}}".format(sl)]
+            format_spec = [f"  {{name!s:<{nl}}}", f"{{desc!s:>{sl}}}"]
 
-        for opname, l in zip(iops, lls):
-            f = '{{{1}!s:^{0}}}'.format(l, opname)
+        for opname, l in zip(iops, lls, strict=False):
+            f = f"{{{opname}!s:^{l}}}"
             format_spec.append(f)
 
         return format_spec
@@ -461,18 +493,20 @@ If you are loading a model, set updates off, then initialize, then set the value
         for opname in self._index_operations:
             iops[opname] = self.get_property_string(opname)
 
-        format_spec = '  |  '.join(self._format_spec(name, names, desc, iops, VT100))
+        format_spec = "  |  ".join(self._format_spec(name, names, desc, iops, VT100))
 
         to_print = []
 
         if header:
-            to_print.append(format_spec.format(name=name, desc='value', **dict((name, name) for name in iops)))
+            to_print.append(format_spec.format(name=name, desc="value", **dict((name, name) for name in iops)))
 
         for i in range(len(names)):
-            to_print.append(format_spec.format(name=names[i], desc=desc[i], **dict((name, iops[name][i]) for name in iops)))
-        return '\n'.join(to_print)
+            to_print.append(
+                format_spec.format(name=names[i], desc=desc[i], **dict((name, iops[name][i]) for name in iops))
+            )
+        return "\n".join(to_print)
 
-    def build_pydot(self, G=None): # pragma: no cover
+    def build_pydot(self, G=None):  # pragma: no cover
         """
         Build a pydot representation of this model. This needs pydot installed.
 
@@ -502,23 +536,24 @@ If you are loading a model, set updates off, then initialize, then set the value
         are the references to tell the parents they need to update.
         """
         import pydot  # @UnresolvedImport
+
         iamroot = False
         if G is None:
-            G = pydot.Dot(graph_type='digraph', bgcolor=None)
-            iamroot=True
-        node = pydot.Node(id(self), shape='box', label=self.name)#, color='white')
+            G = pydot.Dot(graph_type="digraph", bgcolor=None)
+            iamroot = True
+        node = pydot.Node(id(self), shape="box", label=self.name)  # , color='white')
 
         G.add_node(node)
         for child in self.parameters:
             child_node = child.build_pydot(G)
-            G.add_edge(pydot.Edge(node, child_node))#, color='white'))
+            G.add_edge(pydot.Edge(node, child_node))  # , color='white'))
 
         for _, o, _ in self.observers:
-            label = o.name if hasattr(o, 'name') else str(o)
+            label = o.name if hasattr(o, "name") else str(o)
             observed_node = pydot.Node(id(o), label=label)
-            if str(id(o)) not in G.obj_dict['nodes']:
+            if str(id(o)) not in G.obj_dict["nodes"]:
                 G.add_node(observed_node)
-            edge = pydot.Edge(str(id(self)), str(id(o)), color='darkorange2', arrowhead='vee')
+            edge = pydot.Edge(str(id(self)), str(id(o)), color="darkorange2", arrowhead="vee")
             G.add_edge(edge)
 
         if iamroot:

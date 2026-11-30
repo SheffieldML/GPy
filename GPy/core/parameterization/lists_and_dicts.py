@@ -30,21 +30,16 @@ class ArrayList(list):
     """
 
     def __contains__(self, other):
-        for el in self:
-            if el is other:
-                return True
-        return False
+        return any(el is other for el in self)
 
     def index(self, item):
-        index = 0
-        for el in self:
+        for index, el in enumerate(self):
             if el is item:
                 return index
-            index += 1
-        raise ValueError("{} is not in list".format(item))
+        raise ValueError(f"{item} is not in list")
 
 
-class ObserverList(object):
+class ObserverList:
     """
     A list which contains the observables.
     It only holds weak references to observers, such that unbound
@@ -91,16 +86,16 @@ class ObserverList(object):
 
         def frmt(o):
             if isinstance(o, ObsAr):
-                return "ObsArr <{}>".format(hex(id(o)))
+                return f"ObsArr <{hex(id(o))}>"
             elif hasattr(o, "hierarchy_name"):
-                return "{}".format(o.hierarchy_name())
+                return f"{o.hierarchy_name()}"
             else:
                 return repr(o)
 
         for p, o, c in self:
             curr = ""
             if curr_p != p:
-                pre = "{!s}: ".format(p)
+                pre = f"{p!s}: "
                 curr_pre = pre
             else:
                 curr_pre = " " * len(pre)

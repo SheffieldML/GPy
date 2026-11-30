@@ -1,4 +1,4 @@
-#===============================================================================
+# ===============================================================================
 # Copyright (c) 2015, Max Zwiessele
 # All rights reserved.
 #
@@ -26,13 +26,13 @@
 # CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-#===============================================================================
+# ===============================================================================
 
 import numpy
 from .lists_and_dicts import IntArrayDict
-from functools import reduce
 
 vectorize = numpy.vectorize
+
 
 def extract_properties_to_index(index, props):
     prop_index = dict()
@@ -48,7 +48,7 @@ def extract_properties_to_index(index, props):
     return prop_index
 
 
-class ParameterIndexOperations(object):
+class ParameterIndexOperations:
     """
     This object wraps a dictionary, whos keys are _operations_ that we'd like
     to apply to a parameter array, and whose values are np integer arrays which
@@ -87,11 +87,13 @@ class ParameterIndexOperations(object):
     ParameterIndexOperationsView
 
     """
+
     _offset = 0
+
     def __init__(self, constraints=None):
         self._properties = IntArrayDict()
         if constraints is not None:
-            #python 3 fix
+            # python 3 fix
             for t, i in constraints.items():
                 self.add(t, i)
 
@@ -108,19 +110,21 @@ class ParameterIndexOperations(object):
 
     def shift_right(self, start, size):
         for ind in self.indices():
-            toshift = ind>=start
+            toshift = ind >= start
             ind[toshift] += size
 
     def shift_left(self, start, size):
         for v, ind in list(self.items()):
-            todelete = (ind>=start) * (ind<start+size)
+            todelete = (ind >= start) * (ind < start + size)
             if todelete.sum() != 0:
                 ind = ind[~todelete]
-            toshift = ind>=start
+            toshift = ind >= start
             if toshift.size != 0:
                 ind[toshift] -= size
-            if ind.size != 0: self._properties[v] = ind
-            else: del self._properties[v]
+            if ind.size != 0:
+                self._properties[v] = ind
+            else:
+                del self._properties[v]
 
     def clear(self):
         self._properties.clear()
@@ -128,7 +132,6 @@ class ParameterIndexOperations(object):
     @property
     def size(self):
         return sum([i.size for i in self.indices()])
-
 
     def properties_for(self, index):
         """
@@ -174,15 +177,15 @@ class ParameterIndexOperations(object):
         return numpy.array([]).astype(int)
 
     def update(self, parameter_index_view, offset=0):
-        #py3 fix
+        # py3 fix
         for i, v in parameter_index_view.items():
-            self.add(i, v+offset)
+            self.add(i, v + offset)
 
     def copy(self):
         return self.__deepcopy__(None)
 
     def __deepcopy__(self, memo):
-        #py3 fix
+        # py3 fix
         return ParameterIndexOperations(dict(self.items()))
 
     def __getitem__(self, prop):
@@ -193,18 +196,23 @@ class ParameterIndexOperations(object):
 
     def __str__(self, *args, **kwargs):
         import pprint
+
         return pprint.pformat(dict(self._properties))
+
 
 def combine_indices(arr1, arr2):
     return numpy.union1d(arr1, arr2)
 
+
 def remove_indices(arr, to_remove):
     return numpy.setdiff1d(arr, to_remove, True)
+
 
 def index_empty(index):
     return numpy.size(index) == 0
 
-class ParameterIndexOperationsView(object):
+
+class ParameterIndexOperationsView:
     def __init__(self, param_index_operations, offset, size):
         self._param_index_ops = param_index_operations
         self._offset = offset
@@ -235,14 +243,14 @@ class ParameterIndexOperationsView(object):
         return [i[1] for i in self.items()]
 
     def shift_right(self, start, size):
-        self._param_index_ops.shift_right(start+self._offset, size)
+        self._param_index_ops.shift_right(start + self._offset, size)
 
     def shift_left(self, start, size):
-        self._param_index_ops.shift_left(start+self._offset, size)
+        self._param_index_ops.shift_left(start + self._offset, size)
 
     def clear(self):
         for i, ind in list(self.items()):
-            self._param_index_ops.remove(i, ind+self._offset)
+            self._param_index_ops.remove(i, ind + self._offset)
 
     @property
     def size(self):
@@ -275,17 +283,14 @@ class ParameterIndexOperationsView(object):
         """
         return extract_properties_to_index(index, self.properties_for(index))
 
-
     def add(self, prop, indices):
-        self._param_index_ops.add(prop, indices+self._offset)
-
+        self._param_index_ops.add(prop, indices + self._offset)
 
     def remove(self, prop, indices):
-        removed = self._param_index_ops.remove(prop, numpy.array(indices)+self._offset)
+        removed = self._param_index_ops.remove(prop, numpy.array(indices) + self._offset)
         if removed.size > 0:
-            return removed-self._offset
+            return removed - self._offset
         return removed
-
 
     def __getitem__(self, prop):
         ind = self._filter_index(self._param_index_ops[prop])
@@ -296,20 +301,20 @@ class ParameterIndexOperationsView(object):
 
     def __str__(self, *args, **kwargs):
         import pprint
-        #py3 fixes
+
+        # py3 fixes
         return pprint.pformat(dict(self.items()))
 
     def update(self, parameter_index_view, offset=0):
-        #py3 fixes
+        # py3 fixes
         for i, v in parameter_index_view.items():
-            self.add(i, v+offset)
-
+            self.add(i, v + offset)
 
     def copy(self):
         return self.__deepcopy__(None)
 
     def __deepcopy__(self, memo):
-        #py3 fix
+        # py3 fix
         return ParameterIndexOperations(dict(self.items()))
-    pass
 
+    pass

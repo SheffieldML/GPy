@@ -6,7 +6,7 @@
 # package; ``_paramz/core/observable.py`` re-exports this class.
 
 
-class Observable(object):
+class Observable:
     """
     Observable pattern for parameterization.
 

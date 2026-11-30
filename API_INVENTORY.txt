@@ -272,8 +272,8 @@ class GPy.mappings.PiecewiseLinear(input_dim, output_dim, values, breaks, name='
 
 [GPy.inference.latent_function_inference]
 class GPy.inference.latent_function_inference.DTC()
-class GPy.inference.latent_function_inference.EP(epsilon=1e-06, eta=1.0, delta=1.0, always_reset=False, max_iters=inf, ep_mode='alternated', parallel_updates=False, loading=False)
-class GPy.inference.latent_function_inference.EPDTC(epsilon=1e-06, eta=1.0, delta=1.0, always_reset=False, max_iters=inf, ep_mode='alternated', parallel_updates=False, loading=False)
+class GPy.inference.latent_function_inference.EP(epsilon=1e-06, eta=1.0, delta=1.0, always_reset=False, max_iters=200, ep_mode='alternated', parallel_updates=False, loading=False)
+class GPy.inference.latent_function_inference.EPDTC(epsilon=1e-06, eta=1.0, delta=1.0, always_reset=False, max_iters=200, ep_mode='alternated', parallel_updates=False, loading=False)
 class GPy.inference.latent_function_inference.ExactGaussianInference(jitter=1e-08)
 class GPy.inference.latent_function_inference.ExactStudentTInference(*args, **kwargs)
 class GPy.inference.latent_function_inference.FITC(sparse_linalg='stable', const_jitter=1e-06)

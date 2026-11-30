@@ -1,5 +1,7 @@
 # Copyright (c) 2012-2014, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
+import warnings
+
 import numpy as np
 from ...util.linalg import jitchol, DSYR, dtrtrs, dpotrs, tdot, symmetrify
 from GPy.core.parameterization import ObsAr
@@ -203,7 +205,7 @@ class EPBase:
         eta=1.0,
         delta=1.0,
         always_reset=False,
-        max_iters=np.inf,
+        max_iters=200,
         ep_mode="alternated",
         parallel_updates=False,
         loading=False,
@@ -212,7 +214,10 @@ class EPBase:
         The expectation-propagation algorithm.
         For nomenclature see Rasmussen & Williams 2006.
 
-        :param epsilon: Convergence criterion, maximum squared difference allowed between mean updates to stop iterations (float)
+        :param epsilon: Convergence criterion, maximum mean squared change in the site parameters (tau, v) allowed to stop iterations (float).
+            The gradients use the envelope-theorem form, so their accuracy depends on epsilon: at the default 1e-6 the kernel gradients
+            can be off by about 1e-4 relative to the exact derivative of the EP log marginal likelihood (see backlog bug
+            2026-11-30_ep-unbounded-max-iters-hang).
         :type epsilon: float
         :param eta: parameter for fractional EP updates.
         :type eta: float64
@@ -220,7 +225,9 @@ class EPBase:
         :type delta: float64
         :param always_reset: setting to always reset the approximation at the beginning of every inference call.
         :type always_reest: boolean
-        :max_iters: int
+        :param max_iters: maximum number of EP sweeps. If reached before convergence, a UserWarning is emitted and the
+            unconverged approximation is returned. Default 200.
+        :type max_iters: int
         :ep_mode: string. It can be "nested" (EP is run every time the Hyperparameters change) or "alternated" (It runs EP at the beginning and then optimize the Hyperparameters).
         :parallel_updates: boolean. If true, updates of the parameters of the sites in parallel
         :loading: boolean. If True, prevents the EP parameters to change. Hack used when loading a serialized model
@@ -250,6 +257,16 @@ class EPBase:
         tau_diff = np.mean(np.square(ga_approx.tau - self.ga_approx_old.tau))
         v_diff = np.mean(np.square(ga_approx.v - self.ga_approx_old.v))
         return (tau_diff < self.epsilon) and (v_diff < self.epsilon)
+
+    def _warn_if_not_converged(self, stop):
+        if not stop:
+            warnings.warn(
+                f"EP did not converge within max_iters={self.max_iters} sweeps (epsilon={self.epsilon}); "
+                "the returned approximation is not converged. Increase max_iters, or check the likelihood "
+                "and prior for separable data.",
+                UserWarning,
+                stacklevel=3,
+            )
 
     def _save_to_input_dict(self):
         input_dict = {
@@ -329,6 +346,7 @@ class EP(EPBase, ExactGaussianInference):
             self.ga_approx_old = gaussianApproximation(ga_approx.v.copy(), ga_approx.tau.copy())
             iterations += 1
 
+        self._warn_if_not_converged(stop)
         log_Z_tilde = self._log_Z_tilde(marg_moments, ga_approx, cav_params)
 
         return (post_params, ga_approx, cav_params, log_Z_tilde)
@@ -581,6 +599,7 @@ class EPDTC(EPBase, VarDTC):
             self.ga_approx_old = gaussianApproximation(ga_approx.v.copy(), ga_approx.tau.copy())
             iterations += 1
 
+        self._warn_if_not_converged(stop)
         log_Z_tilde = self._log_Z_tilde(marg_moments, ga_approx, cav_params)
 
         return post_params, ga_approx, log_Z_tilde

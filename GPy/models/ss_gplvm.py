@@ -47,10 +47,10 @@ class IBPPosterior(SpikeAndSlabPosterior):
             dc["tau"] = self.tau
             dc["parameters"] = copy.copy(self.parameters)
             n.__dict__.update(dc)
-            n.parameters[dc["mean"]._parent_index_] = dc["mean"]
-            n.parameters[dc["variance"]._parent_index_] = dc["variance"]
-            n.parameters[dc["binary_prob"]._parent_index_] = dc["binary_prob"]
-            n.parameters[dc["tau"]._parent_index_] = dc["tau"]
+            n.parameters[self.parameters.index(self.mean)] = dc["mean"]
+            n.parameters[self.parameters.index(self.variance)] = dc["variance"]
+            n.parameters[self.parameters.index(self.binary_prob)] = dc["binary_prob"]
+            n.parameters[self.parameters.index(self.tau)] = dc["tau"]
             n._gradient_array_ = None
             oversize = self.size - self.mean.size - self.variance.size - self.gamma.size - self.tau.size
             n.size = n.mean.size + n.variance.size + n.gamma.size + n.tau.size + oversize
@@ -154,10 +154,10 @@ class SLVMPosterior(SpikeAndSlabPosterior):
             dc["tau"] = self.tau
             dc["parameters"] = copy.copy(self.parameters)
             n.__dict__.update(dc)
-            n.parameters[dc["mean"]._parent_index_] = dc["mean"]
-            n.parameters[dc["variance"]._parent_index_] = dc["variance"]
-            n.parameters[dc["binary_prob"]._parent_index_] = dc["binary_prob"]
-            n.parameters[dc["tau"]._parent_index_] = dc["tau"]
+            n.parameters[self.parameters.index(self.mean)] = dc["mean"]
+            n.parameters[self.parameters.index(self.variance)] = dc["variance"]
+            n.parameters[self.parameters.index(self.binary_prob)] = dc["binary_prob"]
+            n.parameters[self.parameters.index(self.tau)] = dc["tau"]
             n._gradient_array_ = None
             oversize = self.size - self.mean.size - self.variance.size - self.gamma.size - self.tau.size
             n.size = n.mean.size + n.variance.size + n.gamma.size + n.tau.size + oversize

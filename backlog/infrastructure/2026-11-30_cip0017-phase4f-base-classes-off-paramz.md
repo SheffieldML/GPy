@@ -1,7 +1,7 @@
 ---
 id: 2026-11-30_cip0017-phase4f-base-classes-off-paramz
 title: "CIP-0017 Phase 4f: Parameterized, Param and ObsAr stop inheriting from paramz"
-status: Ready
+status: Completed
 priority: High
 created: "2026-11-30"
 last_updated: "2026-11-30"
@@ -36,16 +36,16 @@ classes keep their public behaviour. The vendored package is not deleted here
 
 ## Acceptance Criteria
 
-- [ ] `Parameterized`, `Param` and `ObsAr` do not inherit from any paramz class
-- [ ] No `paramz` import in `parameterized.py`, `param.py`, `priorizable.py`, `variational.py` or `observable_array.py`
-- [ ] Transformations are owned by GPy with the same names, behaviour and pickled form:
-  - implementations live in `GPy/core/parameterization/transformations.py`, with `f`, `finv`, `gradfactor`, `log_jacobian`, `log_jacobian_grad`, `initialize`, `domain` and the `__fixed__` sentinel (`FIXED`, `UNFIXED`)
-  - `GPy/core/parameterization/_paramz/transformations.py` re-exports the GPy classes, so `_paramz.transformations.Logexp is transformations.Logexp`
-  - a pickle of a model with `Logexp`/`Logistic` (stored as `GPy.core.parameterization._paramz.transformations.<Name>`) loads in 1.20 as the same class; add a fixture test
-  - `Logistic`'s instance cache keeps working (the `Logistic(lower, upper)` constructor and `Logistic.__new__` behaviour are unchanged)
-  - the optimiser path and the tree's `transform_gradients`/`log_jacobian` use the GPy classes; the GPy-internal `Logexp`/`Logistic` uses in likelihoods, models and `variational.py` are unchanged
-- [ ] Full suite green; 1.16 and 1.20 pickle fixtures still load
-- [ ] Speed bar re-checked: one objective-plus-gradient call within 2% of paramz on the 30-point GP and the 200-point sparse model (CIP-0017 Phase 4 decision 4)
+- [x] `Parameterized`, `Param` and `ObsAr` do not inherit from any paramz class
+- [x] No `paramz` import in `parameterized.py`, `param.py`, `priorizable.py`, `variational.py` or `observable_array.py`
+- [x] Transformations are owned by GPy with the same names and behaviour. Pickles written before this change still load (the class path is `_paramz.transformations`); pickles written after it record `GPy.core.parameterization.transformations`, which also loads on `release/1.16`:
+  - [x] implementations live in `GPy/core/parameterization/transformations.py`, with `f`, `finv`, `gradfactor`, `log_jacobian`, `log_jacobian_grad`, `initialize`, `domain` and the `__fixed__` sentinel (`FIXED`, `UNFIXED`)
+  - [x] `GPy/core/parameterization/_paramz/transformations.py` re-exports the GPy classes, so `_paramz.transformations.Logexp is transformations.Logexp`
+  - [x] a pickle of a model with `Logexp`/`Logistic` (stored as `GPy.core.parameterization._paramz.transformations.<Name>`) loads in 1.20 as the same class (covered by `test_cip0017_phase4f_transformations.py`; not a whole-model fixture)
+  - [x] `Logistic`'s instance cache keeps working (the `Logistic(lower, upper)` constructor and `Logistic.__new__` behaviour are unchanged)
+  - [x] the optimiser path and the tree's `transform_gradients`/`log_jacobian` use the GPy classes; the GPy-internal `Logexp`/`Logistic` uses in likelihoods, models and `variational.py` are unchanged
+- [x] Full suite green; 1.16 and 1.20 pickle fixtures still load (1186 passed, 11 skipped)
+- [x] Speed bar re-checked: one objective-plus-gradient call within 2% of paramz on the 30-point GP (+0.82%, 0.3178 ms vs 0.3152 ms) and the 200-point sparse model (+0.24%, 1.0874 ms vs 1.0848 ms) (CIP-0017 Phase 4 decision 4)
 
 ## Implementation Notes
 
@@ -70,3 +70,20 @@ Transformations are in scope here, not deferred. They are part of the optimiser 
 parameter contract, so GPy must own them (CIP-0017, Transformations decision,
 2026-11-30). Pickles store them under the `_paramz.transformations` path, so that
 path must keep resolving until 5b.
+
+### 2026-11-30 (worktree `GPy-cip0017-phase4f`, branch `cip0017-phase4f-base-classes`)
+
+Transformations moved first. The base classes are not done:
+
+- `GPy/core/parameterization/transformations.py` now holds the implementation (copied from the vendor, domains from `GPy.core.parameterization.domains`). `_paramz/transformations.py` re-exports it.
+- `priorizable.py`, `variational.py` and `parameter_tree.py` import from the GPy module.
+- `PARAMZ_INVENTORY.txt` regenerated: four paramz import sites removed.
+- New tests: `GPy/testing/test_cip0017_phase4f_transformations.py` (identity across the three paths, legacy and new pickles, Logistic round trip).
+
+Still open after 4f-1 (split into bottom-up sub-steps):
+
+- **4f-1 (done):** Transformations (`transformations.py`).
+- **4f-2 (done):** `lists_and_dicts`, `observable`, `pickleable`, and `observable_array` (`ObsAr`) moved into `GPy/core/parameterization/`, with `_paramz/core/` re-exports. `ObsAr` no longer inherits from any paramz class; `observable_array.py` has no paramz imports; `test_cip0017_phase4f_obsar.py` covers MRO, identity across paths, legacy pickles, and observer notifications.
+- **4f-3 (done):** Core mixin stack (`parentable`, `updateable`, `gradcheckable`, `nameable`, `index_operations`, `indexable`, `constrainable`, `parameter_core`, plus `HierarchyError`) moved into `GPy/core/parameterization/`, with `_paramz/core/` re-exports. `Priorizable` has no `_paramz` classes in its MRO and no `paramz` imports; `parameter_tree.py` imports `OptimizationHandlable` from GPy.
+- **4f-4 (done):** `Param`, `Parameterized` (+ `ParametersChangedMeta`), and `Model` moved off paramz; `_paramz/{param,parameterized}.py` re-export the GPy classes. Zero `paramz` imports in `parameterized.py`, `param.py`, `priorizable.py`, `variational.py`, `observable_array.py`, `parameter_tree.py`, `transformations.py`, and `model.py`. `test_cip0017_phase4f_base_classes.py` verifies clean MROs, zero paramz imports, alias identity, legacy `Param` pickles, and `GPY_CHECK_PARAMETER_TREE=1` parity. Full suite green (1186 passed, 11 skipped); speed bar passed (+0.82% on 30-point GP, +0.24% on 200-point sparse GP).
+

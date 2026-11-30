@@ -1,8 +1,8 @@
 # Copyright (c) 2012-2014, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 import numpy as np
-from paramz.transformations import Transformation, __fixed__
-from paramz.core.parameter_core import Parameterizable
+from .transformations import Transformation, __fixed__
+from .parameter_core import Parameterizable
 from functools import reduce
 
 
@@ -10,7 +10,7 @@ class Priorizable(Parameterizable):
     def __init__(self, name, default_prior=None, *a, **kw):
         super(Priorizable, self).__init__(*a, name=name, **kw)
         self._default_prior_ = default_prior
-        from paramz.core.index_operations import ParameterIndexOperations
+        from .index_operations import ParameterIndexOperations
 
         self.add_index_operation("priors", ParameterIndexOperations())
         if self._default_prior_ is not None:

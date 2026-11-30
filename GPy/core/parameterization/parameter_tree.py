@@ -28,9 +28,8 @@ from collections.abc import Mapping
 from typing import Optional, Union
 
 import numpy as np
-from paramz import Param as _ParamzParam
-from paramz.core.parameter_core import OptimizationHandlable
-from paramz.transformations import __fixed__
+from .parameter_core import OptimizationHandlable
+from .transformations import __fixed__
 
 
 def _readonly(array):
@@ -91,7 +90,9 @@ def _leaf(param) -> Leaf:
 
 
 def _build(node) -> Union[Node, Leaf]:
-    if isinstance(node, _ParamzParam):
+    from .param import Param
+
+    if isinstance(node, Param):
         return _leaf(node)
     return Node(
         name=node.hierarchy_name(),

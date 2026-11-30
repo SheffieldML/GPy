@@ -285,12 +285,12 @@ class GP(Model):
                 if isinstance(self.X, VariationalPosterior):
                     if not isinstance(X, type(self.X)):
                         raise ValueError("The given X must have the same type as the X in the model!")
-                    index = self.X._parent_index_
+                    index = self.parameters.index(self.X)
                     self.unlink_parameter(self.X)
                     self.X = X
                     self.link_parameter(self.X, index=index)
                 else:
-                    index = self.X._parent_index_
+                    index = self.parameters.index(self.X)
                     self.unlink_parameter(self.X)
                     from ..core import Param
 

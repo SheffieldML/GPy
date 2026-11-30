@@ -1,7 +1,7 @@
 ---
 id: "2026-11-30_cip0016-phase5-explicit-rng"
 title: "CIP-0016 Phase 5 — explicit rng across initialisation, restarts and sampling"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2026-11-30"
 last_updated: "2026-11-30"
@@ -66,3 +66,5 @@ Default (`rng=None`) draws are identical to HEAD for a fixed global seed (checke
 Deliberately not threaded: `verbose_optimization.py`, vendored `_paramz/model.py`, `GPy/models/state_space.py` (not importable on HEAD; dead code), datasets, plotting, examples and `__main__` demos. Minibatch models do not yet forward `rng` into `SparseGPStochastics`.
 
 Full `GPy/testing` run: 1156 passed, 23 skipped, 1 deselected (`test_cython.py::test_state_space_cython_removed`, environmental). The paramz snapshot was regenerated for line shifts from this phase.
+
+Phase 5 is complete: 5a (#1374), 5b (#1375) and 5c (#1376) are merged. Status set to Completed as part of the CIP-0016 closeout (`cip/cip0016/notes/closeout-barrier-report.md`).

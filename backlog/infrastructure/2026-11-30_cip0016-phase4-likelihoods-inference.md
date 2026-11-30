@@ -96,6 +96,16 @@ Implemented on branch `cip0016-phase4c-exact-state`, stacked on `cip0016-phase4b
 - Golden values: 85 arrays (values and gradients) are bit-identical to the pre-change code.
 - Tests: `GPy/testing/test_cip0016_phase4c_exact_state.py` (18 tests). They match `GPRegression` for the log likelihood and the noiseless predictive mean and variance, check the variance against an explicit inverse, check the state's fields, check the 1-d and multi-output shapes, check finite differences of `dL_dK` and of the noise gradient, check float32 input returning float64, and check JAX jit, `jax.grad` and pytree parity.
 
+## Slice 4d status
+
+Implemented on branch `cip0016-phase4d-laplace-ep`, stacked on `cip0016-phase4c-exact-state`, not yet pushed. The experiment does not choose Laplace or EP.
+
+- The experiment is `cip/cip0016/experiments/phase4_laplace_ep.py`, outside the package. It has `laplace_mode` (stable Newton, Algorithm 3.1) and `ep_parallel` (parallel EP sites), both with a fixed budget, freezing with `xp.where`, and both taking `backend`.
+- `laplace.py` and `expectation_propagation.py` are unchanged, as the CIP requires.
+- Parity with GPy on non-separable data: LML differences of at most 3e-11 over an 18-setting probe. Laplace freezes in 5 to 6 iterations, and EP in 7 to 26 sweeps.
+- Barriers, recorded in `cip/cip0016/notes/phase4-experiments.md`. The main ones: on separable data parallel EP does not freeze (N=60, variance 200, 500 sweeps), and GPy's EP has no iteration cap and does not return there. JAX's Cholesky returns NaN on a non-PD matrix, under `jit` as well, where NumPy's `jitchol` raises. The unrolled budget sets the `jit` compile time.
+- Tests: `GPy/testing/test_cip0016_phase4d_laplace_ep.py` (19 tests). They cover GPy parity, freezing, JAX value and `jit` parity, a `jax.grad` check against finite differences, float32 input, the default backend, and a no-randomness and no-`while` source check on the solvers.
+
 ## Related
 
 - CIP: `cip/cip0016.md` (Phase 4)

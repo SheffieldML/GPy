@@ -2,8 +2,6 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 import numpy as np
-from scipy import special
-from ..util.univariate_Gaussian import std_norm_cdf, derivLogCdfNormal, logCdfNormal
 from . import bernoulli_ops, link_functions
 from .likelihood import Likelihood
 
@@ -74,38 +72,14 @@ class Bernoulli(Likelihood):
         else:
             raise ValueError("bad value for Bernoulli observation (0, 1)")
         if isinstance(self.gp_link, link_functions.Probit):
-            z = sign * v_i / np.sqrt(tau_i**2 + tau_i)
-            phi_div_Phi = derivLogCdfNormal(z)
-            log_Z_hat = logCdfNormal(z)
-
-            mu_hat = v_i / tau_i + sign * phi_div_Phi / np.sqrt(tau_i**2 + tau_i)
-            # sigma2 = [(τ+1) - α(z+α)] / [τ(τ+1)]. For z≪0, α≈-z and α(z+α)
-            # cancels catastrophically; rewrite with the Seeger helper Q=α/(-z)^{-1}.
-            den = tau_i * (tau_i + 1.0)
-            if z < 0.0 and phi_div_Phi != 0.0:
-                Q = -z / phi_div_Phi
-                alpha_z_term = -(z * z) / Q * (1.0 - 1.0 / Q)
-            else:
-                alpha_z_term = phi_div_Phi * (z + phi_div_Phi)
-            sigma2_hat = ((tau_i + 1.0) - alpha_z_term) / den
-            # Guard residual roundoff into a tiny negative.
-            if not np.isfinite(sigma2_hat) or sigma2_hat <= 0.0:
-                sigma2_hat = np.finfo(float).tiny
-            elif sigma2_hat > 1.0 / tau_i:
-                sigma2_hat = 1.0 / tau_i
-
+            Z_hat, mu_hat, sigma2_hat = bernoulli_ops.moments_match_ep_probit(sign, tau_i, v_i)
         elif isinstance(self.gp_link, link_functions.Heaviside):
-            z = sign * v_i / np.sqrt(tau_i)
-            phi_div_Phi = derivLogCdfNormal(z)
-            log_Z_hat = logCdfNormal(z)
-            mu_hat = v_i / tau_i + sign * phi_div_Phi / np.sqrt(tau_i)
-            sigma2_hat = (1.0 - z * phi_div_Phi - np.square(phi_div_Phi)) / tau_i
+            Z_hat, mu_hat, sigma2_hat = bernoulli_ops.moments_match_ep_heaviside(sign, tau_i, v_i)
         else:
             # TODO: do we want to revert to numerical quadrature here?
             raise ValueError(f"Exact moment matching not available for link {self.gp_link.__name__}")
 
-        # TODO: Output log_Z_hat instead of Z_hat (needs to be change in all others likelihoods)
-        return np.exp(log_Z_hat), mu_hat, sigma2_hat
+        return Z_hat, mu_hat, sigma2_hat
 
     def variational_expectations(self, Y, m, v, gh_points=None, Y_metadata=None):
         if isinstance(self.gp_link, link_functions.Probit):
@@ -117,25 +91,17 @@ class Bernoulli(Likelihood):
             gh_w = gh_w / np.sqrt(np.pi)
             shape = m.shape
             m, v, Y = m.flatten(), v.flatten(), Y.flatten()
-            Ysign = np.where(Y == 1, 1, -1)
-            X = gh_x[None, :] * np.sqrt(2.0 * v[:, None]) + (m * Ysign)[:, None]
-            # log Phi(X) and phi(X)/Phi(X) computed in log space, so that they
-            # stay accurate where Phi(X) underflows (large variances)
-            log_p = special.log_ndtr(X)
-            F = log_p.dot(gh_w)
-            NoverP = np.exp(-0.5 * X**2 - 0.5 * np.log(2 * np.pi) - log_p)
-            dF_dm = (NoverP * Ysign[:, None]).dot(gh_w)
-            dF_dv = -0.5 * (NoverP**2 + NoverP * X).dot(gh_w)
+            F, dF_dm, dF_dv = bernoulli_ops.variational_expectations_probit(Y, m, v, gh_x, gh_w)
             return F.reshape(*shape), dF_dm.reshape(*shape), dF_dv.reshape(*shape), None
         else:
             raise NotImplementedError
 
     def predictive_mean(self, mu, variance, Y_metadata=None):
         if isinstance(self.gp_link, link_functions.Probit):
-            return std_norm_cdf(mu / np.sqrt(1 + variance))
+            return bernoulli_ops.predictive_mean_probit(mu, variance)
 
         elif isinstance(self.gp_link, link_functions.Heaviside):
-            return std_norm_cdf(mu / np.sqrt(variance))
+            return bernoulli_ops.predictive_mean_heaviside(mu, variance)
 
         else:
             raise NotImplementedError
@@ -170,47 +136,23 @@ class Bernoulli(Likelihood):
     def logpdf(self, f, y, Y_metadata=None):
         """Log likelihood in latent space (Probit: log Φ via log_ndtr)."""
         if isinstance(self.gp_link, link_functions.Probit):
-            f = np.asarray(f, dtype=float)
-            y = np.asarray(y, dtype=float)
-            z = np.where(y == 1, f, -f)
-            return special.log_ndtr(z)
+            return bernoulli_ops.logpdf_probit(f, y)
         return super(Bernoulli, self).logpdf(f, y, Y_metadata=Y_metadata)
 
     def dlogpdf_df(self, f, y, Y_metadata=None):
         """d/df log p(y|f). Probit: ±φ(z)/Φ(z) with z = ±f."""
         if isinstance(self.gp_link, link_functions.Probit):
-            f = np.asarray(f, dtype=float)
-            y = np.asarray(y, dtype=float)
-            sign = np.where(y == 1, 1.0, -1.0)
-            z = sign * f
-            # φ/Φ in log space: exp(log φ - log Φ)
-            alpha = np.exp(-0.5 * z**2 - 0.5 * np.log(2 * np.pi) - special.log_ndtr(z))
-            return sign * alpha
+            return bernoulli_ops.dlogpdf_df_probit(f, y)
         return super(Bernoulli, self).dlogpdf_df(f, y, Y_metadata=Y_metadata)
 
     def d2logpdf_df2(self, f, y, Y_metadata=None):
         if isinstance(self.gp_link, link_functions.Probit):
-            f = np.asarray(f, dtype=float)
-            y = np.asarray(y, dtype=float)
-            sign = np.where(y == 1, 1.0, -1.0)
-            z = sign * f
-            alpha = np.exp(-0.5 * z**2 - 0.5 * np.log(2 * np.pi) - special.log_ndtr(z))
-            # d²/df² log Φ(±f) = -α(z+α)
-            return -alpha * (z + alpha)
+            return bernoulli_ops.d2logpdf_df2_probit(f, y)
         return super(Bernoulli, self).d2logpdf_df2(f, y, Y_metadata=Y_metadata)
 
     def d3logpdf_df3(self, f, y, Y_metadata=None):
         if isinstance(self.gp_link, link_functions.Probit):
-            f = np.asarray(f, dtype=float)
-            y = np.asarray(y, dtype=float)
-            sign = np.where(y == 1, 1.0, -1.0)
-            z = sign * f
-            alpha = np.exp(-0.5 * z**2 - 0.5 * np.log(2 * np.pi) - special.log_ndtr(z))
-            # d³/dz³ log Φ(z) = -α' (z+α) - α(1+α') with α'=-α(z+α)
-            # = α(z+α)(z+2α) - α = α[(z+α)(z+2α) - 1]
-            d3_dz3 = alpha * ((z + alpha) * (z + 2.0 * alpha) - 1.0)
-            # z = sign*f ⇒ d³/df³ = d³/dz³ * sign³ = d³/dz³ * sign
-            return sign * d3_dz3
+            return bernoulli_ops.d3logpdf_df3_probit(f, y)
         return super(Bernoulli, self).d3logpdf_df3(f, y, Y_metadata=Y_metadata)
 
     def logpdf_link(self, inv_link_f, y, Y_metadata=None):

@@ -10,12 +10,30 @@ for example JAX in tests, supply the same fields with their own primitives.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from typing import Any, NamedTuple
 
 import numpy as np
 import scipy.linalg
+import scipy.special
 
+from . import normal_cdf_ops
 from .linalg import dpotri, dpotrs, jitchol, symmetrify
+
+
+class Special(NamedTuple):
+    """Gaussian special functions used by the Bernoulli-probit and EP ops (CIP-0016 Phase 4b).
+
+    Each field takes the argument ``z`` alone and returns the same shape. ``log_ndtr`` and
+    ``ndtr`` are the latent-space probit terms. ``log_cdf_normal`` and ``deriv_log_cdf_normal``
+    are the Cody evaluations the EP moments use. They are accurate in the tails, where
+    ``log_ndtr`` is not the same function.
+    """
+
+    log_ndtr: Callable  # (z) -> log Phi(z)
+    ndtr: Callable  # (z) -> Phi(z)
+    log_cdf_normal: Callable  # (z) -> log Phi(z), Cody helpers
+    deriv_log_cdf_normal: Callable  # (z) -> phi(z) / Phi(z), Cody helpers
 
 
 class Backend(NamedTuple):
@@ -27,6 +45,7 @@ class Backend(NamedTuple):
     qr: Callable  # (A) -> Q, R reduced QR
     cho_solve: Callable  # (L, B) -> A^{-1} B, where A = L @ L.T with L lower
     chol_inverse: Callable  # (L) -> A^{-1}, symmetric, where A = L @ L.T with L lower
+    special: Special  # Gaussian special functions (see ``Special``)
 
 
 def _solve_triangular(L, B, trans=False):
@@ -44,7 +63,14 @@ def _chol_inverse(L):
     return Ai
 
 
-NUMPY = Backend(np, jitchol, _solve_triangular, np.linalg.qr, _cho_solve, _chol_inverse)
+NUMPY_SPECIAL = Special(
+    scipy.special.log_ndtr,
+    scipy.special.ndtr,
+    partial(normal_cdf_ops.log_cdf_normal, np),
+    partial(normal_cdf_ops.deriv_log_cdf_normal, np),
+)
+
+NUMPY = Backend(np, jitchol, _solve_triangular, np.linalg.qr, _cho_solve, _chol_inverse, NUMPY_SPECIAL)
 
 
 def as_f64(backend, x):

@@ -309,12 +309,15 @@ class Gaussian(Likelihood):
         """
         return self.variance
 
-    def samples(self, gp, Y_metadata=None):
+    def samples(self, gp, Y_metadata=None, rng=None):
         """
         Returns a set of samples of observations based on a given value of the latent variable.
 
         :param gp: latent variable
         """
+        from ..util.rng import as_rng
+
+        r = as_rng(rng)
         orig_shape = gp.shape
         gp = np.asarray(gp).ravel()
         mean = np.asarray(self.gp_link.transf(gp), dtype=float).ravel()
@@ -322,9 +325,9 @@ class Gaussian(Likelihood):
         # noise scale out once and draw in one vectorised NumPy call (#1272).
         scale = np.sqrt(np.asarray(self.variance, dtype=float)).ravel()
         if scale.size == 1:
-            Ysim = np.random.normal(mean, scale=float(scale.item()))
+            Ysim = r.normal(mean, scale=float(scale.item()))
         elif scale.size == mean.size:
-            Ysim = np.random.normal(mean, scale=scale)
+            Ysim = r.normal(mean, scale=scale)
         else:
             raise ValueError(f"Gaussian noise length ({scale.size}) does not match latent length ({mean.size})")
         return Ysim.reshape(orig_shape)

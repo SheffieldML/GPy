@@ -163,16 +163,18 @@ class Binomial(Likelihood):
         t2[Ny > 0] = -2 * (Ny[Ny > 0]) / (1.0 - inv_link_f[Ny > 0]) ** 3
         return t1 + t2
 
-    def samples(self, gp, Y_metadata=None, **kw):
+    def samples(self, gp, Y_metadata=None, rng=None, **kw):
         """
         Returns a set of samples of observations based on a given value of the latent variable.
 
         :param gp: latent variable
         """
+        from ..util.rng import as_rng
+
         orig_shape = gp.shape
         gp = gp.flatten()
         N = Y_metadata["trials"]
-        Ysim = np.random.binomial(N, self.gp_link.transf(gp))
+        Ysim = as_rng(rng).binomial(N, self.gp_link.transf(gp))
         return Ysim.reshape(orig_shape)
 
     def exact_inference_gradients(self, dL_dKdiag, Y_metadata=None):

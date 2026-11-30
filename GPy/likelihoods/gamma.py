@@ -157,14 +157,16 @@ class Gamma(Likelihood):
         beta = float(np.asarray(self.beta).reshape(-1)[0])
         return self.gp_link.transf(gp) / beta
 
-    def samples(self, gp, Y_metadata=None):
+    def samples(self, gp, Y_metadata=None, rng=None):
         """
         Draw observations y | f ~ Gamma(shape=beta*link(f), scale=1/beta).
         """
+        from ..util.rng import as_rng
+
         orig_shape = gp.shape
         link_f = self.gp_link.transf(gp).flatten()
         beta = float(np.asarray(self.beta).reshape(-1)[0])
-        Ysim = np.random.gamma(shape=beta * link_f, scale=1.0 / beta)
+        Ysim = as_rng(rng).gamma(shape=beta * link_f, scale=1.0 / beta)
         return Ysim.reshape(orig_shape)
 
     def dlogpdf_link_dbeta(self, link_f, y, Y_metadata=None):

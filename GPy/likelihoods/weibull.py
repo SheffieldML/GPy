@@ -309,16 +309,24 @@ class Weibull(Likelihood):
         """
         self.r.gradient = grads[0]
 
-    def samples(self, gp, Y_metadata=None):
+    def samples(self, gp, Y_metadata=None, rng=None):
         """
         Returns a set of samples of observations conditioned on a given value of latent variable f.
 
         :param gp: latent variable
         """
+        from ..util.rng import as_rng
+
+        random_state = None if rng is None else as_rng(rng)
         orig_shape = gp.shape
         gp = gp.flatten()
         # logpdf uses y**r / link(f), so the Weibull scale is link(f)**(1/r)
         weibull_samples = np.array(
-            [sp.stats.weibull_min.rvs(self.r, loc=0, scale=self.gp_link.transf(f) ** (1.0 / self.r)) for f in gp]
+            [
+                sp.stats.weibull_min.rvs(
+                    self.r, loc=0, scale=self.gp_link.transf(f) ** (1.0 / self.r), random_state=random_state
+                )
+                for f in gp
+            ]
         )
         return weibull_samples.reshape(orig_shape)

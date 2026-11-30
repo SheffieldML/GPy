@@ -215,7 +215,7 @@ class Likelihood(Parameterized):
         p_ystar = np.array(p_ystar).reshape(*y_test.shape)
         return np.log(p_ystar)
 
-    def log_predictive_density_sampling(self, y_test, mu_star, var_star, Y_metadata=None, num_samples=1000):
+    def log_predictive_density_sampling(self, y_test, mu_star, var_star, Y_metadata=None, num_samples=1000, rng=None):
         """
         Calculation of the log predictive density via sampling
 
@@ -236,9 +236,11 @@ class Likelihood(Parameterized):
         assert y_test.shape == var_star.shape
         assert y_test.shape[1] == 1
 
+        from ..util.rng import as_rng
+
         # Take samples of p(f*|y)
         # fi_samples = np.random.randn(num_samples)*np.sqrt(var_star) + mu_star
-        fi_samples = np.random.normal(mu_star, np.sqrt(var_star), size=(mu_star.shape[0], num_samples))
+        fi_samples = as_rng(rng).normal(mu_star, np.sqrt(var_star), size=(mu_star.shape[0], num_samples))
 
         from scipy.special import logsumexp
 
@@ -795,26 +797,38 @@ class Likelihood(Parameterized):
             pred_mean = self.predictive_mean(mu, var, Y_metadata=Y_metadata)
             pred_var = self.predictive_variance(mu, var, pred_mean, Y_metadata=Y_metadata)
         except NotImplementedError:
+            from ..util.rng import as_rng
+
             print("Finding predictive mean and variance via sampling rather than quadrature")
             Nf_samp = 300
-            s = np.random.randn(mu.shape[0], Nf_samp) * np.sqrt(var) + mu
+            r = as_rng(None)
+            s = r.standard_normal((mu.shape[0], Nf_samp)) * np.sqrt(var) + mu
             ss_y = self.samples(s, Y_metadata=Y_metadata)
             pred_mean = np.mean(ss_y, axis=1)[:, None]
             pred_var = np.var(ss_y, axis=1)[:, None]
 
         return pred_mean, pred_var
 
-    def predictive_quantiles(self, mu, var, quantiles, Y_metadata=None):
+    def predictive_quantiles(self, mu, var, quantiles, Y_metadata=None, rng=None):
+        from ..util.rng import as_rng
+
         # compute the quantiles by sampling!!!
         Nf_samp = 300
-        s = np.random.randn(mu.shape[0], Nf_samp) * np.sqrt(var) + mu
-        ss_y = self.samples(s, Y_metadata)  # , samples=Ny_samp)
+        r = as_rng(rng)
+        s = r.standard_normal((mu.shape[0], Nf_samp)) * np.sqrt(var) + mu
+        if rng is None:
+            ss_y = self.samples(s, Y_metadata)
+        else:
+            try:
+                ss_y = self.samples(s, Y_metadata, rng=r)
+            except TypeError:
+                ss_y = self.samples(s, Y_metadata)
         # ss_y = ss_y.reshape(mu.shape[0], mu.shape[1], Nf_samp*Ny_samp)
 
         pred_quantiles = [np.percentile(ss_y, q, axis=1)[:, None] for q in quantiles]
         return pred_quantiles
 
-    def samples(self, gp, Y_metadata=None, samples=1):
+    def samples(self, gp, Y_metadata=None, samples=1, rng=None):
         """
         Returns a set of samples of observations based on a given value of the latent variable.
 
@@ -826,7 +840,9 @@ class Likelihood(Parameterized):
                                   using this, beware this is a simple implementation
                                   of Metropolis and will not work well for all likelihoods""")
 
-    def MCMC_pdf_samples(self, fNew, num_samples=1000, starting_loc=None, stepsize=0.1, burn_in=1000, Y_metadata=None):
+    def MCMC_pdf_samples(
+        self, fNew, num_samples=1000, starting_loc=None, stepsize=0.1, burn_in=1000, Y_metadata=None, rng=None
+    ):
         """
         Simple implementation of Metropolis sampling algorithm
 
@@ -860,18 +876,21 @@ class Likelihood(Parameterized):
         burnin_cache = np.zeros(par_chains)
         burnin_cache[:] = starting_loc.flatten()
         burning_in = True
+        from ..util.rng import as_rng
+
+        r = as_rng(rng)
         for i in range(burn_in + num_samples):
             next_ind = i - burn_in
             old_y = burnin_cache if burning_in else chain_values[:, next_ind - 1]
 
             old_lik = pdf(old_y)
             # Propose new y from Gaussian proposal
-            new_y = np.random.normal(loc=old_y, scale=stepsize)
+            new_y = r.normal(loc=old_y, scale=stepsize)
             new_lik = pdf(new_y)
             # Accept using Metropolis (not hastings) acceptance
             # Always accepts if new_lik > old_lik
             accept_probability = np.minimum(1, new_lik / old_lik)
-            u = np.random.uniform(0, 1, par_chains)
+            u = r.uniform(0, 1, par_chains)
             # print "Accept prob: ", accept_probability
             accepts = u < accept_probability
             if burning_in:

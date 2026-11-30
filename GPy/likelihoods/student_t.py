@@ -315,12 +315,14 @@ class StudentT(Likelihood):
         nu = self.deg_free.item()
         return np.ones_like(gp) * (self.sigma2.item() * nu / (nu - 2.0))
 
-    def samples(self, gp, Y_metadata=None):
+    def samples(self, gp, Y_metadata=None, rng=None):
         """
         Returns a set of samples of observations based on a given value of the latent variable.
 
         :param gp: latent variable
         """
+        from ..util.rng import as_rng
+
         orig_shape = gp.shape
         gp = gp.flatten()
         # FIXME: Very slow as we are computing a new random variable per input!
@@ -328,5 +330,6 @@ class StudentT(Likelihood):
         # student_t_samples = np.array([stats.t.rvs(self.v, self.gp_link.transf(gpj),scale=np.sqrt(self.sigma2), size=1) for gpj in gp])
         dfs = np.ones_like(gp) * self.v
         scales = np.ones_like(gp) * np.sqrt(self.sigma2)
-        student_t_samples = stats.t.rvs(dfs, loc=self.gp_link.transf(gp), scale=scales)
+        random_state = None if rng is None else as_rng(rng)
+        student_t_samples = stats.t.rvs(dfs, loc=self.gp_link.transf(gp), scale=scales, random_state=random_state)
         return student_t_samples.reshape(orig_shape)

@@ -96,11 +96,7 @@ class Gaussian(Likelihood):
         :param tau_i: precision of the cavity distribution (float)
         :param v_i: mean/variance of the cavity distribution (float)
         """
-        sigma2_hat = 1.0 / (1.0 / self.variance + tau_i)
-        mu_hat = sigma2_hat * (data_i / self.variance + v_i)
-        sum_var = self.variance + 1.0 / tau_i
-        Z_hat = 1.0 / np.sqrt(2.0 * np.pi * sum_var) * np.exp(-0.5 * (data_i - v_i / tau_i) ** 2.0 / sum_var)
-        return Z_hat, mu_hat, sigma2_hat
+        return gaussian_ops.moments_match_ep(data_i, tau_i, v_i, self.variance.values)
 
     def predictive_values(self, mu, var, full_cov=False, Y_metadata=None):
         if full_cov:

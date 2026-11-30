@@ -44,11 +44,16 @@ This is a proposed split. Each slice gets its own PR, and the slices are reviewe
 - [ ] float32 input returns float64.
 - [ ] Ops audit baseline, paramz inventory and API inventory checks pass; ruff clean.
 
-## Open questions for review
+## Decisions (2026-11-30)
 
-- Is the family order in slices 4b and onward correct? Gaussian first, then Bernoulli and Poisson, is the proposal.
-- Does 4c replace `exact_gp_ops.log_marginal_and_gradients`, or sit beside it? The proposal keeps it and adds the state container.
-- Slice 4d is an experiment. Should its report gate the choice of Laplace versus EP for later work, or only record the barriers?
+- **Family order (4b onward):** Bernoulli and Poisson first, then one family per PR.
+- **4c:** `exact_gp_ops.log_marginal_and_gradients` stays. The state container sits beside it.
+- **4d gating:** the report only records the barriers. It does not choose Laplace or EP. That choice comes later.
+- **4d timing:** after 4c, reusing the state container.
+
+## Next step
+
+Slice 4a (Gaussian moments and link ops), on branch `cip0016-phase4a-gaussian-ops`.
 
 ## Related
 

@@ -4,6 +4,7 @@
 import numpy as np
 from scipy import special
 from . import link_functions
+from . import poisson_ops
 from .likelihood import Likelihood
 
 
@@ -34,33 +35,27 @@ class Poisson(Likelihood):
         # With the default Log link, λ=e^f. Work in f so deep-negative latents stay
         # finite: -e^f + y f - gammaln(y+1) rather than y*log(e^f) after underflow.
         if isinstance(self.gp_link, link_functions.Log):
-            f = np.asarray(f, dtype=float)
             y = np.asarray(y, dtype=float)
             with np.errstate(over="ignore"):
-                rate = np.exp(f)
-            return -rate + y * f - special.gammaln(y + 1)
+                return poisson_ops.logpdf_log_link(f, y, special.gammaln(y + 1))
         return super(Poisson, self).logpdf(f, y, Y_metadata=Y_metadata)
 
     def dlogpdf_df(self, f, y, Y_metadata=None):
         if isinstance(self.gp_link, link_functions.Log):
-            f = np.asarray(f, dtype=float)
-            y = np.asarray(y, dtype=float)
             with np.errstate(over="ignore"):
-                return y - np.exp(f)
+                return poisson_ops.dlogpdf_df_log(f, y)
         return super(Poisson, self).dlogpdf_df(f, y, Y_metadata=Y_metadata)
 
     def d2logpdf_df2(self, f, y, Y_metadata=None):
         if isinstance(self.gp_link, link_functions.Log):
-            f = np.asarray(f, dtype=float)
             with np.errstate(over="ignore"):
-                return -np.exp(f)
+                return poisson_ops.d2logpdf_df2_log(f)
         return super(Poisson, self).d2logpdf_df2(f, y, Y_metadata=Y_metadata)
 
     def d3logpdf_df3(self, f, y, Y_metadata=None):
         if isinstance(self.gp_link, link_functions.Log):
-            f = np.asarray(f, dtype=float)
             with np.errstate(over="ignore"):
-                return -np.exp(f)
+                return poisson_ops.d3logpdf_df3_log(f)
         return super(Poisson, self).d3logpdf_df3(f, y, Y_metadata=Y_metadata)
 
     def pdf_link(self, link_f, y, Y_metadata=None):
@@ -99,12 +94,9 @@ class Poisson(Likelihood):
 
         """
         # y*log(λ) is 0*(-inf)=NaN when λ underflows and y=0; keep that case finite.
-        link_f = np.asarray(link_f, dtype=float)
         y = np.asarray(y, dtype=float)
         with np.errstate(divide="ignore", invalid="ignore"):
-            log_rate = np.log(link_f)
-        y_log_rate = np.where(y == 0, 0.0, y * log_rate)
-        return -link_f + y_log_rate - special.gammaln(y + 1)
+            return poisson_ops.logpdf_link(link_f, y, special.gammaln(y + 1))
 
     def dlogpdf_dlink(self, link_f, y, Y_metadata=None):
         """
@@ -122,12 +114,9 @@ class Poisson(Likelihood):
         :rtype: Nx1 array
 
         """
-        link_f = np.asarray(link_f, dtype=float)
-        y = np.asarray(y, dtype=float)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            grad = y / link_f - 1.0
         # lim_{λ→0} (0/λ - 1) = -1
-        return np.where((y == 0) & (link_f == 0), -1.0, grad)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return poisson_ops.dlogpdf_dlink(link_f, y)
 
     def d2logpdf_dlink2(self, link_f, y, Y_metadata=None):
         """
@@ -150,7 +139,7 @@ class Poisson(Likelihood):
             Will return diagonal of hessian, since every where else it is 0, as the likelihood factorizes over cases
             (the distribution for y_i depends only on link(f_i) not on link(f_(j!=i))
         """
-        return -y / (link_f**2)
+        return poisson_ops.d2logpdf_dlink2(link_f, y)
 
     def d3logpdf_dlink3(self, link_f, y, Y_metadata=None):
         """
@@ -167,8 +156,7 @@ class Poisson(Likelihood):
         :returns: third derivative of likelihood evaluated at points f
         :rtype: Nx1 array
         """
-        d3lik_dlink3 = 2 * y / (link_f) ** 3
-        return d3lik_dlink3
+        return poisson_ops.d3logpdf_dlink3(link_f, y)
 
     def conditional_mean(self, gp):
         """

@@ -9,13 +9,13 @@ class        Cache_this                   no         5         2       100      
 class        Cacher                       no         0         4        15         7      26
 class        ObsAr                       yes         1        10        12        38      61
 class        Param                       yes         3        33       202        21     259
-class        Parameterized               yes         3         8        14         4      29
+class        Parameterized               yes         3        10        14         4      31
 class        ParametersChangedMeta        no         0         4         2         0       6
 class        Pickleable                  yes         2        12         0         3      17
 class        paramz_load                 yes         2         0         0         0       2
 index        _add_to_index_operations     no         0         4         0         0       4
 index        _highest_parent_             no         0        18         3         0      21
-index        _parent_index_               no         0        17        11         0      28
+index        _parent_index_               no         0        17         0         0      17
 index        _raveled_index               no         0        16         2         0      18
 index        _remove_from_index_operations   no         0         3         0         0       3
 notification _trigger_params_changed      no         0         4         1         7      12
@@ -24,7 +24,7 @@ notification notify_observers             no         0        18         0      
 notification parameters_changed           no         0         4        60        14      78
 notification remove_observer              no         0         5         0         0       5
 vendor       paramz                      yes         0         2         2        13      17
-total                                               16       172       424       112     724
+total                                               16       174       413       112     715
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -52,7 +52,7 @@ GPy/kern/src/psi_comp/__init__.py:65  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:101  Cache_this  (class, name)
 GPy/kern/src/psi_comp/__init__.py:126  Cache_this  (class, name)
 
-[layer] 172 uses
+[layer] 174 uses
 GPy/core/parameterization/__init__.py:19  Param  (class, import)
 GPy/core/parameterization/__init__.py:20  Parameterized  (class, import)
 GPy/core/parameterization/__init__.py:20  ParametersChangedMeta  (class, import)
@@ -187,6 +187,8 @@ GPy/core/parameterization/parameterized.py:368  parameters_changed  (notificatio
 GPy/core/parameterization/parameterized.py:523  Parameterized  (class, definition)
 GPy/core/parameterization/parameterized.py:539  parameters_changed  (notification, definition)
 GPy/core/parameterization/parameterized.py:544  Parameterized  (class, name)
+GPy/core/parameterization/parameterized.py:547  Parameterized  (class, name)
+GPy/core/parameterization/parameterized.py:550  Parameterized  (class, name)
 GPy/core/parameterization/parentable.py:48  _parent_index_  (index, name)
 GPy/core/parameterization/parentable.py:72  _highest_parent_  (index, definition)
 GPy/core/parameterization/parentable.py:78  _highest_parent_  (index, attribute)
@@ -226,7 +228,7 @@ GPy/core/parameterization/variational.py:224  _parent_index_  (index, attribute)
 GPy/core/parameterization/variational.py:225  _parent_index_  (index, attribute)
 GPy/core/parameterization/variational.py:226  _parent_index_  (index, attribute)
 
-[internal] 424 uses
+[internal] 413 uses
 GPy/core/gp.py:13  ObsAr  (class, import)
 GPy/core/gp.py:14  Param  (class, import)
 GPy/core/gp.py:24  ObsAr  (class, name)
@@ -234,8 +236,6 @@ GPy/core/gp.py:70  Param  (class, name)
 GPy/core/gp.py:91  ObsAr  (class, name)
 GPy/core/gp.py:92  ObsAr  (class, name)
 GPy/core/gp.py:278  ObsAr  (class, name)
-GPy/core/gp.py:288  _parent_index_  (index, attribute)
-GPy/core/gp.py:293  _parent_index_  (index, attribute)
 GPy/core/gp.py:295  Param  (class, import)
 GPy/core/gp.py:297  Param  (class, name)
 GPy/core/gp.py:345  parameters_changed  (notification, definition)
@@ -501,7 +501,6 @@ GPy/likelihoods/gamma.py:7  Param  (class, import)
 GPy/likelihoods/gamma.py:27  Param  (class, name)
 GPy/likelihoods/gaussian.py:19  Param  (class, import)
 GPy/likelihoods/gaussian.py:47  Param  (class, name)
-GPy/likelihoods/gaussian.py:397  _parent_index_  (index, attribute)
 GPy/likelihoods/gaussian.py:399  Param  (class, name)
 GPy/likelihoods/likelihood.py:12  Parameterized  (class, import)
 GPy/likelihoods/likelihood.py:26  Parameterized  (class, name)
@@ -606,16 +605,8 @@ GPy/models/sparse_gplvm.py:32  parameters_changed  (notification, definition)
 GPy/models/sparse_gplvm.py:33  parameters_changed  (notification, attribute)
 GPy/models/ss_gplvm.py:9  Param  (class, import)
 GPy/models/ss_gplvm.py:32  Param  (class, name)
-GPy/models/ss_gplvm.py:50  _parent_index_  (index, attribute)
-GPy/models/ss_gplvm.py:51  _parent_index_  (index, attribute)
-GPy/models/ss_gplvm.py:52  _parent_index_  (index, attribute)
-GPy/models/ss_gplvm.py:53  _parent_index_  (index, attribute)
 GPy/models/ss_gplvm.py:73  Param  (class, name)
 GPy/models/ss_gplvm.py:139  Param  (class, name)
-GPy/models/ss_gplvm.py:157  _parent_index_  (index, attribute)
-GPy/models/ss_gplvm.py:158  _parent_index_  (index, attribute)
-GPy/models/ss_gplvm.py:159  _parent_index_  (index, attribute)
-GPy/models/ss_gplvm.py:160  _parent_index_  (index, attribute)
 GPy/models/ss_gplvm.py:368  parameters_changed  (notification, definition)
 GPy/models/ss_gplvm.py:371  _highest_parent_  (index, attribute)
 GPy/models/ss_gplvm.py:372  parameters_changed  (notification, attribute)

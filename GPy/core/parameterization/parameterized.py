@@ -540,6 +540,12 @@ class Parameterized(ParameterTreeMixin, _ParameterizedBase):
         """Default hook: bump cache version. Subclasses may override without ``super``."""
         self.bump_cache_version()
 
+    def __getitem__(self, name, paramlist=None):
+        return super(Parameterized, self).__getitem__(name, paramlist=paramlist)
+
+    def __setitem__(self, name, value, paramlist=None):
+        return super(Parameterized, self).__setitem__(name, value, paramlist=paramlist)
+
     def __getstate__(self):
         state = super(Parameterized, self).__getstate__()
         # Omit the parent link so pickling a used subtree (e.g. a kernel

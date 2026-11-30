@@ -394,7 +394,7 @@ class HeteroscedasticGaussian(Gaussian):
         if self.variance.shape == new_vals.shape:
             self.variance[:] = new_vals
             return
-        index = self.variance._parent_index_
+        index = self.parameters.index(self.variance)
         self.unlink_parameter(self.variance)
         self.variance = Param("variance", new_vals, Logexp())
         self.link_parameter(self.variance, index=index)

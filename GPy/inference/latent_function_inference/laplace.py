@@ -222,27 +222,37 @@ class Laplace(LatentFunctionInference):
             W_f = W * f
 
             b = W_f + grad  # R+W p46 line 6.
-            W12BiW12, _, _, _ = self._compute_B_statistics(K, W, likelihood.log_concave, *args, **kwargs)
-            W12BiW12Kb = np.dot(W12BiW12, np.dot(K, b))
 
-            # Work out the DIRECTION that we want to move in, but don't choose the stepsize yet
-            full_step_Ki_f = b - W12BiW12Kb  # full_step_Ki_f = a in R&W p46 line 6.
-            dKi_f = full_step_Ki_f - Ki_f
+            def search_direction(W_dir, b=b, Ki_f=Ki_f):
+                # R&W p46 line 6: the step from Ki_f to the Newton point, with B built from W_dir.
+                W12BiW12, _, _, _ = self._compute_B_statistics(K, W_dir, likelihood.log_concave, *args, **kwargs)
+                return (b - np.dot(W12BiW12, np.dot(K, b))) - Ki_f
 
-            # define an objective for the line search (minimize this one)
-            def inner_obj(step_size, Ki_f=Ki_f, dKi_f=dKi_f):
-                Ki_f_trial = Ki_f + step_size * dKi_f
-                f_trial = np.dot(K, Ki_f_trial)
-                return -obj(Ki_f_trial, f_trial)
+            def take_step(dKi_f, Ki_f=Ki_f):
+                # Line search along dKi_f on the true objective (scipy for the step size).
+                def inner_obj(step_size):
+                    Ki_f_trial = Ki_f + step_size * dKi_f
+                    return -obj(Ki_f_trial, np.dot(K, Ki_f_trial))
 
-            # use scipy for the line search, the compute new values of f, Ki_f
-            step = _newton_step_size(inner_obj)
-            Ki_f_new = Ki_f + step * dKi_f
-            f_new = np.dot(K, Ki_f_new)
-            # print "new {} vs old {}".format(obj(Ki_f_new, f_new), obj(Ki_f, f))
+                step = _newton_step_size(inner_obj)
+                Ki_f_new = Ki_f + step * dKi_f
+                f_new = np.dot(K, Ki_f_new)
+                return Ki_f_new, f_new, obj(Ki_f_new, f_new)
+
             old_obj = obj(Ki_f, f)
-            new_obj = obj(Ki_f_new, f_new)
-            if new_obj < old_obj - 1e-12 * max(1.0, abs(old_obj)):
+            obj_tol = 1e-12 * max(1.0, abs(old_obj))
+            step_tol = 1e-8 * max(1.0, np.max(np.abs(Ki_f)))
+            # Use the exact Newton direction first, so a converged iteration is stationary for the unclipped W.
+            dKi_f = search_direction(W)
+            Ki_f_new, f_new, new_obj = take_step(dKi_f)
+            exact_ascends = new_obj > old_obj + obj_tol or np.max(np.abs(dKi_f)) <= step_tol
+            if np.any(W < 0) and not exact_ascends:
+                # Negative curvature made the exact direction non-ascent. Fall back to the clipped direction
+                # (W >= 1e-6 in the inverse only), as before, and keep whichever step ascends further.
+                Ki_f_c, f_c, obj_c = take_step(search_direction(np.clip(W, 1e-6, 1e30)))
+                if obj_c > new_obj:
+                    Ki_f_new, f_new, new_obj = Ki_f_c, f_c, obj_c
+            if new_obj < old_obj - obj_tol:
                 raise ValueError("Shouldn't happen, brent optimization failing")
             difference = np.abs(new_obj - old_obj)
             # difference = np.abs(np.sum(f_new - f)) + np.abs(np.sum(Ki_f_new - Ki_f))
@@ -282,6 +292,16 @@ class Laplace(LatentFunctionInference):
             raise ValueError("One or more element(s) of W is NaN")
 
         K_Wi_i, logdet_I_KW, I_KW_i, Ki_W_i = self._compute_B_statistics(K, W, likelihood.log_concave)
+
+        if not np.isfinite(logdet_I_KW):
+            # I + K diag(W) has non-positive determinant: K^{-1} + diag(W) is not positive definite at this mode,
+            # so the Laplace approximation is not defined here. Return -inf and zero gradients.
+            warnings.warn(
+                "Laplace: K^-1 + diag(W) is not positive definite at the mode (non-log-concave likelihood with "
+                "negative curvature). Returning log marginal likelihood -inf.",
+                stacklevel=2,
+            )
+            return -np.inf, K_Wi_i, np.zeros_like(K), np.zeros(likelihood.size)
 
         # compute the log marginal
         log_marginal = (
@@ -351,51 +371,73 @@ class Laplace(LatentFunctionInference):
 
     def _compute_B_statistics(self, K, W, log_concave, *args, **kwargs):
         """
-        Rasmussen suggests the use of a numerically stable positive definite matrix B
-        Which has a positive diagonal elements and can be easily inverted
+        Quantities at the Laplace mode for the diagonal negative Hessian W.
+
+        Returns K_Wi_i = (K + W^{-1})^{-1}, logdet(I + K W), I_KW_i = (I + K W)^{-1}, and
+        Ki_W_i = (K^{-1} + W)^{-1}.
+
+        If every entry of W is non-negative, B = I + W^{1/2} K W^{1/2} is symmetric positive definite and is
+        factored by Cholesky. This is the path for all log-concave likelihoods.
+
+        If some entries of W are negative (non-log-concave likelihoods such as StudentT with outliers), B is not
+        positive definite. We use the asymmetric matrix A = I + K diag(W) instead, factored by LU through
+        slogdet, as GPML 4.2 does in cov/apx.m (ldB2_exact), and set K_Wi_i = diag(W) A^{-1}. If det(A) <= 0 the
+        posterior precision K^{-1} + diag(W) is not positive definite; the log determinant is returned as +inf,
+        so the log marginal likelihood is -inf.
+
+        W is never clipped here. Callers that need a positive W for a Newton search direction clip it themselves.
 
         :param K: Prior Covariance matrix evaluated at locations X
         :type K: NxN matrix
-        :param W: Negative hessian at a point (diagonal matrix)
-        :type W: Vector of diagonal values of Hessian (1xN)
-        :returns: (W12BiW12, L_B, Li_W12)
+        :param W: Negative hessian at a point (diagonal values, Nx1 or N)
+        :type W: array-like
+        :param log_concave: whether the likelihood is log-concave (kept for the call signature; not used)
+        :returns: (K_Wi_i, logdet_I_KW, I_KW_i, Ki_W_i)
         """
-        if not log_concave:
-            # print "Under 1e-10: {}".format(np.sum(W < 1e-6))
-            W = np.clip(W, 1e-6, 1e30)
-            # For student-T we can clip this more intelligently. If the
-            # objective has hardly changed, we can increase the clipping limit
-            # by ((v+1)/v)/sigma2
-            # NOTE: when setting a parameter inside parameters_changed it will allways come to closed update circles!!!
-            # W.__setitem__(W < 1e-6, 1e-6, update=False)  # FIXME-HACK: This is a hack since GPy can't handle negative variances which can occur
-            # If the likelihood is non-log-concave. We wan't to say that there is a negative variance
-            # To cause the posterior to become less certain than the prior and likelihood,
-            # This is a property only held by non-log-concave likelihoods
         if np.any(np.isnan(W)):
             raise ValueError("One or more element(s) of W is NaN")
-        # W is diagonal so its sqrt is just the sqrt of the diagonal elements
-        W_12 = np.sqrt(W)
-        B = np.eye(K.shape[0]) + W_12 * K * W_12.T
-        L = jitchol(B)
-        del B
-        logdet_I_KW = 2 * np.sum(np.log(np.diag(L)))
 
-        LiW12, _ = dtrtrs(L, np.diagflat(W_12), lower=1, trans=0)
-        del L
-        K_Wi_i = np.dot(LiW12.T, LiW12)  # R = W12BiW12, in R&W p 126, eq 5.25
+        if np.all(W >= 0):
+            # W is diagonal so its sqrt is just the sqrt of the diagonal elements
+            W_12 = np.sqrt(W)
+            B = np.eye(K.shape[0]) + W_12 * K * W_12.T
+            L = jitchol(B)
+            del B
+            logdet_I_KW = 2 * np.sum(np.log(np.diag(L)))
 
-        # here's a better way to compute the required matrix.
-        # you could do the model finding witha backsub, instead of a dot...
-        # L2 = L/W_12
-        # K_Wi_i_2 , _= dpotri(L2)
-        # symmetrify(K_Wi_i_2)
+            LiW12, _ = dtrtrs(L, np.diagflat(W_12), lower=1, trans=0)
+            del L
+            K_Wi_i = np.dot(LiW12.T, LiW12)  # R = W12BiW12, in R&W p 126, eq 5.25
 
-        # compute vital matrices
-        C = np.dot(LiW12, K)
-        del LiW12
-        Ki_W_i = C.T.dot(C)
-        del C
-        np.subtract(K, Ki_W_i, out=Ki_W_i)
+            # here's a better way to compute the required matrix.
+            # you could do the model finding witha backsub, instead of a dot...
+            # L2 = L/W_12
+            # K_Wi_i_2 , _= dpotri(L2)
+            # symmetrify(K_Wi_i_2)
+
+            # compute vital matrices
+            C = np.dot(LiW12, K)
+            del LiW12
+            Ki_W_i = C.T.dot(C)
+            del C
+            np.subtract(K, Ki_W_i, out=Ki_W_i)
+        else:
+            # Negative curvature: B is not positive definite, so use the GPML LU route on A = I + K diag(W).
+            w = np.ravel(W)
+            A = np.eye(K.shape[0]) + K * w[None, :]
+            sign, logdet_A = np.linalg.slogdet(A)
+            if sign > 0:
+                A_inv = np.linalg.inv(A)
+                logdet_I_KW = logdet_A
+            else:
+                # Indefinite posterior precision. The derivatives are not meaningful here, but they must be finite;
+                # the caller returns log_marginal = -inf.
+                A_inv = np.linalg.pinv(A)
+                logdet_I_KW = np.inf
+            # diag(W) (I + K diag(W))^{-1} = (K + W^{-1})^{-1}, symmetric in exact arithmetic
+            K_Wi_i = w[:, None] * A_inv
+            K_Wi_i = 0.5 * (K_Wi_i + K_Wi_i.T)
+            Ki_W_i = K - np.dot(np.dot(K, K_Wi_i), K)
 
         I_KW_i = np.dot(K, K_Wi_i)
         np.negative(I_KW_i, out=I_KW_i)

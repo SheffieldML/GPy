@@ -21,10 +21,10 @@ index        _raveled_index               no         0         7         2      
 index        _remove_from_index_operations   no         0         1         0         0       1
 notification _trigger_params_changed      no         0         0         1         7       8
 notification add_observer                 no         0         1         0         1       2
-notification parameters_changed           no         0         1        60        11      72
+notification parameters_changed           no         0         1        60        14      75
 notification remove_observer              no         0         2         0         0       2
 vendor       paramz                      yes         0        16         2         4      22
-total                                               16        70       424        74     584
+total                                               16        70       424        77     587
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -550,7 +550,7 @@ scripts/optimiser_call_bench.py:62  paramz  (vendor, definition)
 scripts/optimiser_call_bench.py:77  paramz  (vendor, name)
 scripts/repro_param_array_save_load.py:99  _trigger_params_changed  (notification, attribute)
 
-[test] 74 uses
+[test] 77 uses
 GPy/testing/test_cip0017_held_tree.py:107  Param  (class, attribute)
 GPy/testing/test_cip0017_messages.py:60  parameters_changed  (notification, definition)
 GPy/testing/test_cip0017_messages.py:62  parameters_changed  (notification, attribute)
@@ -573,6 +573,9 @@ GPy/testing/test_kernel.py:139  Param  (class, name)
 GPy/testing/test_kernel.py:149  parameters_changed  (notification, definition)
 GPy/testing/test_kernel.py:1024  _trigger_params_changed  (notification, attribute)
 GPy/testing/test_kernel.py:1036  _trigger_params_changed  (notification, attribute)
+GPy/testing/test_laplace_negative_w.py:79  parameters_changed  (notification, attribute)
+GPy/testing/test_laplace_negative_w.py:84  parameters_changed  (notification, attribute)
+GPy/testing/test_laplace_negative_w.py:94  parameters_changed  (notification, attribute)
 GPy/testing/test_mapping.py:20  Param  (class, attribute)
 GPy/testing/test_mapping.py:27  parameters_changed  (notification, definition)
 GPy/testing/test_meanfunc.py:140  _trigger_params_changed  (notification, attribute)

@@ -53,7 +53,7 @@ When `rng is None`, every function preserves current behaviour (falling back to 
 Task created with In Progress status; starting Phase 5a on branch `cip0016-phase5a-rng-core`.
 
 ### 2026-11-30 (Phase 5c)
-Phases 5a (#1374) and 5b (#1375) are merged. Phase 5c is implemented on branch `cip0016-phase5c-rng-rest`:
+Phases 5a (#1374) and 5b (#1375) are merged. Phase 5c is implemented in #1376 (branch `cip0016-phase5c-rng-rest`):
 - `GPy/inference/mcmc/hmc.py` and `samplers.py`: `rng=None` on `HMC`, `HMC_shortcut`, `Metropolis_Hastings`; sampler streams are normalised once and held on the instance.
 - `GPy/inference/latent_function_inference/expectation_propagation.py`: `EPBase` gains `rng=None` for the random sweep order.
 - `GPy/inference/optimization/stochastics.py`: `SparseGPStochastics(rng=None)`.

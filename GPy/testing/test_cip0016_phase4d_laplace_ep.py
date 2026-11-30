@@ -216,6 +216,61 @@ def test_laplace_grad_wrt_scale_matches_finite_differences():
     np.testing.assert_allclose(g, fd, rtol=1e-5, atol=1e-7)
 
 
+def test_laplace_grad_wrt_K_matches_gpy():
+    """Symmetric part of unrolled JAX dL_dK and kernel parameter gradients match GPy's Laplace."""
+    X, y, kern, K = _problem()
+    jax, jnp, backend = jax_backend()
+    lap_gpy = Laplace()
+    lap_gpy._mode_finding_tolerance = 1e-12
+    lap_gpy._mode_finding_max_iter = 200
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        _, _, grad_gpy = lap_gpy.inference(kern, X, GPy.likelihoods.Bernoulli(), y[:, None])
+    dK_gpy = grad_gpy["dL_dK"]
+
+    yj = jnp.asarray(y)
+
+    def lml(Km):
+        return ex.laplace_mode(Km, yj, n_iter=30, tol=1e-12, backend=backend).log_marginal
+
+    dK_jax = np.asarray(jax.grad(lml)(jnp.asarray(K)))
+    sym = lambda A: 0.5 * (A + A.T)
+    np.testing.assert_allclose(sym(dK_jax), sym(dK_gpy), atol=1e-10, rtol=1e-10)
+
+    k_gpy = kern.copy()
+    k_gpy.update_gradients_full(dK_gpy, X)
+    k_jax = kern.copy()
+    k_jax.update_gradients_full(dK_jax, X)
+    np.testing.assert_allclose(k_jax.gradient, k_gpy.gradient, atol=1e-10, rtol=1e-10)
+
+
+def test_ep_grad_wrt_K_matches_gpy_at_tight_tolerance():
+    """Unrolled JAX dL_dK agrees with GPy's envelope-theorem EP gradient once sites converge tightly."""
+    X, y, kern, K = _problem()
+    jax, jnp, backend = jax_backend()
+    ep_gpy = EP(epsilon=1e-24, delta=1.0, parallel_updates=True, ep_mode="nested", max_iters=60)
+    np.random.seed(0)
+    _, _, grad_gpy = ep_gpy.inference(kern, X, GPy.likelihoods.Bernoulli(), y[:, None])
+    dK_gpy = grad_gpy["dL_dK"]
+
+    yj = jnp.asarray(y)
+
+    def lml(Km):
+        return ex.ep_parallel(Km, yj, n_sweeps=40, damping=1.0, tol=1e-24, backend=backend).log_marginal
+
+    dK_jax = np.asarray(jax.grad(lml)(jnp.asarray(K)))
+    sym = lambda A: 0.5 * (A + A.T)
+    np.testing.assert_allclose(sym(dK_jax), dK_gpy, atol=1e-10, rtol=1e-10)
+
+    k_gpy = kern.copy()
+    k_gpy.update_gradients_full(dK_gpy, X)
+    k_jax = kern.copy()
+    k_jax.update_gradients_full(dK_jax, X)
+    np.testing.assert_allclose(k_jax.gradient, k_gpy.gradient, atol=1e-10, rtol=1e-10)
+
+
 # ---------------------------------------------------------------- dtype and source rules
 
 

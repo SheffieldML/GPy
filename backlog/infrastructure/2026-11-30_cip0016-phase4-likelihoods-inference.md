@@ -104,7 +104,7 @@ Implemented on branch `cip0016-phase4d-laplace-ep`, stacked on `cip0016-phase4c-
 - `laplace.py` and `expectation_propagation.py` are unchanged, as the CIP requires.
 - Parity with GPy on non-separable data: LML differences of at most 3e-11 over an 18-setting probe. Laplace freezes in 5 to 6 iterations, and EP in 7 to 26 sweeps.
 - Barriers, recorded in `cip/cip0016/notes/phase4-experiments.md`. The main ones: on separable data parallel EP does not freeze (N=60, variance 200, 500 sweeps), and GPy's EP has no iteration cap and does not return there. JAX's Cholesky returns NaN on a non-PD matrix, under `jit` as well, where NumPy's `jitchol` raises. The unrolled budget sets the `jit` compile time.
-- Tests: `GPy/testing/test_cip0016_phase4d_laplace_ep.py` (19 tests). They cover GPy parity, freezing, JAX value and `jit` parity, a `jax.grad` check against finite differences, float32 input, the default backend, and a no-randomness and no-`while` source check on the solvers.
+- Tests: `GPy/testing/test_cip0016_phase4d_laplace_ep.py` (21 tests). They cover GPy parity, freezing, JAX value and `jit` parity, `jax.grad` parity against GPy's `dL_dK` and kernel gradients for both Laplace and tightly converged EP (and finite differences), float32 input, the default backend, and a no-randomness and no-`while` source check on the solvers.
 
 ## Related
 

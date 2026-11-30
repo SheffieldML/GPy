@@ -5,7 +5,7 @@ not change `GPy/inference/latent_function_inference/laplace.py` or
 `expectation_propagation.py`. The choice comes later, after this report is reviewed.
 
 Code: `cip/cip0016/experiments/phase4_laplace_ep.py` (outside the package; nothing imports it).
-Tests: `GPy/testing/test_cip0016_phase4d_laplace_ep.py` (19 tests).
+Tests: `GPy/testing/test_cip0016_phase4d_laplace_ep.py` (21 tests).
 
 ## What was built
 
@@ -81,11 +81,31 @@ Findings:
 
 ### Gradients
 
-9. **Laplace gradient through the unrolled iteration matches finite differences** (`jax.grad` of
-   the LML with respect to a scale on K, relative tolerance 1e-5).
-10. **Not checked:** the EP gradient, and the Laplace `dL_dK` against GPy's `Laplace`. GPy notes
-    that its determinant gradient is incomplete (a FIXME in `laplace.py`), so that comparison needs
-    care before it can serve as a reference.
+9. **Laplace `dL_dK` through the unrolled iteration matches GPy's `Laplace` to machine precision.**
+   Both GPy's `dL_dK` and JAX's `jax.grad` of `laplace_mode(...).log_marginal` are asymmetric as
+   raw matrices (`|G - G.T| ≈ 0.05` on the N=20 problem: GPy leaves the implicit term
+   `Ki_f @ dL_dfhat.T @ I_KW_i` unsymmetrised, and JAX's `cholesky` reads one triangle of `B`).
+   Contracted with symmetric `dK/dtheta`, only the symmetric part `0.5 * (G + G.T)` enters
+   hyperparameter gradients:
+   - Non-separable N=20, var 2, ls 1: `max |sym(JAX) - sym(GPy)| = 7.86e-14`, kernel parameter
+     gradient diff `8.68e-13`, central FD diff `1.01e-9`.
+   - Non-separable N=40, var 20, ls 3: `max |sym(JAX) - sym(GPy)| = 6.22e-14`, param diff `6.82e-14`.
+   - Separable N=20, var 20, ls 3: `max |sym(JAX) - sym(GPy)| = 3.48e-15`, param diff `1.88e-14`.
+10. **EP `dL_dK` matches GPy's envelope-theorem gradient only when EP is tightly converged.**
+    GPy's `EP._inference` uses `0.5 * (alpha @ alpha.T - Wi)` (R&W Section 5.5.2; GPML `infEP.m`),
+    which drops `d log Z_EP / d(tau, v)` at the fixed point. Unrolled `jax.grad` differentiates the
+    finite-sweep map directly (matching central FD to `1.27e-9` at `tol=1e-12`). On the N=20
+    problem, the gap between GPy and JAX tracks the stopping residual:
+    - `tol = 1e-6` (GPy default, 6 sweeps): `max |sym(JAX) - GPy| = 3.56e-5`, param diff `1.80e-4`.
+    - `tol = 1e-12` (11 sweeps): `7.45e-8`, param diff `1.93e-7`.
+    - `tol = 1e-24` (22 sweeps): `2.91e-14`, param diff `6.85e-14`.
+    - `tol = 0` (60 sweeps, no freeze): `1.39e-15`, param diff `1.94e-15`.
+11. **Note on `laplace.py` `FIXME`s.** `Laplace` itself has no determinant bug; the determinant
+    `FIXME` at `laplace.py:480` is in the unused `LaplaceBlock` subclass and is a false alarm
+    (`-0.5 * log|I + KW|` is already right for a stacked `M x M` matrix). The real gradient-breaking
+    `FIXME-HACK` in `Laplace` is at `laplace.py:370`, which clips negative `W` to `1e-6` for
+    non-log-concave likelihoods such as `StudentT`. That bug is tracked separately in
+    `backlog/bugs/2026-11-30_laplace-negative-curvature-clipping.md`.
 
 ## What this report does not decide
 

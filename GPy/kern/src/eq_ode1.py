@@ -398,9 +398,7 @@ class EQ_ODE1(Kern):
         out1, lat1 = np.where(~is_lat1)[0], np.where(is_lat1)[0]
         out2, lat2 = np.where(~is_lat2)[0], np.where(is_lat2)[0]
         if out1.size and out2.size:
-            self._accumulate_kff_gradients(
-                dL_dK[np.ix_(out1, out2)], X[out1], index[out1], X2[out2], index2[out2]
-            )
+            self._accumulate_kff_gradients(dL_dK[np.ix_(out1, out2)], X[out1], index[out1], X2[out2], index2[out2])
         if out1.size and lat2.size:
             self._accumulate_kfu_gradients(
                 dL_dK[np.ix_(out1, lat2)], X[out1], index[out1], X2[lat2], index2[lat2] - self.output_dim
@@ -973,8 +971,8 @@ def _sim_upsilon1(t, z, D, lq, need_grad=False):
         return ups
 
     inv_sqrt_pi = 1.0 / np.sqrt(np.pi)
-    E0 = np.exp(-(z_arr / lq) ** 2 - D * t_arr)
-    Et = np.exp(-((t_arr - z_arr) / lq) ** 2)
+    E0 = np.exp(-((z_arr / lq) ** 2) - D * t_arr)
+    Et = np.exp(-(((t_arr - z_arr) / lq) ** 2))
     dups_dt = -D * ups + (2.0 * inv_sqrt_pi / lq) * Et
     dups_dz = D * ups + (2.0 * inv_sqrt_pi / lq) * (E0 - Et)
     dups_dD = (0.5 * D * lq * lq - (t_arr - z_arr)) * ups + (lq * inv_sqrt_pi) * (E0 - Et)
@@ -1007,4 +1005,3 @@ def _sim_h(t1, t2, D1, D2, lq, need_grad=False):
     dh_dD2 = (t2_arr * e2 * u0) * inv_sum - h * inv_sum
     dh_dl = (du1_dl - e2 * du0_dl) * inv_sum
     return h, dh_dt1, dh_dt2, dh_dD1, dh_dD2, dh_dl
-

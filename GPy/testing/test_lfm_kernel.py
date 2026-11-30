@@ -620,7 +620,7 @@ class TestEQODEFullKff:
         w2 = 0.5 * t2 * weights
         G1 = np.exp(-D1 * (t1 - u1))
         G2 = np.exp(-D2 * (t2 - u2))
-        Kuu = np.exp(-((u1[:, None] - u2[None, :]) / lq) ** 2)
+        Kuu = np.exp(-(((u1[:, None] - u2[None, :]) / lq) ** 2))
         return float((w1 * G1) @ Kuu @ (w2 * G2))
 
     @staticmethod
@@ -645,7 +645,7 @@ class TestEQODEFullKff:
         w2 = 0.5 * t2 * weights
         G1 = self._lfm_green(t1 - u1, C1, B1)
         G2 = self._lfm_green(t2 - u2, C2, B2)
-        Kuu = np.exp(-((u1[:, None] - u2[None, :]) / lq) ** 2)
+        Kuu = np.exp(-(((u1[:, None] - u2[None, :]) / lq) ** 2))
         return float((w1 * G1) @ Kuu @ (w2 * G2))
 
     def test_eq_ode1_kff_matches_quadrature(self):
@@ -809,4 +809,3 @@ class TestEQODEFullKff:
             Xm[i, 0] -= eps
             num_gX12[i] = (np.sum(dL12 * k.K(Xp, X_out2)) - np.sum(dL12 * k.K(Xm, X_out2))) / (2 * eps)
         np.testing.assert_allclose(gX12, num_gX12, rtol=1e-5, atol=1e-6)
-

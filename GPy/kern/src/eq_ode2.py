@@ -482,8 +482,7 @@ class EQ_ODE2(Kern):
                         continue
                     hl = min(1e-6, 0.25 * abs(lq)) if lq != 0.0 else 1e-6
                     dP_dl = (
-                        _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq + hl)
-                        - _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq - hl)
+                        _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq + hl) - _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq - hl)
                     ) / (2.0 * hl)
                     self.lengthscale.gradient[q] += pref * float(np.sum(G * dP_dl))
 
@@ -579,9 +578,7 @@ class EQ_ODE2(Kern):
         out1, lat1 = np.where(~is_lat1)[0], np.where(is_lat1)[0]
         out2, lat2 = np.where(~is_lat2)[0], np.where(is_lat2)[0]
         if out1.size and out2.size:
-            self._accumulate_kff_gradients(
-                dL_dK[np.ix_(out1, out2)], X[out1], index[out1], X2[out2], index2[out2]
-            )
+            self._accumulate_kff_gradients(dL_dK[np.ix_(out1, out2)], X[out1], index[out1], X2[out2], index2[out2])
         if out1.size and lat2.size:
             self._accumulate_kfu_gradients(
                 dL_dK[np.ix_(out1, lat2)], X[out1], index[out1], X2[lat2], index2[lat2] - self.output_dim
@@ -1782,8 +1779,8 @@ def _lfm_upsilon1(t, z, gamma, lq):
     nu = 0.5 * gamma * lq
     u1 = (z_arr - t_arr) / lq + nu
     u2 = z_arr / lq + nu
-    e1 = np.exp(-((t_arr - z_arr) / lq) ** 2)
-    e2 = np.exp(-(z_arr / lq) ** 2 - gamma * t_arr)
+    e1 = np.exp(-(((t_arr - z_arr) / lq) ** 2))
+    e2 = np.exp(-((z_arr / lq) ** 2) - gamma * t_arr)
 
     neg1 = np.real(u1) < 0.0
     neg2 = np.real(u2) < 0.0
@@ -1807,8 +1804,8 @@ def _lfm_dupsilon1_dgamma(t, z, gamma, lq, ups=None):
     t_arr, z_arr = np.broadcast_arrays(np.asarray(t, dtype=float), np.asarray(z, dtype=float))
     if ups is None:
         ups = _lfm_upsilon1(t_arr, z_arr, gamma, lq)
-    e1 = np.exp(-((t_arr - z_arr) / lq) ** 2)
-    e2 = np.exp(-(z_arr / lq) ** 2 - gamma * t_arr)
+    e1 = np.exp(-(((t_arr - z_arr) / lq) ** 2))
+    e2 = np.exp(-((z_arr / lq) ** 2) - gamma * t_arr)
     return (0.5 * gamma * lq * lq - (t_arr - z_arr)) * ups + (lq / np.sqrt(np.pi)) * (e2 - e1)
 
 
@@ -1910,4 +1907,3 @@ def _lfm_kff_pair(t1, t2, C1, B1, C2, B2, lq):
         val = d2P(a1, a2)
 
     return np.real((0.5 * np.sqrt(np.pi) * lq) * val)
-

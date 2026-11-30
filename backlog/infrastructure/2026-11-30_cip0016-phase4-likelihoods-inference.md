@@ -51,9 +51,15 @@ This is a proposed split. Each slice gets its own PR, and the slices are reviewe
 - **4d gating:** the report only records the barriers. It does not choose Laplace or EP. That choice comes later.
 - **4d timing:** after 4c, reusing the state container.
 
-## Next step
+## Slice 4a status
 
-Slice 4a (Gaussian moments and link ops), on branch `cip0016-phase4a-gaussian-ops`.
+Implemented on branch `cip0016-phase4a-gaussian-ops`, not yet pushed.
+
+- `gaussian_ops.moments_match_ep` takes `backend` (rule R6). `Gaussian.moments_match_ep` delegates to it.
+- The predictive mean in `Gaussian` is the identity (`return mu`), so there is no arithmetic to extract. It stays on the class, and this slice does not add an ops function for it.
+- Golden values: 32 arrays (scalar, length-1 and vector inputs, four variances, plus the predictive mean) are bit-identical to the pre-change code.
+- Tests: `GPy/testing/test_cip0016_phase4a_gaussian_ops.py`. They check the closed form against quadrature of the tilted density, class delegation, length-1 shapes, float32 input, and JAX jit and gradient parity against finite differences.
+- Full `GPy/testing` suite: 1034 passed, 23 skipped, once `PARAMZ_INVENTORY.txt` was regenerated for the moved `gaussian.py` line numbers.
 
 ## Related
 

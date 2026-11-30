@@ -416,7 +416,7 @@ class Model(Parameterized):
         x = self.optimizer_array.copy()
 
         if not verbose:
-            if target_param is None:
+            if target_param is None or target_param is self:
                 transformed_index = np.arange(len(x))
             else:
                 transformed_index = self._raveled_index_for_transformed(target_param)
@@ -459,9 +459,10 @@ class Model(Parameterized):
             separator = "-" * len(header_string[0])
             print("\n".join([header_string[0], separator]))
 
-            if target_param is None:
-                target_param = self
-            transformed_index = self._raveled_index_for_transformed(target_param)
+            if target_param is None or target_param is self:
+                transformed_index = np.arange(len(x))
+            else:
+                transformed_index = self._raveled_index_for_transformed(target_param)
 
             if transformed_index.size == 0:
                 print("No free parameters to check")

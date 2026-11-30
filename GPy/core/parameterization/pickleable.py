@@ -104,4 +104,60 @@ class Pickleable(object):
         self._optimizer_copy_transformed = False
 
 
-__all__ = ["Pickleable"]
+_LEGACY_MODULE_MAP = {
+    "paramz.param": "GPy.core.parameterization.param",
+    "paramz.parameterized": "GPy.core.parameterization.parameterized",
+    "paramz.transformations": "GPy.core.parameterization.transformations",
+    "paramz.domains": "GPy.core.parameterization.domains",
+    "paramz.caching": "GPy.core.parameterization.caching",
+    "paramz.core.observable": "GPy.core.parameterization.observable",
+    "paramz.core.observable_array": "GPy.core.parameterization.observable_array",
+    "paramz.core.pickleable": "GPy.core.parameterization.pickleable",
+    "paramz.core.lists_and_dicts": "GPy.core.parameterization.lists_and_dicts",
+    "paramz.core.index_operations": "GPy.core.parameterization.index_operations",
+    "paramz.core.parentable": "GPy.core.parameterization.parentable",
+    "paramz.core.updateable": "GPy.core.parameterization.updateable",
+    "paramz.core.gradcheckable": "GPy.core.parameterization.gradcheckable",
+    "paramz.core.nameable": "GPy.core.parameterization.nameable",
+    "paramz.core.indexable": "GPy.core.parameterization.indexable",
+    "paramz.core.constrainable": "GPy.core.parameterization.constrainable",
+    "paramz.core.parameter_core": "GPy.core.parameterization.parameter_core",
+}
+
+_VENDOR_CORE_PREFIX = "GPy.core.parameterization._paramz.core."
+_VENDOR_PREFIX = "GPy.core.parameterization._paramz."
+
+
+def _remap_legacy_module(module: str) -> str:
+    """Map historical ``paramz.*`` and vendored ``_paramz.*`` paths to GPy modules."""
+    if module in _LEGACY_MODULE_MAP:
+        return _LEGACY_MODULE_MAP[module]
+    if module.startswith(_VENDOR_CORE_PREFIX):
+        return "GPy.core.parameterization." + module[len(_VENDOR_CORE_PREFIX) :]
+    if module.startswith(_VENDOR_PREFIX):
+        return "GPy.core.parameterization." + module[len(_VENDOR_PREFIX) :]
+    return module
+
+
+def load(file_or_path):
+    """Load a pickled GPy model, remapping historical ``paramz`` / ``_paramz`` paths.
+
+    Accepts either a filesystem path (``str`` / ``os.PathLike``) or an open binary
+    file-like object. Implements the compatibility unpickler required by CIP-0017
+    Phase 4h so pickles saved on 1.16 (``paramz.*``) and 1.20 (``_paramz.*`` or
+    ``GPy.core.parameterization.*``) continue to load without the vendored package.
+    """
+    import os
+    import pickle
+
+    class _CompatUnpickler(pickle.Unpickler):
+        def find_class(self, module, name):
+            return super().find_class(_remap_legacy_module(module), name)
+
+    if isinstance(file_or_path, (str, os.PathLike)):
+        with open(file_or_path, "rb") as fh:
+            return _CompatUnpickler(fh, encoding="latin1").load()
+    return _CompatUnpickler(file_or_path, encoding="latin1").load()
+
+
+__all__ = ["Pickleable", "load"]

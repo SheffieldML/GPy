@@ -12,7 +12,6 @@ class        Param                       yes         3        33       202      
 class        Parameterized               yes         3        10        14         4      31
 class        ParametersChangedMeta        no         0         4         2         0       6
 class        Pickleable                  yes         2        12         0         3      17
-class        paramz_load                 yes         2         0         0         0       2
 index        _add_to_index_operations     no         0         4         0         0       4
 index        _highest_parent_             no         0        18         3         0      21
 index        _parent_index_               no         0        17         0         0      17
@@ -24,7 +23,7 @@ notification notify_observers             no         0        18         0      
 notification parameters_changed           no         0         4        60        14      78
 notification remove_observer              no         0         5         0         0       5
 vendor       paramz                      yes         0         2         2        13      17
-total                                               16       174       413       112     715
+total                                               14       174       413       112     713
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -34,12 +33,10 @@ Pickleable  <- API_INVENTORY.txt:381  GPy.core.Parameterized.pickle(self, f, pro
 paramz  <- override  the vendored package name; reached through the public classes
 paramz_load  <- override  called by GPy.load ([GPy] in API_INVENTORY.txt)
 
-[export] 16 uses
+[export] 14 uses
 GPy/__init__.py:39  ObsAr  (class, import)
 GPy/__init__.py:39  Param  (class, import)
 GPy/__init__.py:39  Parameterized  (class, import)
-GPy/__init__.py:64  paramz_load  (class, import)
-GPy/__init__.py:66  paramz_load  (class, name)
 GPy/core/__init__.py:48  Param  (class, import)
 GPy/core/__init__.py:48  Parameterized  (class, import)
 GPy/core/__init__.py:107  Param  (class, name)

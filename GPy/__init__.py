@@ -61,6 +61,6 @@ def load(file_or_path):
         if not name.startswith("_"):
             sys.modules[f"GPy.kern._src.{name}"] = module
     sys.modules["GPy.inference.optimization"] = inference.optimization
-    from GPy.core.parameterization import paramz_load
+    from GPy.core.parameterization.pickleable import load as _gpy_load
 
-    return paramz_load(file_or_path)
+    return _gpy_load(file_or_path)

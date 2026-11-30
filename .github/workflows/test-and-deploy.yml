@@ -86,7 +86,7 @@ jobs:
       - name: JAX parity tests
         run: |
           uv run python -c "import jax, jaxlib; print('jax', jax.__version__)"
-          uv run pytest GPy/testing/test_cip0016_sparse_probe.py GPy/testing/test_cip0016_phase2_ops_parity.py GPy/testing/test_cip0017_jax_tree.py -rs
+          uv run pytest GPy/testing/test_cip0016_sparse_probe.py GPy/testing/test_cip0016_phase2_ops_parity.py GPy/testing/test_cip0016_phase3_periodic_ops.py GPy/testing/test_cip0017_jax_tree.py -rs
 
   # CIP-0011: numerical stability suite (separate from GPy/testing). One cell;
   # xfail(strict=True) so XPASS fails until CIP-0012 removes the marker.

@@ -5,6 +5,7 @@
     "GPy/inference/latent_function_inference/var_dtc_ops.py",
     "GPy/kern/src/coregionalize_ops.py",
     "GPy/kern/src/rbf_ops.py",
+    "GPy/kern/src/standard_periodic_ops.py",
     "GPy/kern/src/stationary_cov_ops.py",
     "GPy/kern/src/stationary_ops.py",
     "GPy/likelihoods/gaussian_ops.py",

@@ -11,6 +11,7 @@ The MIT Press, 2005.
 Neural Networks and Machine Learning, pages 133-165. Springer, 1998.
 """
 
+from . import standard_periodic_ops
 from .kern import Kern
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
@@ -134,19 +135,11 @@ class StdPeriodic(Kern):
 
     def K(self, X, X2=None):
         """Compute the covariance matrix between X and X2."""
-        if X2 is None:
-            X2 = X
-
-        base = np.pi * (X[:, None, :] - X2[None, :, :]) / self.period
-        exp_dist = np.exp(-0.5 * np.sum(np.square(np.sin(base) / self.lengthscale), axis=-1))
-
-        return self.variance * exp_dist
+        return standard_periodic_ops.K(X, self.variance.values, self.period.values, self.lengthscale.values, X2=X2)
 
     def Kdiag(self, X):
         """Compute the diagonal of the covariance matrix associated to X."""
-        ret = np.empty(X.shape[0])
-        ret[:] = self.variance
-        return ret
+        return standard_periodic_ops.kdiag(X.shape[0], self.variance.values)
 
     _MAX_INV_LENGTHSCALE = 1e50
 
@@ -534,30 +527,19 @@ class StdPeriodic(Kern):
 
     def update_gradients_full(self, dL_dK, X, X2=None):
         """derivative of the covariance matrix with respect to the parameters."""
-        if X2 is None:
-            X2 = X
-
-        base = np.pi * (X[:, None, :] - X2[None, :, :]) / self.period
-
-        sin_base = np.sin(base)
-        exp_dist = np.exp(-0.5 * np.sum(np.square(sin_base / self.lengthscale), axis=-1))
-
-        dwl = self.variance * (1.0 / np.square(self.lengthscale)) * sin_base * np.cos(base) * (base / self.period)
-
-        dl = self.variance * np.square(sin_base) / np.power(self.lengthscale, 3)
-
-        self.variance.gradient = np.sum(exp_dist * dL_dK)
-        # target[0] += np.sum( exp_dist * dL_dK)
-
-        if self.ARD1:  # different periods
-            self.period.gradient = (dwl * exp_dist[:, :, None] * dL_dK[:, :, None]).sum(0).sum(0)
-        else:  # same period
-            self.period.gradient = np.sum(dwl.sum(-1) * exp_dist * dL_dK)
-
-        if self.ARD2:  # different lengthscales
-            self.lengthscale.gradient = (dl * exp_dist[:, :, None] * dL_dK[:, :, None]).sum(0).sum(0)
-        else:  # same lengthscales
-            self.lengthscale.gradient = np.sum(dl.sum(-1) * exp_dist * dL_dK)
+        d_variance, d_period, d_lengthscale = standard_periodic_ops.gradients_params(
+            dL_dK,
+            X,
+            X2,
+            self.variance.values,
+            self.period.values,
+            self.lengthscale.values,
+            ARD1=self.ARD1,
+            ARD2=self.ARD2,
+        )
+        self.variance.gradient = d_variance
+        self.period.gradient = d_period
+        self.lengthscale.gradient = d_lengthscale
 
     def update_gradients_direct(self, dL_dVar, dL_dPer, dL_dLen):
         self.variance.gradient = dL_dVar
@@ -606,16 +588,9 @@ class StdPeriodic(Kern):
         return [g1, g2, g3]
 
     def gradients_X(self, dL_dK, X, X2=None):
-        K = self.K(X, X2)
-        if X2 is None:
-            dL_dK = dL_dK + dL_dK.T
-            X2 = X
-        dX = -np.pi * (
-            (dL_dK * K)[:, :, None]
-            * np.sin(2 * np.pi / self.period * (X[:, None, :] - X2[None, :, :]))
-            / (2.0 * np.square(self.lengthscale) * self.period)
-        ).sum(1)
-        return dX
+        return standard_periodic_ops.gradients_X(
+            dL_dK, X, X2, self.variance.values, self.period.values, self.lengthscale.values
+        )
 
     def gradients_X_diag(self, dL_dKdiag, X):
         return np.zeros(X.shape)

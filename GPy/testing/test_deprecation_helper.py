@@ -311,3 +311,27 @@ def test_user_parameterized_subclass_warns():
     future_warnings = [w for w in caught if issubclass(w.category, FutureWarning)]
     assert len(future_warnings) == 1
     assert deprecation.REGISTRY["parameterized-class"].message() in str(future_warnings[0].message)
+
+
+def test_sparse_gp_mpi_warns_on_mpi_comm():
+    """Passing mpi_comm to SparseGP_MPI emits the mpi-comm FutureWarning."""
+    from GPy.core.sparse_gp_mpi import SparseGP_MPI
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", FutureWarning)
+        with pytest.raises(AssertionError, match="inference_method has to support MPI"):
+            SparseGP_MPI(None, None, None, None, None, inference_method=object(), mpi_comm=object())
+    messages = [str(w.message) for w in caught if issubclass(w.category, FutureWarning)]
+    assert deprecation.REGISTRY["mpi-comm"].message() in messages
+
+
+def test_ss_mrd_warns_on_mpi_comm():
+    """Passing mpi_comm to SSMRD emits the mpi-comm FutureWarning."""
+    from GPy.models.ss_mrd import SSMRD
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", FutureWarning)
+        with contextlib.suppress(Exception):
+            SSMRD([], 1, mpi_comm=object())
+    messages = [str(w.message) for w in caught if issubclass(w.category, FutureWarning)]
+    assert deprecation.REGISTRY["mpi-comm"].message() in messages

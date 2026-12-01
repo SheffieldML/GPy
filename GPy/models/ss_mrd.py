@@ -42,6 +42,10 @@ class SSMRD(Model):
         rng=None,
     ):
         super(SSMRD, self).__init__(name)
+        if mpi_comm is not None:
+            from ..util.deprecation import warn_deprecated
+
+            warn_deprecated("mpi-comm")
         self.mpi_comm = mpi_comm
         self._PROPAGATE_ = False
 

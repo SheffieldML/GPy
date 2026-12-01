@@ -101,6 +101,55 @@ _ENTRIES = (
         "Model.save_model",
         "The HDF5 stub only saves raw parameter arrays, not constraints, priors or ties.",
     ),
+    Deprecation(
+        "mpi-comm",
+        "mpi_comm=...",
+        "1.20",
+        None,
+        "MPI parallelisation across sparse GP models is not carried into GPy2.",
+    ),
+    Deprecation(
+        "use-gpu",
+        "Kern(..., useGPU=True)",
+        "1.20",
+        None,
+        "Legacy PyCUDA GPU paths are not carried into GPy2.",
+    ),
+    Deprecation(
+        "var-dtc-parallel",
+        "GPy.inference.latent_function_inference.VarDTC_minibatch",
+        "1.20",
+        None,
+        "MPI/minibatch VarDTC parallelisation is not carried into GPy2.",
+    ),
+    Deprecation(
+        "gpu-init",
+        "GPy.util.gpu_init",
+        "1.20",
+        None,
+        "Legacy PyCUDA/scikits.cuda initialisation is not carried into GPy2.",
+    ),
+    Deprecation(
+        "linalg-gpu",
+        "GPy.util.linalg_gpu",
+        "1.20",
+        None,
+        "Legacy PyCUDA linear-algebra helpers are not carried into GPy2.",
+    ),
+    Deprecation(
+        "psicomp-rbf-gpu",
+        "GPy.kern.src.psi_comp.rbf_psi_gpucomp.PSICOMP_RBF_GPU",
+        "1.20",
+        None,
+        "Legacy PyCUDA RBF psi-statistics are not carried into GPy2.",
+    ),
+    Deprecation(
+        "psicomp-ssrbf-gpu",
+        "GPy.kern.src.psi_comp.ssrbf_psi_gpucomp.PSICOMP_SSRBF_GPU",
+        "1.20",
+        None,
+        "Legacy PyCUDA spike-and-slab RBF psi-statistics are not carried into GPy2.",
+    ),
 )
 
 REGISTRY: dict[str, Deprecation] = {entry.key: entry for entry in _ENTRIES}

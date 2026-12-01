@@ -142,6 +142,49 @@ def _parameterized_save_hdf5():
             sys.modules["h5py"] = prev
 
 
+def _mpi_comm():
+    from GPy.inference.latent_function_inference.var_dtc_parallel import VarDTC_minibatch
+
+    VarDTC_minibatch(mpi_comm=object())
+
+
+def _use_gpu():
+    import GPy
+
+    with contextlib.suppress(ImportError):
+        GPy.kern.RBF(1, useGPU=True)
+
+
+def _var_dtc_parallel():
+    from GPy.inference.latent_function_inference.var_dtc_parallel import VarDTC_minibatch
+
+    VarDTC_minibatch()
+
+
+def _gpu_init():
+    mod = importlib.import_module("GPy.util.gpu_init")
+    importlib.reload(mod)
+
+
+def _linalg_gpu():
+    mod = importlib.import_module("GPy.util.linalg_gpu")
+    importlib.reload(mod)
+
+
+def _psicomp_rbf_gpu():
+    from GPy.kern.src.psi_comp.rbf_psi_gpucomp import PSICOMP_RBF_GPU
+
+    with contextlib.suppress(ImportError):
+        PSICOMP_RBF_GPU()
+
+
+def _psicomp_ssrbf_gpu():
+    from GPy.kern.src.psi_comp.ssrbf_psi_gpucomp import PSICOMP_SSRBF_GPU
+
+    with contextlib.suppress(ImportError):
+        PSICOMP_SSRBF_GPU()
+
+
 TRIGGERS = {
     "kern-plot": _kern_plot,
     "init-empirical-samples": _init_empirical,
@@ -158,6 +201,13 @@ TRIGGERS = {
     "pickleable-pickle": _pickleable_pickle,
     "paramz-load": _paramz_load,
     "parameterized-save-hdf5": _parameterized_save_hdf5,
+    "mpi-comm": _mpi_comm,
+    "use-gpu": _use_gpu,
+    "var-dtc-parallel": _var_dtc_parallel,
+    "gpu-init": _gpu_init,
+    "linalg-gpu": _linalg_gpu,
+    "psicomp-rbf-gpu": _psicomp_rbf_gpu,
+    "psicomp-ssrbf-gpu": _psicomp_ssrbf_gpu,
 }
 
 

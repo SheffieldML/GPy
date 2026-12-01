@@ -234,6 +234,9 @@ gpu_code = """
 
 class PSICOMP_RBF_GPU(PSICOMP_RBF):
     def __init__(self, threadnum=256, blocknum=30, GPU_direct=False):
+        from ....util.deprecation import warn_deprecated
+
+        warn_deprecated("psicomp-rbf-gpu")
         self.fall_back = PSICOMP_RBF()
 
         from pycuda.compiler import SourceModule

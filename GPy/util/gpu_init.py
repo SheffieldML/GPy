@@ -7,6 +7,10 @@ providing CUBLAS handle: cublas_handle
 
 import contextlib
 
+from .deprecation import warn_deprecated
+
+warn_deprecated("gpu-init")
+
 gpu_initialized = False
 gpu_device = None
 gpu_context = None

@@ -19,8 +19,11 @@ Rules:
 | Feature | Visible since | Replacement | GPy2 status |
 |---|---|---|---|
 | `GPy.core.parameterization.priors.gamma_from_EV` | 1.20 | Gamma.from_EV | replaced |
+| `GPy.util.gpu_init` | 1.20 | - | not carried |
 | `initialize_latent(init='empirical_samples')` | 1.20 | 'random' | replaced |
 | `Kern.plot` | 1.20 | Kern.plot_covariance | replaced |
+| `GPy.util.linalg_gpu` | 1.20 | - | not carried |
+| `mpi_comm=...` | 1.20 | - | not carried |
 | `GPy.ObsAr` | 1.20 | numpy.ndarray | replaced |
 | `GPy.Param` | 1.20 | - | not carried |
 | `GPy.util.misc.param_to_array` | 1.20 | param.values | replaced |
@@ -29,8 +32,12 @@ Rules:
 | `GPy.core.parameterization.paramz_load` | 1.20 | GPy.load | replaced |
 | `Pickleable.pickle` | 1.20 | Model.save_model | replaced |
 | `GP.predict_wishard_embedding` | 1.20 | GP.predict_wishart_embedding | replaced |
+| `GPy.kern.src.psi_comp.rbf_psi_gpucomp.PSICOMP_RBF_GPU` | 1.20 | - | not carried |
+| `GPy.kern.src.psi_comp.ssrbf_psi_gpucomp.PSICOMP_SSRBF_GPU` | 1.20 | - | not carried |
 | `opt_SCG(max_f_eval=...)` | 1.20 | max_iters | replaced |
 | `GPy.examples.stick_explorer_spike` | 1.20 | vidden.explore (https://github.com/lawrennd/vidden) | replaced |
+| `Kern(..., useGPU=True)` | 1.20 | - | not carried |
+| `GPy.inference.latent_function_inference.VarDTC_minibatch` | 1.20 | - | not carried |
 | `VerboseOptimization.finish` | 1.20 | nothing (finishing is automatic) | replaced |
 | `GPy.plotting.matplot_dep.visualize` | 1.20 | vidden (https://github.com/lawrennd/vidden) | replaced |
 <!-- END DEPRECATIONS TABLE -->

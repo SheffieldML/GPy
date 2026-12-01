@@ -36,7 +36,6 @@ notebook = [
     "ipykernel>=7.4.0",
     "notebook>=7.6.5",
 ]
-tables = ["tables>=3.11.1"]
 
 [project.urls]
 Homepage = "https://sheffieldml.github.io/GPy/"

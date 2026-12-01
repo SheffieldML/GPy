@@ -13,6 +13,10 @@ def _opt_wrapper(args):
 
 
 class Model(Parameterized):
+    #: Frozen JSON ``to_dict`` / ``from_dict`` schema version (CIP-0010 Workstream D).
+    #: Increment only on breaking structural changes to the serialized dictionary.
+    SCHEMA_VERSION = 1
+
     _fail_count = 0  # Count of failed optimization steps (see objective)
     _allowed_failures = 10  # number of allowed failures
 
@@ -213,6 +217,7 @@ class Model(Parameterized):
         It is used by the public method to_dict to create json serializable dictionary.
         """
         input_dict = {}
+        input_dict["schema_version"] = self.SCHEMA_VERSION
         input_dict["name"] = self.name
         if self._has_ties():
             # Tied member -> owner, with full names, as the tree stores them.
@@ -238,6 +243,17 @@ class Model(Parameterized):
         import copy
 
         input_dict = copy.deepcopy(input_dict)
+        schema_version = input_dict.pop("schema_version", None)
+        if schema_version is not None and (
+            isinstance(schema_version, bool)
+            or not isinstance(schema_version, int)
+            or schema_version < 1
+            or schema_version > Model.SCHEMA_VERSION
+        ):
+            raise ValueError(
+                f"Unsupported GPy model dict schema_version={schema_version!r}; "
+                f"this GPy supports versions 1..{Model.SCHEMA_VERSION}."
+            )
         model_class = input_dict.pop("class")
         input_dict["name"] = str(input_dict["name"])
         import GPy  # noqa: F401 — needed for eval of serialized class paths

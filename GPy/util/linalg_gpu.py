@@ -7,6 +7,10 @@
 #
 import numpy as np
 
+from .deprecation import warn_deprecated
+
+warn_deprecated("linalg-gpu")
+
 
 try:
     from pycuda.reduction import ReductionKernel

@@ -25,6 +25,11 @@ class VarDTC_minibatch(LatentFunctionInference):
     const_jitter = 1e-8
 
     def __init__(self, batchsize=None, limit=3, mpi_comm=None):
+        from ...util.deprecation import warn_deprecated
+
+        warn_deprecated("var-dtc-parallel")
+        if mpi_comm is not None:
+            warn_deprecated("mpi-comm")
         self.batchsize = batchsize
         self.mpi_comm = mpi_comm
         self.limit = limit

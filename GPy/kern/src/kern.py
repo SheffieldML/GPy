@@ -59,6 +59,10 @@ class Kern(Parameterized):
         )
 
         self._sliced_X = 0
+        if useGPU:
+            from ...util.deprecation import warn_deprecated
+
+            warn_deprecated("use-gpu")
         self.useGPU = self._support_GPU and useGPU
 
         from .psi_comp import PSICOMP_GH

@@ -53,6 +53,9 @@ class SparseGP_MPI(SparseGP):
     ):
         self._IN_OPTIMIZATION_ = False
         if mpi_comm is not None:
+            from ..util.deprecation import warn_deprecated
+
+            warn_deprecated("mpi-comm")
             if inference_method is None:
                 inference_method = VarDTC_minibatch(mpi_comm=mpi_comm)
             else:

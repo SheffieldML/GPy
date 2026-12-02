@@ -28,7 +28,7 @@ optional = [
 ]
 plotting = [
     "matplotlib>=3.11.2",
-    "plotly>=7.1.0",
+    "plotly>=7.2.0",
 ]
 notebook = [
     "jupyter_client>=8.10.0",

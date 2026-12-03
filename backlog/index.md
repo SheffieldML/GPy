@@ -25,20 +25,12 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Ready
 
-- [CIP-0017 Phase 5 remove the vendored paramz and aliases](infrastructure/2026-11-29_cip0017-phase5-remove-vendor.md)
-
-- [CIP-0017 Phase 4 switch the model layer off paramz](infrastructure/2026-11-29_cip0017-phase4-model-layer.md)
-
-- [CIP-0010 deprecate the MPI and GPU psi-statistics paths](infrastructure/2026-11-28_cip0010-deprecate-mpi-gpu.md)
-
 - [CIP-000D — deprecate orphaned LFM1 kernel and schedule removal](infrastructure/2026-11-13_cip000D-deprecate-lfm1.md)
 
 - [Design parameter tying framework for GPy multioutput kernels](infrastructure/2025-08-15_parameter-tying-framework.md)
 
 
 ### In Progress
-
-- [CIP-0017 Phase 2 gradient combination on the parameter tree](infrastructure/2026-11-29_cip0017-phase2-gradient-tree.md)
 
 - [CIP-000E — Cholesky Murray blocked soak and multicore confirmation](infrastructure/2026-11-16_cip000E-cholesky-murray-soak.md)
 
@@ -51,7 +43,7 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Proposed
 
-*No tasks currently proposed.*
+- [Remove the unused LaplaceBlock class (dead code, no deprecation window)](infrastructure/2026-11-30_remove-laplace-block.md)
 
 
 ## Features
@@ -72,6 +64,10 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Proposed
 
+- [Implement a block Laplace inference for multi-latent likelihoods (replacing LaplaceBlock)](features/2026-11-30_block-laplace-inference.md)
+
+- [Add a softmax (multinomial) likelihood for K-class classification](features/2026-11-30_softmax-multiclass-likelihood.md)
+
 - [Add per-output delay parameter delta to EQ_ODE1 (matching GPmat SIM)](features/2026-11-29_eq-ode1-delay-parameter.md)
 
 - [Feature request inventory (champion before implementing)](features/2026-10-11_feature-request-inventory.md)
@@ -91,22 +87,22 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Proposed
 
-*No tasks currently proposed.*
+- [LogisticBasisFuncKernel.update_gradients_full has swapped operands and missing variance factor for X2 != None](bugs/2026-11-30_logistic-basis-func-cross-grad-bugs.md)
 
 
 ---
 
 ## Recently Completed Tasks
 
-- [CIP-0017 Phase 4a: hold the tree as model state; optimiser on the tree](infrastructure/2026-11-29_cip0017-phase4a-optimiser-on-held-tree.md)
+- [get_which_data_rows/ycols crash when which is an ndarray (compare to \](bugs/2026-12-03_plot-which-data-rows-ndarray.md)
 
-- [CIP-0017 Phase 4b2: indexed writes and regex indexing through the facade](infrastructure/2026-11-29_cip0017-phase4b2-indexed-mutation.md)
+- [CIP-0010 deprecate the MPI and GPU psi-statistics paths](infrastructure/2026-11-28_cip0010-deprecate-mpi-gpu.md)
 
-- [CIP-0017 Phase 3b ties (tie_to on the parameter tree)](infrastructure/2026-11-29_cip0017-phase3b-ties.md)
+- [CIP-0016 Phase 3 — standard periodic kernel ops (first kernel family)](infrastructure/2026-11-30_cip0016-phase3-standard-periodic.md)
 
-- [CIP-0017 Phase 4b: the facade is the only mutation point](infrastructure/2026-11-29_cip0017-phase4b-facade-only-mutation.md)
+- [CIP-0017 Phase 4g: index operations off paramz for GP, HeteroscedasticGaussian and SSGPLVM](infrastructure/2026-11-30_cip0017-phase4g-index-operations.md)
 
-- [CIP-0017 Phase 0 paramz and observer inventory](infrastructure/2026-11-29_cip0017-phase0-inventory.md)
+- [CIP-0017 Phase 5a (1.20): FutureWarning on paramz-facing public names](infrastructure/2026-11-30_cip0017-phase5a-deprecate-paramz-names.md)
 
 
 ## Recently Abandoned Tasks

@@ -1,4 +1,5 @@
 """which_data_rows / which_data_ycols must accept ndarray selectors."""
+
 import numpy as np
 
 from GPy.plotting.gpy_plot.plot_util import get_which_data_rows, get_which_data_ycols

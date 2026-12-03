@@ -345,9 +345,7 @@ def get_which_data_ycols(model, which_data_ycols):
     """
     # Compare strings before arrays: `array == "all"` is elementwise and
     # cannot be used in a boolean context (NumPy AmbiguousTruthError / ValueError).
-    if which_data_ycols is None or (
-        isinstance(which_data_ycols, str) and which_data_ycols == "all"
-    ):
+    if which_data_ycols is None or (isinstance(which_data_ycols, str) and which_data_ycols == "all"):
         return np.arange(model.output_dim)
     return which_data_ycols
 
@@ -356,9 +354,7 @@ def get_which_data_rows(model, which_data_rows):
     """
     Helper to get the data rows to plot.
     """
-    if which_data_rows is None or (
-        isinstance(which_data_rows, str) and which_data_rows == "all"
-    ):
+    if which_data_rows is None or (isinstance(which_data_rows, str) and which_data_rows == "all"):
         return slice(None)
     return which_data_rows
 

@@ -50,7 +50,7 @@ get_which_data_rows(_Dummy(), np.array([0, 2, 4]))
 - [x] `get_which_data_rows` / `get_which_data_ycols` accept `None`, `"all"`, and `ndarray` selectors without a truth-value error.
 - [x] Unit tests cover None / `"all"` / ndarray (index and mask) selectors (`GPy/testing/test_plot_which_data_rows.py`).
 - [x] Fix merged to `main` ([#1385](https://github.com/SheffieldML/GPy/pull/1385)).
-- [ ] Cherry-pick onto `release/1.16` for the 1.16.x line (CIP-0013 bugfix backport).
+- [ ] Cherry-pick onto `release/1.16` for the 1.16.x line (CIP-0013 bugfix backport) — PR [#1386](https://github.com/SheffieldML/GPy/pull/1386) open.
 
 ## Implementation Notes
 
@@ -64,10 +64,14 @@ Cherry-pick commits from `main`:
 ## Related
 
 - CIP: 0013 (release ladder; bugfix backports to `release/1.16`)
-- PRs: [#1385](https://github.com/SheffieldML/GPy/pull/1385) (`main`)
+- PRs: [#1385](https://github.com/SheffieldML/GPy/pull/1385) (`main`); [#1386](https://github.com/SheffieldML/GPy/pull/1386) (`release/1.16` backport)
 
 ## Progress Updates
 
 ### 2026-12-03
 
 Task created retrospectively after #1385 merged to `main`. Fix and tests are on `main`; 1.16 cherry-pick still open.
+
+### 2026-12-03 (backport)
+
+Cherry-picked `556c0868` and `0c1703dd` onto `backport/1.16-plot-which-data-rows` from `release/1.16`. Opened [#1386](https://github.com/SheffieldML/GPy/pull/1386). Local `test_plot_which_data_rows` (3 tests) passed. Acceptance criterion remains open until #1386 merges.

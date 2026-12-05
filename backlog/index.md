@@ -87,6 +87,8 @@ This file provides an overview of all current backlog items organized by categor
 
 ### Proposed
 
+- [drosophila_knirps uses Python 2 float division and pandas Series[:, None]](bugs/2026-12-04_drosophila-knirps-py3-slices.md)
+
 - [LogisticBasisFuncKernel.update_gradients_full has swapped operands and missing variance factor for X2 != None](bugs/2026-11-30_logistic-basis-func-cross-grad-bugs.md)
 
 

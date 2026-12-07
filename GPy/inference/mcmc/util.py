@@ -84,13 +84,11 @@ def _mcmc_prior_message(detail_parts, *, hard_fail: bool) -> str:
     )
     if hard_fail:
         return (
-            body
-            + ", or pass require_priors=False if you intentionally want a flat "
+            body + ", or pass require_priors=False if you intentionally want a flat "
             "density in unconstrained coordinates."
         )
     return (
-        body
-        + ". In GPy 1.16 sampling continues for compatibility with 1.15; "
+        body + ". In GPy 1.16 sampling continues for compatibility with 1.15; "
         "GPy 1.20 will raise by default. Pass require_priors=True to enforce "
         "the hard gate now, or require_priors=False to silence this warning."
     )

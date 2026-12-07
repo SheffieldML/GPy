@@ -258,6 +258,13 @@ def _gp_regression_with_hyperpriors():
     return m
 
 
+def _gp_regression_without_priors():
+    np.random.seed(1)
+    x = np.linspace(0.0, 2 * np.pi, 20)[:, None]
+    y = -np.cos(x) + np.random.randn(*x.shape) * 0.3 + 1
+    return GPy.models.GPRegression(x, y)
+
+
 class TestHMCSampler:
     def test_sampling(self):
         m = _gp_regression_with_hyperpriors()
@@ -265,19 +272,28 @@ class TestHMCSampler:
         _s = hmc.sample(num_samples=3)
 
     def test_requires_priors_on_transformed_parameters(self):
-        np.random.seed(1)
-        x = np.linspace(0.0, 2 * np.pi, 20)[:, None]
-        y = -np.cos(x) + np.random.randn(*x.shape) * 0.3 + 1
-        m = GPy.models.GPRegression(x, y)
+        m = _gp_regression_without_priors()
         # Positive constraints without priors: Jacobian would be omitted.
         with pytest.raises(ValueError, match="Jacobian|prior"):
             GPy.inference.mcmc.HMC(m, stepsize=1e-2)
 
+    def test_partial_kern_priors_raise_and_name_noise(self):
+        # Emukit / Fabolas pattern: kern prior only, noise still free (CIP-001B).
+        m = _gp_regression_without_priors()
+        m.kern.set_prior(GPy.priors.Uniform(0, 5))
+        with pytest.raises(ValueError, match="Gaussian_noise"):
+            GPy.inference.mcmc.HMC(m, stepsize=1e-2)
+
+    def test_kern_priors_with_fixed_noise_samples(self):
+        # Emukit hyperparameter-integration notebook recipe (CIP-001B).
+        m = _gp_regression_without_priors()
+        m.kern.set_prior(GPy.priors.Uniform(0, 5))
+        m.likelihood.variance.constrain_fixed(0.001)
+        hmc = GPy.inference.mcmc.HMC(m, stepsize=1e-2)
+        _s = hmc.sample(num_samples=2)
+
     def test_require_priors_false_allows_sampling_without_priors(self):
-        np.random.seed(1)
-        x = np.linspace(0.0, 2 * np.pi, 20)[:, None]
-        y = -np.cos(x) + np.random.randn(*x.shape) * 0.3 + 1
-        m = GPy.models.GPRegression(x, y)
+        m = _gp_regression_without_priors()
         hmc = GPy.inference.mcmc.HMC(m, stepsize=1e-2, require_priors=False)
         _s = hmc.sample(num_samples=2)
 
@@ -289,9 +305,13 @@ class TestMCMCSampler:
         mcmc.sample(Ntotal=100, Nburn=10)
 
     def test_requires_priors_on_transformed_parameters(self):
-        np.random.seed(1)
-        x = np.linspace(0.0, 2 * np.pi, 20)[:, None]
-        y = -np.cos(x) + np.random.randn(*x.shape) * 0.3 + 1
-        m = GPy.models.GPRegression(x, y)
+        m = _gp_regression_without_priors()
         with pytest.raises(ValueError, match="prior"):
+            GPy.inference.mcmc.Metropolis_Hastings(m)
+
+    def test_partial_kern_priors_raise_and_name_noise(self):
+        # Emukit / Fabolas pattern: kern prior only, noise still free (CIP-001B).
+        m = _gp_regression_without_priors()
+        m.kern.set_prior(GPy.priors.Uniform(0, 5))
+        with pytest.raises(ValueError, match="Gaussian_noise"):
             GPy.inference.mcmc.Metropolis_Hastings(m)

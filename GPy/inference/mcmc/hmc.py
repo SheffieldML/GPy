@@ -14,9 +14,11 @@ class HMC:
     Hamiltonian uses :meth:`~GPy.core.model.Model.objective_function`, which
     includes :meth:`~GPy.core.parameterization.priorizable.Priorizable.log_prior`.
     For constrained parameters, ``log_prior`` adds the transform log-Jacobian
-    only when a prior is set. Set a prior on every unfixed parameter before
-    constructing this sampler (the default ``require_priors=True`` enforces
-    that). Note that sampling changes the model's parameter state.
+    only when a prior is set. Prefer a prior on every unfixed parameter (or
+    fix unused ones). In GPy 1.16 the default ``require_priors=None`` warns
+    and continues when priors are missing; pass ``True`` to raise, or
+    ``False`` to opt out. GPy 1.20 will default to raising. Note that
+    sampling changes the model's parameter state.
 
     :param model: the GPy model that will be sampled
     :type model: GPy.core.Model
@@ -24,12 +26,12 @@ class HMC:
     :type M: numpy.ndarray
     :param stepsize: the step size for HMC sampling
     :type stepsize: float
-    :param require_priors: if True (default), require a prior on every unfixed
-        parameter so transform Jacobians enter the target density
-    :type require_priors: bool
+    :param require_priors: ``None`` (1.16 default) warn and continue if
+        unfixed parameters lack priors; ``True`` raise; ``False`` ignore
+    :type require_priors: bool or None
     """
 
-    def __init__(self, model, M=None, stepsize=1e-1, require_priors=True):
+    def __init__(self, model, M=None, stepsize=1e-1, require_priors=None):
         assert_mcmc_priors(model, require_priors=require_priors)
         self.model = model
         self.require_priors = require_priors
@@ -98,7 +100,7 @@ class HMC_shortcut:
     Same prior / Jacobian requirements as :class:`HMC`.
     """
 
-    def __init__(self, model, M=None, stepsize_range=None, groupsize=5, Hstd_th=None, require_priors=True):
+    def __init__(self, model, M=None, stepsize_range=None, groupsize=5, Hstd_th=None, require_priors=None):
         if Hstd_th is None:
             Hstd_th = [1e-05, 3.0]
         if stepsize_range is None:

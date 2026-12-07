@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (1.16.x)
+
+* mcmc (CIP-001B): soften the 1.16.0rc `require_priors` hard fail. HMC / Metropolis–Hastings default to `require_priors=None`, which emits a `FutureWarning` naming missing unfixed parameters and continues (1.15-compatible). Pass `require_priors=True` to raise now; `False` stays the silent escape hatch. GPy 1.20 will default to raising. Emukit-derived tests cover partial kern-only priors and the fixed-noise recipe.
+
 ## v1.16.0rc2 (2026-11-29)
 
 - Release workflow: build the sdist once in a dedicated job. The rc1 deploy failed because parallel build jobs wrote sdists with the same filename.

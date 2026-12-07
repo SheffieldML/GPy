@@ -3,7 +3,7 @@ author: Neil Lawrence
 created: "2026-12-07"
 id: "001B"
 last_updated: "2026-12-07"
-status: "Proposed"
+status: "In Progress"
 compressed: false
 related_requirements: ["0003"]
 related_cips: ["0010", "0013"]
@@ -24,8 +24,8 @@ title: "1.16 MCMC prior gate: FutureWarning by default; harden in 1.20"
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
-- [ ] In Progress - Actively being implemented
+- [x] Accepted - Approved, ready to start work
+- [x] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
@@ -168,9 +168,9 @@ Optional follow-on (not blocking 1.16.0): a short note in MCMC module docstring 
 
 ## Implementation Status
 
-- [ ] Soften `assert_mcmc_priors` / HMC / MH defaults on `release/1.16` (warn-and-continue)
-- [ ] Add partial-prior, fixed-noise recipe, and default-warning tests
-- [ ] Update CHANGELOG + MCMC docstrings for 1.16
+- [x] Soften `assert_mcmc_priors` / HMC / MH defaults on `release/1.16` (warn-and-continue)
+- [x] Add partial-prior, fixed-noise recipe, and default-warning tests
+- [x] Update CHANGELOG + MCMC docstrings for 1.16
 - [ ] Cut / verify next 1.16 rc or 1.16.0 with Emukit smoke
 - [ ] On `main` (1.20): flip default to `require_priors=True` and adjust tests
 - [ ] Close CIP after 1.16 fix verified; track 1.20 flip to completion or spawn a small follow-up task

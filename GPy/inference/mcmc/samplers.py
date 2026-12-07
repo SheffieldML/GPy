@@ -14,15 +14,18 @@ class Metropolis_Hastings:
     Proposals are in unconstrained ``optimizer_array`` space. The acceptance
     ratio uses ``log_likelihood() + log_prior()``; for constrained parameters
     the prior term includes the transform Jacobian only when a prior is set.
-    By default a prior is required on every unfixed parameter.
+    Prefer a prior on every unfixed parameter (or fix unused ones). In
+    GPy 1.16 the default ``require_priors=None`` warns and continues when
+    priors are missing; pass ``True`` to raise, or ``False`` to opt out.
+    GPy 1.20 will default to raising.
 
     :param model: the GPy model that will be sampled
     :param cov: proposal covariance in unconstrained space (identity by default)
-    :param require_priors: if True (default), require a prior on every unfixed
-        parameter so transform Jacobians enter the target density
+    :param require_priors: ``None`` (1.16 default) warn and continue if
+        unfixed parameters lack priors; ``True`` raise; ``False`` ignore
     """
 
-    def __init__(self, model, cov=None, require_priors=True):
+    def __init__(self, model, cov=None, require_priors=None):
         """Metropolis Hastings, with tunings according to Gelman et al."""
         assert_mcmc_priors(model, require_priors=require_priors)
         self.model = model

@@ -7,6 +7,8 @@ The test cases for various inference algorithms
 
 import copy
 import pickle
+import warnings
+
 import numpy as np
 import pytest
 import GPy
@@ -258,28 +260,59 @@ def _gp_regression_with_hyperpriors():
     return m
 
 
+def _gp_regression_without_priors():
+    np.random.seed(1)
+    x = np.linspace(0.0, 2 * np.pi, 20)[:, None]
+    y = -np.cos(x) + np.random.randn(*x.shape) * 0.3 + 1
+    return GPy.models.GPRegression(x, y)
+
+
 class TestHMCSampler:
     def test_sampling(self):
         m = _gp_regression_with_hyperpriors()
         hmc = GPy.inference.mcmc.HMC(m, stepsize=1e-2)
         _s = hmc.sample(num_samples=3)
 
-    def test_requires_priors_on_transformed_parameters(self):
-        np.random.seed(1)
-        x = np.linspace(0.0, 2 * np.pi, 20)[:, None]
-        y = -np.cos(x) + np.random.randn(*x.shape) * 0.3 + 1
-        m = GPy.models.GPRegression(x, y)
-        # Positive constraints without priors: Jacobian would be omitted.
+    def test_default_warns_without_priors_and_still_samples(self):
+        # CIP-001B: 1.16 default is warn-and-continue (1.15-compatible).
+        m = _gp_regression_without_priors()
+        with pytest.warns(FutureWarning, match="Missing priors|1\\.20"):
+            hmc = GPy.inference.mcmc.HMC(m, stepsize=1e-2)
+        with pytest.warns(FutureWarning, match="Missing priors|1\\.20"):
+            _s = hmc.sample(num_samples=2)
+
+    def test_require_priors_true_raises_without_priors(self):
+        m = _gp_regression_without_priors()
         with pytest.raises(ValueError, match="Jacobian|prior"):
+            GPy.inference.mcmc.HMC(m, stepsize=1e-2, require_priors=True)
+
+    def test_partial_kern_priors_warn_and_name_noise(self):
+        # Emukit / Fabolas pattern: kern prior only, noise still free.
+        m = _gp_regression_without_priors()
+        m.kern.set_prior(GPy.priors.Uniform(0, 5))
+        with pytest.warns(FutureWarning, match="Gaussian_noise|Missing priors"):
             GPy.inference.mcmc.HMC(m, stepsize=1e-2)
+        with pytest.raises(ValueError, match="Gaussian_noise"):
+            GPy.inference.mcmc.HMC(m, stepsize=1e-2, require_priors=True)
+
+    def test_kern_priors_with_fixed_noise_samples_quietly(self):
+        # Emukit hyperparameter-integration notebook recipe.
+        m = _gp_regression_without_priors()
+        m.kern.set_prior(GPy.priors.Uniform(0, 5))
+        m.likelihood.variance.constrain_fixed(0.001)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", FutureWarning)
+            hmc = GPy.inference.mcmc.HMC(m, stepsize=1e-2)
+            _s = hmc.sample(num_samples=2)
+        assert not any(issubclass(w.category, FutureWarning) for w in caught)
 
     def test_require_priors_false_allows_sampling_without_priors(self):
-        np.random.seed(1)
-        x = np.linspace(0.0, 2 * np.pi, 20)[:, None]
-        y = -np.cos(x) + np.random.randn(*x.shape) * 0.3 + 1
-        m = GPy.models.GPRegression(x, y)
-        hmc = GPy.inference.mcmc.HMC(m, stepsize=1e-2, require_priors=False)
-        _s = hmc.sample(num_samples=2)
+        m = _gp_regression_without_priors()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", FutureWarning)
+            hmc = GPy.inference.mcmc.HMC(m, stepsize=1e-2, require_priors=False)
+            _s = hmc.sample(num_samples=2)
+        assert not any(issubclass(w.category, FutureWarning) for w in caught)
 
 
 class TestMCMCSampler:
@@ -288,10 +321,27 @@ class TestMCMCSampler:
         mcmc = GPy.inference.mcmc.Metropolis_Hastings(m)
         mcmc.sample(Ntotal=100, Nburn=10)
 
-    def test_requires_priors_on_transformed_parameters(self):
-        np.random.seed(1)
-        x = np.linspace(0.0, 2 * np.pi, 20)[:, None]
-        y = -np.cos(x) + np.random.randn(*x.shape) * 0.3 + 1
-        m = GPy.models.GPRegression(x, y)
-        with pytest.raises(ValueError, match="prior"):
+    def test_default_warns_without_priors(self):
+        m = _gp_regression_without_priors()
+        with pytest.warns(FutureWarning, match="Missing priors|1\\.20"):
             GPy.inference.mcmc.Metropolis_Hastings(m)
+
+    def test_require_priors_true_raises_without_priors(self):
+        m = _gp_regression_without_priors()
+        with pytest.raises(ValueError, match="prior"):
+            GPy.inference.mcmc.Metropolis_Hastings(m, require_priors=True)
+
+    def test_partial_kern_priors_warn_and_name_noise(self):
+        m = _gp_regression_without_priors()
+        m.kern.set_prior(GPy.priors.Uniform(0, 5))
+        with pytest.warns(FutureWarning, match="Gaussian_noise|Missing priors"):
+            GPy.inference.mcmc.Metropolis_Hastings(m)
+        with pytest.raises(ValueError, match="Gaussian_noise"):
+            GPy.inference.mcmc.Metropolis_Hastings(m, require_priors=True)
+
+    def test_require_priors_false_silent(self):
+        m = _gp_regression_without_priors()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", FutureWarning)
+            GPy.inference.mcmc.Metropolis_Hastings(m, require_priors=False)
+        assert not any(issubclass(w.category, FutureWarning) for w in caught)

@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from GPy.core.parameterization.transformations import Transformation, __fixed__
 
@@ -52,25 +54,11 @@ def unfixed_transformed_indices_without_priors(model):
     return sorted(transformed_missing)
 
 
-def assert_mcmc_priors(model, require_priors=True):
-    """Validate that MCMC on ``model`` has a well-defined posterior target.
-
-    When ``require_priors`` is True (the default), every unfixed parameter must
-    have a prior. For transformed parameters this also ensures the change-of-
-    variables Jacobian in :meth:`~GPy.core.parameterization.priorizable.Priorizable.log_prior`
-    is included in the sampling target.
-
-    :param model: GPy model whose unfixed parameters will be sampled
-    :param require_priors: if False, skip the check (escape hatch for
-        intentional flat-in-unconstrained sampling)
-    :raises ValueError: if unfixed parameters lack priors
-    """
-    if not require_priors:
-        return
-
+def _missing_prior_details(model):
+    """Return ``(missing_indices, detail_parts)`` for unfixed params without priors."""
     missing = unfixed_indices_without_priors(model)
     if not missing:
-        return
+        return [], []
 
     names = list(model.parameter_names_flat())
     missing_names = [str(names[i]) for i in missing]
@@ -82,12 +70,63 @@ def assert_mcmc_priors(model, require_priors=True):
             detail_parts.append(f"{name} (transformed: Jacobian omitted without a prior)")
         else:
             detail_parts.append(f"{name} (no prior: improper flat target)")
+    return missing, detail_parts
 
-    raise ValueError(
+
+def _mcmc_prior_message(detail_parts, *, hard_fail: bool) -> str:
+    """Build the shared warn / raise message for missing MCMC priors."""
+    body = (
         "MCMC requires a prior on every unfixed parameter so the sampling "
         "target is a proper posterior in unconstrained space (including "
         "transform Jacobians where constraints apply). Missing priors for: "
         + ", ".join(detail_parts)
-        + ". Set priors before sampling, or pass require_priors=False if you "
-        "intentionally want a flat density in unconstrained coordinates."
+        + ". Set priors before sampling (or fix unused parameters)"
+    )
+    if hard_fail:
+        return (
+            body
+            + ", or pass require_priors=False if you intentionally want a flat "
+            "density in unconstrained coordinates."
+        )
+    return (
+        body
+        + ". In GPy 1.16 sampling continues for compatibility with 1.15; "
+        "GPy 1.20 will raise by default. Pass require_priors=True to enforce "
+        "the hard gate now, or require_priors=False to silence this warning."
+    )
+
+
+def assert_mcmc_priors(model, require_priors=None):
+    """Validate that MCMC on ``model`` has a well-defined posterior target.
+
+    Sampling runs in unconstrained ``optimizer_array`` space. For constrained
+    parameters, :meth:`~GPy.core.parameterization.priorizable.Priorizable.log_prior`
+    adds the transform log-Jacobian only when a prior is set. Missing priors
+    therefore target a flat density in unconstrained coordinates.
+
+    ``require_priors`` is tri-state (CIP-001B):
+
+    * ``None`` (1.16 default): emit a :class:`FutureWarning` and continue
+      (1.15-compatible). GPy 1.20 will treat this like ``True``.
+    * ``True``: raise :class:`ValueError` if any unfixed parameter lacks a prior.
+    * ``False``: skip the check (intentional flat-in-unconstrained sampling).
+
+    :param model: GPy model whose unfixed parameters will be sampled
+    :param require_priors: ``None`` warn, ``True`` raise, ``False`` ignore
+    :raises ValueError: if ``require_priors`` is True and unfixed parameters lack priors
+    """
+    if require_priors is False:
+        return
+
+    missing, detail_parts = _missing_prior_details(model)
+    if not missing:
+        return
+
+    if require_priors is True:
+        raise ValueError(_mcmc_prior_message(detail_parts, hard_fail=True))
+
+    warnings.warn(
+        _mcmc_prior_message(detail_parts, hard_fail=False),
+        FutureWarning,
+        stacklevel=3,
     )

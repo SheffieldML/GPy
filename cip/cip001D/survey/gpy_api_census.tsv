@@ -1,0 +1,62 @@
+# GitHub code search, language:Python, 2026-12-08. Counts are FILES, not repos; include vendored GPy copies.
+# Dotted names searched as exact phrases; 'term GPy' rows are AND-of-terms within one file.
+query	files
+GPy.models.GPRegression	5256
+GPy.models.SparseGPRegression	424
+GPy.models.GPClassification	236
+GPy.models.SparseGPClassification	127
+GPy.models.BayesianGPLVM	169
+GPy.models.GPLVM	141
+GPy.models.GPCoregionalizedRegression	132
+GPy.models.GPHeteroscedasticRegression	70
+GPy.models.WarpedGP	99
+GPy.models.MRD	40
+GPy.models.SVGP	0
+GPy.models.MultioutputGP	39
+GPy.core.GP	480
+GPy.kern.RBF	5864
+GPy.kern.Matern52	735
+GPy.kern.Matern32	527
+GPy.kern.Linear	489
+GPy.kern.White	672
+GPy.kern.Bias	551
+GPy.kern.StdPeriodic	166
+GPy.kern.Coregionalize	117
+GPy.util.multioutput.ICM	81
+GPy.kern.RatQuad	124
+GPy.kern.Exponential	221
+GPy.kern.Fixed	38
+GPy.kern.Kern	427
+GPy.priors.Gamma	166
+GPy.likelihoods.Bernoulli	256
+GPy.likelihoods.StudentT	135
+GPy.likelihoods.Poisson	94
+GPy.inference.mcmc.HMC	76
+GPy.inference.latent_function_inference	667
+GPy.mappings	322
+GPy.load	99
+optimize_restarts GPy	912
+constrain_fixed GPy	377
+constrain_bounded GPy	470
+set_prior GPy	669
+predict_quantiles GPy	195
+posterior_samples_f GPy	198
+predictive_gradients GPy	315
+param_array GPy	536
+optimizer_array GPy	211
+set_XY GPy	662
+save_model GPy	1226
+pickle GPy.models	396
+to_dict GPy	5968
+Y_metadata GPy	3432
+normalizer GPy	1572
+mean_function GPy	1034
+gradients_X GPy	1176
+update_gradients_full GPy	996
+parameters_changed GPy	989
+link_parameter GPy	1782
+log_likelihood GPy	2704
+checkgrad GPy	630
+.plot GPy.models	1016
+unlink_parameter GPy	234
+.fix() GPy	539

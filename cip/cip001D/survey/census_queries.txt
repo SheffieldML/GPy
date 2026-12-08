@@ -1,0 +1,59 @@
+GPy.models.GPRegression
+GPy.models.SparseGPRegression
+GPy.models.GPClassification
+GPy.models.SparseGPClassification
+GPy.models.BayesianGPLVM
+GPy.models.GPLVM
+GPy.models.GPCoregionalizedRegression
+GPy.models.GPHeteroscedasticRegression
+GPy.models.WarpedGP
+GPy.models.MRD
+GPy.models.SVGP
+GPy.models.MultioutputGP
+GPy.core.GP
+GPy.kern.RBF
+GPy.kern.Matern52
+GPy.kern.Matern32
+GPy.kern.Linear
+GPy.kern.White
+GPy.kern.Bias
+GPy.kern.StdPeriodic
+GPy.kern.Coregionalize
+GPy.util.multioutput.ICM
+GPy.kern.RatQuad
+GPy.kern.Exponential
+GPy.kern.Fixed
+GPy.kern.Kern
+GPy.priors.Gamma
+GPy.likelihoods.Bernoulli
+GPy.likelihoods.StudentT
+GPy.likelihoods.Poisson
+GPy.inference.mcmc.HMC
+GPy.inference.latent_function_inference
+GPy.mappings
+GPy.load
+optimize_restarts GPy
+constrain_fixed GPy
+constrain_bounded GPy
+set_prior GPy
+predict_quantiles GPy
+posterior_samples_f GPy
+predictive_gradients GPy
+param_array GPy
+optimizer_array GPy
+set_XY GPy
+save_model GPy
+pickle GPy.models
+to_dict GPy
+Y_metadata GPy
+normalizer GPy
+mean_function GPy
+gradients_X GPy
+update_gradients_full GPy
+parameters_changed GPy
+link_parameter GPy
+log_likelihood GPy
+checkgrad GPy
+.plot GPy.models
+unlink_parameter GPy
+.fix() GPy

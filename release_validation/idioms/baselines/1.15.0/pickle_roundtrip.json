@@ -1,0 +1,15 @@
+{
+  "name": "pickle_roundtrip",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": 18.810481692055788,
+      "mu": [
+        0.036167
+      ]
+    },
+    "warnings": []
+  }
+}

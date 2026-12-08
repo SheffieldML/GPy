@@ -166,4 +166,5 @@ filterwarnings = [
 ]
 markers = [
     "numerical: adversarial / extreme-input numerical stability (CIP-0011)",
+    "release: release-time compatibility suite (CIP-001D); not for everyday PR CI",
 ]

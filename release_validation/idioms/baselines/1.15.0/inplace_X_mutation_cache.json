@@ -1,0 +1,14 @@
+{
+  "name": "inplace_X_mutation_cache",
+  "version": "1.15.0",
+  "fitted": false,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll0": -33.099405176445146,
+      "ll_sub": -22.76746777374433,
+      "ll_back": -33.099405176445146
+    },
+    "warnings": []
+  }
+}

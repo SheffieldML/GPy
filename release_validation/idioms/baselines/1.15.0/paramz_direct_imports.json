@@ -1,0 +1,12 @@
+{
+  "name": "paramz_direct_imports",
+  "version": "1.15.0",
+  "fitted": false,
+  "result": {
+    "ok": true,
+    "res": {
+      "same_param_class": true
+    },
+    "warnings": []
+  }
+}

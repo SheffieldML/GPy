@@ -760,3 +760,171 @@ class PeriodicMatern52(Periodic):
         self.variance.gradient = np.sum(dK_dvar * dL_dK)
         self.lengthscale.gradient = np.sum(dK_dlen * dL_dK)
         self.period.gradient = np.sum(dK_dper * dL_dK)
+
+
+class AperiodicMatern32(Kern):
+    """
+    Aperiodic complement of :class:`PeriodicMatern32` in a Matérn 3/2 RKHS:
+    ``k_a = k - k_p``. Only defined for ``input_dim=1``.
+
+    Following Durrande, Hensman, Rattray & Lawrence (2016), PeerJ Computer
+    Science 2:e50, https://doi.org/10.7717/peerj-cs.50
+    """
+
+    def __init__(
+        self,
+        input_dim=1,
+        variance=1.0,
+        lengthscale=1.0,
+        period=2.0 * np.pi,
+        n_freq=10,
+        lower=0.0,
+        upper=4 * np.pi,
+        active_dims=None,
+        name="aperiodic_Matern32",
+    ):
+        assert input_dim == 1, "Aperiodic Matérn kernels are only defined for input_dim=1"
+        self.n_freq = int(n_freq)
+        self.lower = float(lower)
+        self.upper = float(upper)
+        self.per_kern = PeriodicMatern32(
+            input_dim,
+            variance,
+            lengthscale,
+            period,
+            n_freq,
+            lower,
+            upper,
+            active_dims,
+            name="dummy_periodic_Matern32",
+        )
+        from .stationary import Matern32
+
+        self.whole_kern = Matern32(input_dim, variance, lengthscale, name="dummy_Matern32")
+        super(AperiodicMatern32, self).__init__(input_dim, active_dims, name)
+        self.variance = Param("variance", np.float64(variance), Logexp())
+        self.lengthscale = Param("lengthscale", np.float64(lengthscale), Logexp())
+        self.period = Param("period", np.float64(period), Logexp())
+        self.link_parameters(self.variance, self.lengthscale, self.period)
+
+    def to_dict(self):
+        input_dict = super(AperiodicMatern32, self)._save_to_input_dict()
+        input_dict["class"] = "GPy.kern.AperiodicMatern32"
+        input_dict["variance"] = float(np.asarray(self.variance).squeeze())
+        input_dict["lengthscale"] = float(np.asarray(self.lengthscale).squeeze())
+        input_dict["period"] = float(np.asarray(self.period).squeeze())
+        input_dict["n_freq"] = int(self.n_freq)
+        input_dict["lower"] = float(self.lower)
+        input_dict["upper"] = float(self.upper)
+        return input_dict
+
+    @staticmethod
+    def _build_from_input_dict(kernel_class, input_dict):
+        input_dict.pop("useGPU", None)
+        return kernel_class(**input_dict)
+
+    def parameters_changed(self):
+        self.whole_kern.variance = self.variance * 1.0
+        self.per_kern.variance = self.variance * 1.0
+        self.whole_kern.lengthscale = self.lengthscale * 1.0
+        self.per_kern.lengthscale = self.lengthscale * 1.0
+        self.per_kern.period = self.period * 1.0
+
+    def K(self, X, X2=None):
+        return self.whole_kern.K(X, X2) - self.per_kern.K(X, X2)
+
+    def Kdiag(self, X):
+        return self.whole_kern.Kdiag(X) - self.per_kern.Kdiag(X)
+
+    def update_gradients_full(self, dL_dK, X, X2=None):
+        self.whole_kern.update_gradients_full(dL_dK, X, X2)
+        self.per_kern.update_gradients_full(-dL_dK, X, X2)
+        self.variance.gradient = self.whole_kern.variance.gradient + self.per_kern.variance.gradient
+        self.lengthscale.gradient = (
+            self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
+        )
+        self.period.gradient = self.per_kern.period.gradient
+
+
+class AperiodicMatern52(Kern):
+    """
+    Aperiodic complement of :class:`PeriodicMatern52` in a Matérn 5/2 RKHS:
+    ``k_a = k - k_p``. Only defined for ``input_dim=1``.
+
+    Following Durrande, Hensman, Rattray & Lawrence (2016), PeerJ Computer
+    Science 2:e50, https://doi.org/10.7717/peerj-cs.50
+    """
+
+    def __init__(
+        self,
+        input_dim=1,
+        variance=1.0,
+        lengthscale=1.0,
+        period=2.0 * np.pi,
+        n_freq=10,
+        lower=0.0,
+        upper=4 * np.pi,
+        active_dims=None,
+        name="aperiodic_Matern52",
+    ):
+        assert input_dim == 1, "Aperiodic Matérn kernels are only defined for input_dim=1"
+        self.n_freq = int(n_freq)
+        self.lower = float(lower)
+        self.upper = float(upper)
+        self.per_kern = PeriodicMatern52(
+            input_dim,
+            variance,
+            lengthscale,
+            period,
+            n_freq,
+            lower,
+            upper,
+            active_dims,
+            name="dummy_periodic_Matern52",
+        )
+        from .stationary import Matern52
+
+        self.whole_kern = Matern52(input_dim, variance, lengthscale, name="dummy_Matern52")
+        super(AperiodicMatern52, self).__init__(input_dim, active_dims, name)
+        self.variance = Param("variance", np.float64(variance), Logexp())
+        self.lengthscale = Param("lengthscale", np.float64(lengthscale), Logexp())
+        self.period = Param("period", np.float64(period), Logexp())
+        self.link_parameters(self.variance, self.lengthscale, self.period)
+
+    def to_dict(self):
+        input_dict = super(AperiodicMatern52, self)._save_to_input_dict()
+        input_dict["class"] = "GPy.kern.AperiodicMatern52"
+        input_dict["variance"] = float(np.asarray(self.variance).squeeze())
+        input_dict["lengthscale"] = float(np.asarray(self.lengthscale).squeeze())
+        input_dict["period"] = float(np.asarray(self.period).squeeze())
+        input_dict["n_freq"] = int(self.n_freq)
+        input_dict["lower"] = float(self.lower)
+        input_dict["upper"] = float(self.upper)
+        return input_dict
+
+    @staticmethod
+    def _build_from_input_dict(kernel_class, input_dict):
+        input_dict.pop("useGPU", None)
+        return kernel_class(**input_dict)
+
+    def parameters_changed(self):
+        self.whole_kern.variance = self.variance * 1.0
+        self.per_kern.variance = self.variance * 1.0
+        self.whole_kern.lengthscale = self.lengthscale * 1.0
+        self.per_kern.lengthscale = self.lengthscale * 1.0
+        self.per_kern.period = self.period * 1.0
+
+    def K(self, X, X2=None):
+        return self.whole_kern.K(X, X2) - self.per_kern.K(X, X2)
+
+    def Kdiag(self, X):
+        return self.whole_kern.Kdiag(X) - self.per_kern.Kdiag(X)
+
+    def update_gradients_full(self, dL_dK, X, X2=None):
+        self.whole_kern.update_gradients_full(dL_dK, X, X2)
+        self.per_kern.update_gradients_full(-dL_dK, X, X2)
+        self.variance.gradient = self.whole_kern.variance.gradient + self.per_kern.variance.gradient
+        self.lengthscale.gradient = (
+            self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
+        )
+        self.period.gradient = self.per_kern.period.gradient

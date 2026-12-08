@@ -39,7 +39,7 @@ from .src.brownian import Brownian
 from .src.wiener_velocity import WienerVelocity
 from .src.stationary import Exponential, OU, Matern32, Matern52, ExpQuad, RatQuad, Cosine, Sinc, ExpQuadCosine
 from .src.mlp import MLP
-from .src.periodic import PeriodicExponential, PeriodicMatern32, PeriodicMatern52
+from .src.periodic import PeriodicExponential, PeriodicMatern32, PeriodicMatern52, AperiodicMatern32, AperiodicMatern52
 from .src.standard_periodic import StdPeriodic
 from .src.independent_outputs import IndependentOutputs, Hierarchical
 from .src.coregionalize import Coregionalize

@@ -590,6 +590,48 @@ class TestKernelGradientContinuous:
         k.randomize()
         assert check_kernel_gradient_functions(k, X=X, X2=X2, verbose=verbose)
 
+    @pytest.mark.parametrize(
+        "kernel_class",
+        [GPy.kern.AperiodicMatern32, GPy.kern.AperiodicMatern52],
+    )
+    def test_aperiodic_matern_family(self, kernel_class):
+        """CIP-001C: aperiodic complement of PeriodicMatern* (PeerJ CS 2:e50)."""
+        self.setup_method()
+        X = np.random.rand(10, 1) * 2.0
+        X2 = np.random.rand(7, 1) * 2.0
+        k = kernel_class(1, n_freq=5, lower=0.0, upper=4.0)
+        k.randomize()
+        assert check_kernel_gradient_functions(k, X=X, X2=X2, verbose=verbose)
+        # k = k_matern - k_periodic on the same hyperparameters
+        variance = float(np.asarray(k.variance).squeeze())
+        lengthscale = float(np.asarray(k.lengthscale).squeeze())
+        period = float(np.asarray(k.period).squeeze())
+        if kernel_class is GPy.kern.AperiodicMatern32:
+            whole = GPy.kern.Matern32(1, variance=variance, lengthscale=lengthscale)
+            per = GPy.kern.PeriodicMatern32(
+                1,
+                variance=variance,
+                lengthscale=lengthscale,
+                period=period,
+                n_freq=k.n_freq,
+                lower=k.lower,
+                upper=k.upper,
+            )
+        else:
+            whole = GPy.kern.Matern52(1, variance=variance, lengthscale=lengthscale)
+            per = GPy.kern.PeriodicMatern52(
+                1,
+                variance=variance,
+                lengthscale=lengthscale,
+                period=period,
+                n_freq=k.n_freq,
+                lower=k.lower,
+                upper=k.upper,
+            )
+        np.testing.assert_allclose(k.K(X), whole.K(X) - per.K(X), rtol=1e-10, atol=1e-12)
+        kd = GPy.kern.Kern.from_dict(k.to_dict())
+        np.testing.assert_allclose(kd.K(X), k.K(X), rtol=1e-10, atol=1e-12)
+
     def test_Spline(self):
         """CIP-000D K5: Spline kernel gradient smoke."""
         self.setup_method()

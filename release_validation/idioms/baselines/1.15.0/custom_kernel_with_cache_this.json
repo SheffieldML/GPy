@@ -1,0 +1,15 @@
+{
+  "name": "custom_kernel_with_cache_this",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "checkgrad": true,
+      "ll0": -33.099405176445146,
+      "ll_after_ls_change": -35.384679864770774,
+      "ll_opt": 18.81048169208809
+    },
+    "warnings": []
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "param_array_bulk_write_and_update",
+  "version": "1.15.0",
+  "fitted": false,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll_a": -4.186698575662215,
+      "ll_b": -4.186698575662215,
+      "ll_c": -4.39236103849826
+    },
+    "warnings": []
+  }
+}

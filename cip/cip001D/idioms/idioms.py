@@ -222,20 +222,25 @@ def float_of_sparse_log_likelihood():
 
 
 @idiom
-def hmc_no_priors():
-    # Emukit/Ray-style: HMC without priors
+def hmc_full_priors():
+    # Correct usage: prior on every unfixed parameter (kernel + noise).
     X, Y = data()
     m = GPy.models.GPRegression(X, Y)
+    prior = GPy.priors.Gamma.from_EV(1.0, 10.0)
+    m.kern.set_prior(prior)
+    m.Gaussian_noise.variance.set_prior(prior)
     hmc = GPy.inference.mcmc.HMC(m, stepsize=0.05)
     s = hmc.sample(num_samples=20)
     return {"shape": list(s.shape)}
 
 
 @idiom
-def hmc_kern_priors_only():
+def hmc_mixed_priors():
     X, Y = data()
     m = GPy.models.GPRegression(X, Y)
-    m.kern.set_prior(GPy.priors.Gamma.from_EV(1.0, 10.0))
+    m.kern.variance.set_prior(GPy.priors.LogGaussian(0.0, 1.0))
+    m.kern.lengthscale.set_prior(GPy.priors.Gamma.from_EV(1.0, 10.0))
+    m.Gaussian_noise.variance.set_prior(GPy.priors.Gamma.from_EV(0.1, 1.0))
     hmc = GPy.inference.mcmc.HMC(m, stepsize=0.05)
     s = hmc.sample(num_samples=20)
     return {"shape": list(s.shape)}

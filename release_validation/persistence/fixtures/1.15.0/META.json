@@ -1,0 +1,37 @@
+{
+  "gpy_version": "1.15.0",
+  "models": [
+    {
+      "name": "GPRegression",
+      "ok": true
+    },
+    {
+      "name": "SparseGPRegression",
+      "ok": true
+    },
+    {
+      "name": "GPClassification",
+      "ok": true
+    },
+    {
+      "name": "SparseGPClassification",
+      "ok": true
+    },
+    {
+      "name": "GPCoregionalizedRegression",
+      "ok": true
+    },
+    {
+      "name": "GPHeteroscedasticRegression",
+      "ok": true
+    },
+    {
+      "name": "WarpedGP",
+      "ok": true
+    },
+    {
+      "name": "BayesianGPLVM",
+      "ok": true
+    }
+  ]
+}

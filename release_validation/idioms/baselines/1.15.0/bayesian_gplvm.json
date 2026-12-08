@@ -1,0 +1,12 @@
+{
+  "name": "bayesian_gplvm",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": -288.508
+    },
+    "warnings": []
+  }
+}

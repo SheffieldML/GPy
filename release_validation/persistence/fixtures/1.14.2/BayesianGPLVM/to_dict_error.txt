@@ -1,0 +1,1 @@
+AttributeError: 'NormalPosterior' object has no attribute 'tolist'

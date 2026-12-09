@@ -1,0 +1,15 @@
+{
+  "name": "hmc_mixed_priors",
+  "version": "1.15.0",
+  "fitted": false,
+  "result": {
+    "ok": true,
+    "res": {
+      "shape": [
+        20,
+        3
+      ]
+    },
+    "warnings": []
+  }
+}

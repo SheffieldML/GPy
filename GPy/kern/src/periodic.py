@@ -840,9 +840,7 @@ class AperiodicMatern32(Kern):
         self.whole_kern.update_gradients_full(dL_dK, X, X2)
         self.per_kern.update_gradients_full(-dL_dK, X, X2)
         self.variance.gradient = self.whole_kern.variance.gradient + self.per_kern.variance.gradient
-        self.lengthscale.gradient = (
-            self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
-        )
+        self.lengthscale.gradient = self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
         self.period.gradient = self.per_kern.period.gradient
 
 
@@ -924,7 +922,5 @@ class AperiodicMatern52(Kern):
         self.whole_kern.update_gradients_full(dL_dK, X, X2)
         self.per_kern.update_gradients_full(-dL_dK, X, X2)
         self.variance.gradient = self.whole_kern.variance.gradient + self.per_kern.variance.gradient
-        self.lengthscale.gradient = (
-            self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
-        )
+        self.lengthscale.gradient = self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
         self.period.gradient = self.per_kern.period.gradient

@@ -1,0 +1,14 @@
+{
+  "name": "normalizer_and_mean_function",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "mu": [
+        5.261653
+      ]
+    },
+    "warnings": []
+  }
+}

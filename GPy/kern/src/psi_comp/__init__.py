@@ -29,6 +29,14 @@ class PSICOMP_RBF(PSICOMP):
         self.chunk_size = chunk_size
         self.n_threads = n_threads
 
+    def __setstate__(self, state):
+        # Pre-chunking pickles restore an empty dict; fill defaults after update.
+        super(PSICOMP_RBF, self).__setstate__(state)
+        if not hasattr(self, "chunk_size"):
+            self.chunk_size = None
+        if not hasattr(self, "n_threads"):
+            self.n_threads = 1
+
     def psicomputations(self, kern, Z, variational_posterior, return_psi2_n=False):
         # Bypass Cache_this when chunking: cache keys ignore ``self``, so a stale
         # entry could otherwise outlive a chunk_size / n_threads change.
@@ -92,6 +100,13 @@ class PSICOMP_Linear(PSICOMP):
     def __init__(self, chunk_size=None, n_threads=1):
         self.chunk_size = chunk_size
         self.n_threads = n_threads
+
+    def __setstate__(self, state):
+        super(PSICOMP_Linear, self).__setstate__(state)
+        if not hasattr(self, "chunk_size"):
+            self.chunk_size = None
+        if not hasattr(self, "n_threads"):
+            self.n_threads = 1
 
     def psicomputations(self, kern, Z, variational_posterior, return_psi2_n=False):
         if self.chunk_size is not None:

@@ -1,0 +1,11 @@
+{
+  "name": "gpy_util_caching_import",
+  "version": "1.15.0",
+  "fitted": false,
+  "result": {
+    "ok": false,
+    "err": "ModuleNotFoundError: No module named 'GPy.util.caching'",
+    "tb": "Traceback (most recent call last):\n  File \"/home/claude/idioms/idioms.py\", line 25, in idiom\n    res = fn()\n          ^^^^\n  File \"/home/claude/idioms/idioms.py\", line 140, in gpy_util_caching_import\n    from GPy.util.caching import Cache_this  # noqa: F401\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'GPy.util.caching'\n",
+    "warnings": []
+  }
+}

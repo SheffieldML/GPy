@@ -1,0 +1,15 @@
+{
+  "name": "coregionalized",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": 16.300908129103433,
+      "mu": [
+        1.359026
+      ]
+    },
+    "warnings": []
+  }
+}

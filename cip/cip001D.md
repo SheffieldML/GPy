@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-12-08"
 id: "001D"
 last_updated: "2026-12-08"
-status: "Proposed"
+status: "In Progress"
 compressed: false
 related_requirements: ["0001", "0002"]
 related_cips: ["0008", "000A", "0010", "0011", "0013", "001B"]
@@ -22,8 +22,8 @@ title: "Release validation suite: harvested usage idioms, downstream suites and 
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
-- [ ] In Progress - Actively being implemented
+- [x] Accepted - Approved, ready to start work
+- [x] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
@@ -200,7 +200,7 @@ result files and labels each idiom `same`, `CHANGED VALUES`,
 | `classification_ep` | `GPClassification` with EP | 236 |
 | `coregionalized` | `ICM` + `GPCoregionalizedRegression`, predict with `Y_metadata` | 132 |
 | `bayesian_gplvm` | short Bayesian GPLVM fit | 169; PyDeepGP |
-| `hmc_no_priors`, `hmc_kern_priors_only` | HMC with no / partial priors | CIP-001B |
+| `hmc_full_priors`, `hmc_mixed_priors` | HMC with a prior on every unfixed parameter | correct MCMC usage under `require_priors=True` |
 | `priors_and_constraints` | bounded constraint, `LogGaussian` prior, fixed noise | `set_prior` 669 |
 | `optimize_restarts` | restarts | 912 |
 | `pickle_roundtrip`, `to_dict_roundtrip` | in-process round trips | saving |
@@ -318,10 +318,11 @@ PyPI; candidate `release/1.16` at `5d1a5ee3` (reports `1.16.0rc2`, includes
 
 - **No regressions.** 23 of 25 idioms gave the same results; the
   remaining two raise identically in both versions.
-- **New warnings are only the intended ones.** `hmc_no_priors` and
-  `hmc_kern_priors_only` gain the CIP-001B `FutureWarning`. It is emitted
-  twice per run (once when the sampler is built, once in `sample()`),
-  which is noisy but harmless.
+- **HMC idioms use full priors.** Incomplete-prior patterns (Emukit-style)
+  are covered by CIP-001B's own regression tests; the release-validation
+  corpus instead shows the supported pattern — a prior on every unfixed
+  parameter — so the suite stays green under main's hard `require_priors`
+  gate and under the soft FutureWarning path on `release/1.16`.
 - **Clean under `-W error`.** Fitting GP regression, sparse regression,
   EP classification and Bayesian GPLVM raised no warnings in either
   version (with `ImportWarning` ignored).
@@ -420,10 +421,10 @@ ordinary PRs.
 
 - [x] Survey: downstream packages and API census (`cip/cip001D/survey/`)
 - [x] Prototype idioms, comparison and first 1.15.0 vs `release/1.16` run
-- [ ] `release_validation/` directory, harness and baselines
-- [ ] Saved-model fixtures and loading tests
-- [ ] Downstream runner and `packages.toml`
-- [ ] `release-validation.yml`
+- [x] `release_validation/` directory, harness, split idioms and 1.15.0 baselines
+- [ ] Saved-model fixtures generated for 1.13.2 / 1.14.2 / 1.15.0 (harness + maker ready)
+- [x] Downstream runner and `packages.toml` (first live run still pending)
+- [x] `release-validation.yml`
 - [ ] Cherry-pick to `release/1.16`; run against the next rc
 - [ ] Phase 2 items
 

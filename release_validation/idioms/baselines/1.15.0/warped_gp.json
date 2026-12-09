@@ -1,0 +1,12 @@
+{
+  "name": "warped_gp",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": 20.6542
+    },
+    "warnings": []
+  }
+}

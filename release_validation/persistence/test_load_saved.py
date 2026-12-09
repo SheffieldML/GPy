@@ -18,15 +18,18 @@ pytestmark = pytest.mark.release
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 VERSIONS = ("1.13.2", "1.14.2", "1.15.0")
 
-# Pickles that cannot reasonably load on the candidate (CIP-001D: record, don't silent-skip).
-KNOWN_PICKLE_BREAKS = {
-    ("1.13.2", "BayesianGPLVM"): "PSICOMP_RBF missing chunk_size on unpickle into current GPy",
-    ("1.14.2", "BayesianGPLVM"): "PSICOMP_RBF missing chunk_size on unpickle into current GPy",
-    ("1.15.0", "BayesianGPLVM"): "PSICOMP_RBF missing chunk_size on unpickle into current GPy",
-    ("1.13.2", "GPClassification"): "pickle state is not a dictionary under current GPy",
-    ("1.13.2", "SparseGPClassification"): "pickle int()/list mismatch under current GPy",
-    ("1.14.2", "SparseGPClassification"): "EPDTC missing always_reset on unpickle into current GPy",
-    ("1.15.0", "SparseGPClassification"): "EPDTC missing always_reset on unpickle into current GPy",
+# Historical pickles that load but cannot match golden predictions (CIP-001D ledger).
+# EPDTC used VarDTC.__getstate__, which dropped EP site state; unpickle re-runs EP.
+KNOWN_PICKLE_PRED_DRIFT = {
+    ("1.13.2", "SparseGPClassification"): (
+        "historical EPDTC pickle omits EP sites; predict re-runs EP"
+    ),
+    ("1.14.2", "SparseGPClassification"): (
+        "historical EPDTC pickle omits EP sites; predict re-runs EP"
+    ),
+    ("1.15.0", "SparseGPClassification"): (
+        "historical EPDTC pickle omits EP sites; predict re-runs EP"
+    ),
 }
 
 
@@ -82,10 +85,6 @@ def test_pickle_and_predictions(version: str, name: str, fixture_versions: list[
     if "error" in expected:
         pytest.xfail(f"{name}: fixture predict failed: {expected['error']}")
 
-    reason = KNOWN_PICKLE_BREAKS.get((version, name))
-    if reason:
-        pytest.xfail(reason)
-
     pkl = model_dir / "model.pkl"
     if not pkl.is_file():
         pytest.skip(f"no pickle for {name}")
@@ -94,6 +93,10 @@ def test_pickle_and_predictions(version: str, name: str, fixture_versions: list[
             model = pickle.load(f)
     except Exception as exc:  # noqa: BLE001
         pytest.fail(f"{version}/{name}: pickle load failed: {exc}")
+
+    drift = KNOWN_PICKLE_PRED_DRIFT.get((version, name))
+    if drift:
+        pytest.xfail(drift)
 
     Xtest = np.array([[0.0], [0.5], [1.0]])
     if name == "GPCoregionalizedRegression":

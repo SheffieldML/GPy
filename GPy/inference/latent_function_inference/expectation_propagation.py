@@ -246,11 +246,10 @@ class EPBase:
             "eta": 1.0,
             "delta": 1.0,
             "always_reset": False,
-            "max_iters": 200,
+            "max_iters": np.inf,  # match EPBase.__init__ on the 1.16 line
             "ep_mode": "alternated",
             "parallel_updates": False,
             "loading": False,
-            "rng": None,
             "ga_approx_old": None,
             "_ep_approximation": None,
         }
@@ -521,7 +520,6 @@ class EPDTC(EPBase, VarDTC):
             "ep_mode": self.ep_mode,
             "parallel_updates": self.parallel_updates,
             "loading": self.loading,
-            "rng": getattr(self, "rng", None),
             "ga_approx_old": self.ga_approx_old,
             "_ep_approximation": self._ep_approximation,
         }

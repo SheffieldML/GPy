@@ -1,0 +1,17 @@
+{
+  "name": "regex_param_access_and_print",
+  "version": "1.15.0",
+  "fitted": false,
+  "result": {
+    "ok": true,
+    "res": {
+      "len_str": true,
+      "names": [
+        "rbf.variance",
+        "rbf.lengthscale",
+        "Gaussian_noise.variance"
+      ]
+    },
+    "warnings": []
+  }
+}

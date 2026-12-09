@@ -88,10 +88,13 @@ class VarDTC(LatentFunctionInference):
 
     def __setstate__(self, state):
         # has to be overridden, as Cacher objects cannot be pickled.
-        if isinstance(state, tuple):
+        # Accept tuple or list (limit, sparse_linalg); older pickles stored only limit.
+        if isinstance(state, (tuple, list)) and len(state) == 2 and isinstance(state[1], str):
             self.limit, sparse_linalg = state
+        elif isinstance(state, (tuple, list)) and len(state) == 1:
+            self.limit = state[0]
+            sparse_linalg = "stable"
         else:
-            # Older pickles stored only limit.
             self.limit = state
             sparse_linalg = "stable"
         self._sparse_linalg = parse_sparse_linalg(sparse_linalg)

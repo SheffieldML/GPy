@@ -239,6 +239,24 @@ class EPBase:
         self.ga_approx_old = None
         self._ep_approximation = None
 
+    def _ensure_ep_attrs(self):
+        """Fill EP attributes missing from older pickles (CIP-001D)."""
+        defaults = {
+            "epsilon": 1e-6,
+            "eta": 1.0,
+            "delta": 1.0,
+            "always_reset": False,
+            "max_iters": np.inf,  # match EPBase.__init__ on the 1.16 line
+            "ep_mode": "alternated",
+            "parallel_updates": False,
+            "loading": False,
+            "ga_approx_old": None,
+            "_ep_approximation": None,
+        }
+        for key, value in defaults.items():
+            if not hasattr(self, key):
+                setattr(self, key, value)
+
     def on_optimization_start(self):
         self._ep_approximation = None
 
@@ -266,6 +284,15 @@ class EPBase:
 
 
 class EP(EPBase, ExactGaussianInference):
+    def __setstate__(self, state):
+        # Legacy pickles used [attr_dict, [epsilon, eta, delta]]; current code expects a dict.
+        if isinstance(state, (list, tuple)) and state and isinstance(state[0], dict):
+            state = state[0]
+        if not isinstance(state, dict):
+            raise TypeError(f"EP pickle state must be a dict or [dict, ...], got {type(state)!r}")
+        self.__dict__.update(state)
+        self._ensure_ep_attrs()
+
     def inference(self, kern, X, likelihood, Y, mean_function=None, Y_metadata=None, precision=None, K=None):
         if self.always_reset and not self.loading:
             self.reset()
@@ -480,6 +507,57 @@ class EP(EPBase, ExactGaussianInference):
 
 
 class EPDTC(EPBase, VarDTC):
+    def __getstate__(self):
+        # VarDTC.__getstate__ only stores limit/sparse_linalg and drops EP fields.
+        return {
+            "limit": self.limit,
+            "sparse_linalg": getattr(self, "_sparse_linalg", "stable"),
+            "epsilon": self.epsilon,
+            "eta": self.eta,
+            "delta": self.delta,
+            "always_reset": self.always_reset,
+            "max_iters": self.max_iters,
+            "ep_mode": self.ep_mode,
+            "parallel_updates": self.parallel_updates,
+            "loading": self.loading,
+            "ga_approx_old": self.ga_approx_old,
+            "_ep_approximation": self._ep_approximation,
+        }
+
+    def __setstate__(self, state):
+        from GPy.core.parameterization.caching import Cacher
+        from GPy.util.sparse_linalg import parse_sparse_linalg
+
+        if isinstance(state, dict):
+            self.__dict__.update(state)
+        elif isinstance(state, (list, tuple)) and state and isinstance(state[0], dict):
+            # Same legacy shape as EP: [attr_dict, optional redundant params].
+            self.__dict__.update(state[0])
+        elif (
+            isinstance(state, (list, tuple))
+            and len(state) == 2
+            and isinstance(state[1], (list, tuple))
+            and len(state[1]) == 3
+            and not isinstance(state[1][0], str)
+        ):
+            # Pre-sparse_linalg EPDTC: [limit, [epsilon, eta, delta]].
+            self.limit = int(state[0])
+            self.epsilon, self.eta, self.delta = (float(x) for x in state[1])
+            self._sparse_linalg = "stable"
+        elif isinstance(state, (list, tuple)) and len(state) == 2 and isinstance(state[1], str):
+            self.limit, self._sparse_linalg = state
+        else:
+            # Bare limit int from VarDTC-only pickles (1.14/1.15 classification fixtures).
+            self.limit = state
+            self._sparse_linalg = "stable"
+
+        self._ensure_ep_attrs()
+        if not hasattr(self, "limit"):
+            self.limit = 1
+        self._sparse_linalg = parse_sparse_linalg(getattr(self, "_sparse_linalg", "stable"))
+        self.get_trYYT = Cacher(self._get_trYYT, self.limit)
+        self.get_YYTfactor = Cacher(self._get_YYTfactor, self.limit)
+
     def inference(
         self,
         kern,

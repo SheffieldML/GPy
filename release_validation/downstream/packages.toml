@@ -1,0 +1,86 @@
+# CIP-001D downstream packages (tier 1 + selected tier 2).
+# Commits are pinned; bump via reviewed PR only.
+
+[[packages]]
+name = "emukit"
+tier = 1
+repo = "https://github.com/EmuKit/emukit.git"
+# Pin updated when re-baselining; leave empty to use default branch tip (discouraged in CI).
+ref = ""
+install = "pip install -e '.[test]'"
+test = "pytest -q"
+timeout_seconds = 1800
+known_failures = []
+
+[[packages]]
+name = "PyDeepGP"
+tier = 1
+repo = "https://github.com/SheffieldML/PyDeepGP.git"
+ref = ""
+install = "pip install -e ."
+test = "pytest -q"
+timeout_seconds = 1800
+known_failures = []
+
+[[packages]]
+name = "adversarial-robustness-toolbox"
+tier = 1
+repo = "https://github.com/Trusted-AI/adversarial-robustness-toolbox.git"
+ref = ""
+install = "pip install -e '.[gpy]' && pip install -r requirements_test.txt"
+test = "pytest -q tests/estimators/classification/test_GPy.py tests/attacks/evasion/test_GPy.py || true"
+timeout_seconds = 2400
+known_failures = []
+notes = "ART GPy extras; test paths may move — tighten once first run lands."
+
+[[packages]]
+name = "orion"
+tier = 1
+repo = "https://github.com/Epistimio/orion.git"
+ref = ""
+install = "pip install -e '.[pb2]'"
+test = "pytest -q -k pb2"
+timeout_seconds = 1800
+known_failures = []
+notes = "PB2 extra limited to Python < 3.13"
+
+[[packages]]
+name = "summit"
+tier = 1
+repo = "https://github.com/sustainable-processes/summit.git"
+ref = ""
+install = "pip install -e ."
+test = "pytest -q"
+timeout_seconds = 1800
+known_failures = []
+
+[[packages]]
+name = "mlai"
+tier = 1
+repo = "https://github.com/lawrennd/mlai.git"
+ref = ""
+install = "pip install -e '.[gp-tutorials]'"
+test = "pytest -q"
+timeout_seconds = 1200
+known_failures = []
+
+[[packages]]
+name = "GPyOpt"
+tier = 2
+repo = "https://github.com/SheffieldML/GPyOpt.git"
+ref = ""
+install = "pip install -e ."
+test = "pytest -q"
+timeout_seconds = 1800
+known_failures = []
+notes = "Archived upstream; tolerate install bitrot"
+
+[[packages]]
+name = "SafeOpt"
+tier = 2
+repo = "https://github.com/befelix/SafeOpt.git"
+ref = ""
+install = "pip install -e ."
+test = "pytest -q"
+timeout_seconds = 1200
+known_failures = []

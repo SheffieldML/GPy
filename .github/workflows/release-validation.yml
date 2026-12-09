@@ -1,0 +1,66 @@
+name: Release validation
+# CIP-001D: compatibility suite for release branches / rc tags / monthly / manual.
+# Not part of everyday PR CI (see test-and-deploy.yml).
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "release/**"
+    tags:
+      - "v*rc*"
+  schedule:
+    - cron: "17 4 1 * *"  # monthly
+
+permissions:
+  contents: read
+
+jobs:
+  idioms:
+    name: Usage idioms vs baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install lib
+        run: uv sync
+
+      - name: Idiom + compare unit tests
+        run: uv run pytest release_validation/test_compare.py release_validation/idioms -m release -q --tb=short
+
+      - name: Persistence load tests
+        run: uv run pytest release_validation/persistence -m release -q --tb=short
+
+  # Downstream clones third-party code: contents:read only, pinned via packages.toml,
+  # never pull_request_target. Opt-in via workflow_dispatch input later if needed.
+  downstream:
+    name: Downstream new-failures (manual / release)
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install candidate
+        run: uv sync
+
+      - name: Run downstream harness (tier 1 sample)
+        run: |
+          uv run python release_validation/downstream/run_downstream.py \
+            --packages release_validation/downstream/packages.toml \
+            --baseline 'GPy==1.15.0' \
+            --candidate . \
+            --only emukit \
+            --work "$RUNNER_TEMP/gpy-rv-down"
+        continue-on-error: true

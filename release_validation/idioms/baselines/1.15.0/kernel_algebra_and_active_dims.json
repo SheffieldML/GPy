@@ -1,0 +1,13 @@
+{
+  "name": "kernel_algebra_and_active_dims",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": -47.8199540203598,
+      "n": 7
+    },
+    "warnings": []
+  }
+}

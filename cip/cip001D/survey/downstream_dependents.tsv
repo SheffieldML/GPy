@@ -1,0 +1,32 @@
+# Downstream GPy users, verified 2026-12-08 by shallow clone + grep (not from GitHub's dependents page, which is not machine-readable).
+# py_files / test_files / notebooks = files importing GPy. Stars and last push from the GitHub search API on the same day.
+# tier: 1 = active project, GPy exercised by its own tests; 2 = dormant but widely used, tests exist; 3 = import-only / smoke; nb = notebook corpus; fp = false positive from search.
+repo	stars	last_push	archived	how_gpy_is_declared	py_files	test_files	notebooks	tier	notes
+EmuKit/emukit	682	2026-12-05	no	pyproject: GPy>=1.14.0	43	22	18	1	Already run against 1.16.0rc2 in CIP-001B (6 unit, 1 integration, 1 notebook failure, all from the MCMC prior check)
+SheffieldML/PyDeepGP	233	2026-11-28	no	setup.py: GPy>=1.15	36	13	2	1	Heavy user of psi-statistics, Bayesian GPLVM internals, custom Parameterized layers
+Trusted-AI/adversarial-robustness-toolbox	6340	2026-11-27	no	setup.py extra "gpy"; requirements_test.txt	6	2	0	1	GPy classifier wrapper and GP-based attacks
+Epistimio/orion	306	2026-04-11	no	setup.py extra "pb2": GPy; python_version < "3.13"	2	0	0	1	PB2 algorithm; note the <3.13 marker
+sustainable-processes/summit	156	2024-09-03	no	pyproject: GPy ^1.9, gpyopt ^1.2.6	4	2	6	1	Chemical reaction optimisation
+lawrennd/mlai	6	2026-11-30	no	pyproject extras mountain-car, gp-tutorials	5	1	0	1	Teaching library
+SheffieldML/GPyOpt	942	2023-01-17	yes	setup.py / requirements.txt	44	32	16	2	Archived but still installed widely (Summit, VerifAI, TransOPT, olympus depend on it)
+befelix/SafeOpt	154	2022-11-14	no	requirements.txt: GPy>=0.8	3	2	4	2	Safe BO; used by openmodelica-microgrid-gym
+upb-lea/openmodelica-microgrid-gym	234	2022-06-13	no	setup.py test/extras: GPy>=1.9.9, safeopt	11	3	0	2
+BerkeleyLearnVerify/VerifAI	225	2026-09-30	no	pyproject: GPy ~= 1.9, GPyOpt ~= 1.2	2	0	0	2	"~= 1.9" excludes 1.16 entirely; report upstream
+T-Flet/GPy-ABCD	15	2023-11-15	no	requirements.txt: GPy>=1.12.0, numpy==1.23.5	39	17	0	2	numpy pin is incompatible with current GPy; needs unpinning to test
+SheffieldML/GPclust	72	2019-09-27	no	setup.py: GPy>=0.6	7	0	3	3
+Teichlab/GPfates	22	2017-07-04	no	requirements.txt	2	0	0	3
+luinardi/hypermapper	158	2024-04-15	no	setup.py	1	0	0	3
+COLA-Laboratory/TransOPT	250	2024-11-21	no	setup.py: GPy @ git+https://github.com/SheffieldML/GPy.git@devel	46	0	0	3	Pins the old devel branch, which no longer exists; install is already broken
+sherpa-ai/sherpa	345	2020-10-18	no	(via GPyOpt)	3	1	0	3
+aspuru-guzik-group/olympus	-	-	no	(via GPyOpt)	2	0	1	3
+lightingghost/chemopt	-	-	no	none declared	1	0	0	3
+lululxvi/deep-learning-for-indentation	-	-	no	requirements.txt	1	0	0	3	Multi-fidelity GP
+SheffieldML/deepGPy	31	2016-05-18	no	none declared	5	0	1	3
+mlatcl/mlphysical	29	2026-10-29	no	none declared	0	0	5	nb	Teaching notebooks
+geometric-kernels/GeometricKernels	595	2026-09-16	no	none declared	0	0	2	nb	GPy frontend notebooks
+autogluon/autogluon	10862	2026-12-07	no	GPy line commented out in core/setup.py	0	0	0	fp
+jakobrunge/tigramite	1750	2026-01-14	no	gpytorch, not GPy	0	0	0	fp
+PKU-Alignment/omnisafe	1174	2025-03-17	no	gpytorch, not GPy	0	0	0	fp
+ReactionMechanismGenerator/RMG-Py	551	2026-12-03	no	no GPy found	0	0	0	fp
+DS-100/textbook	271	2026-09-25	no	"debugpy" matched the search	0	0	0	fp
+sp8rks/MaterialsInformatics	265	2026-07-23	no	"debugpy" matched the search	0	0	0	fp

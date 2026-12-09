@@ -1,0 +1,12 @@
+{
+  "name": "optimize_restarts",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": 18.81048
+    },
+    "warnings": []
+  }
+}

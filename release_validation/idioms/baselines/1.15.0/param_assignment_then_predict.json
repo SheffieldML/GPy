@@ -1,0 +1,20 @@
+{
+  "name": "param_assignment_then_predict",
+  "version": "1.15.0",
+  "fitted": false,
+  "result": {
+    "ok": true,
+    "res": {
+      "a": [
+        0.112807
+      ],
+      "b": [
+        0.058194
+      ],
+      "c": [
+        0.554697
+      ]
+    },
+    "warnings": []
+  }
+}

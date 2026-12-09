@@ -1,0 +1,16 @@
+{
+  "name": "classification_ep",
+  "version": "1.15.0",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": -9.06538022681864,
+      "p": [
+        0.87245,
+        0.10501
+      ]
+    },
+    "warnings": []
+  }
+}

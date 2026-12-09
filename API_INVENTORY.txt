@@ -48,6 +48,14 @@ class GPy.models.WarpedGP(X, Y, kernel=None, warping_function=None, warping_term
 [GPy.kern]
 class GPy.kern.Add(subkerns, name='sum')
   params: <not default-constructible>
+class GPy.kern.AperiodicMatern32(input_dim=1, variance=1.0, lengthscale=1.0, period=6.283185307179586, n_freq=10, lower=0.0, upper=12.566370614359172, active_dims=None, name='aperiodic_Matern32')
+  param variance: +ve
+  param lengthscale: +ve
+  param period: +ve
+class GPy.kern.AperiodicMatern52(input_dim=1, variance=1.0, lengthscale=1.0, period=6.283185307179586, n_freq=10, lower=0.0, upper=12.566370614359172, active_dims=None, name='aperiodic_Matern52')
+  param variance: +ve
+  param lengthscale: +ve
+  param period: +ve
 class GPy.kern.BasisFuncKernel(input_dim, variance=1.0, active_dims=None, ARD=False, name='basis func kernel', rng=None)
   param variance: +ve
 class GPy.kern.Bias(input_dim, variance=1.0, active_dims=None, name='bias')

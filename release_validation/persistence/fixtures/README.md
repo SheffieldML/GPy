@@ -22,16 +22,17 @@ for ver in 1.14.2 1.13.2; do
 done
 ```
 
-## Known pickle load breaks on current GPy
+## Pickle load compatibility
 
-Recorded in `KNOWN_PICKLE_BREAKS` in `test_load_saved.py` (xfail, not silent skip):
+Baseline pickles for `BayesianGPLVM`, `GPClassification`, and `SparseGPClassification`
+previously failed to **load** on current GPy when classes gained attributes or
+changed pickle state shape. Fixed via `__setstate__` shims on
+`PSICOMP_RBF`/`PSICOMP_Linear`, `EP`, and `EPDTC` (plus list-tolerant
+`VarDTC.__setstate__`). `EPDTC.__getstate__` now also persists EP fields so
+**new** pickles round-trip cleanly.
 
-| Baseline | Model | Note |
-|----------|-------|------|
-| 1.13.2 / 1.14.2 / 1.15.0 | `BayesianGPLVM` | `PSICOMP_RBF` lacks `chunk_size` |
-| 1.13.2 | `GPClassification` | pickle state is not a dictionary |
-| 1.13.2 | `SparseGPClassification` | `int()` / list mismatch |
-| 1.14.2 / 1.15.0 | `SparseGPClassification` | `EPDTC` lacks `always_reset` |
-
-These are useful findings for REQ-0002 / GPy2 migration notes. Prefer `to_dict` /
-`save_model` for long-lived interchange where pickle cannot load.
+`SparseGPClassification` fixtures from 1.13–1.15 still **load** but may not
+match golden predictions: those pickles only stored VarDTC `limit`, so EP
+sites are re-inferred on unpickle. Tracked in `KNOWN_PICKLE_PRED_DRIFT`
+(`test_load_saved.py`). Prefer `to_dict` / `save_model` for long-lived
+interchange across major boundaries (REQ-0002).

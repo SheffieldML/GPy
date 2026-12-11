@@ -2,7 +2,12 @@
 
 ## Unreleased (1.16.x)
 
-* mcmc (CIP-001B): soften the 1.16.0rc `require_priors` hard fail. HMC / Metropolis–Hastings default to `require_priors=None`, which emits a `FutureWarning` naming missing unfixed parameters and continues (1.15-compatible). Pass `require_priors=True` to raise now; `False` stays the silent escape hatch. GPy 1.20 will default to raising. Emukit-derived tests cover partial kern-only priors and the fixed-noise recipe.
+## v1.16.0 (2026-12-11)
+
+* mcmc (CIP-001B): soften the 1.16.0rc `require_priors` hard fail. HMC / Metropolis–Hastings default to `require_priors=None`, which emits a `FutureWarning` naming missing unfixed parameters and continues (1.15-compatible). Pass `require_priors=True` to raise now; `False` stays the silent escape hatch. GPy 1.20 will default to raising. Emukit-derived tests cover partial kern-only priors and the fixed-noise recipe (#1390)
+* plotting: `which_data_rows` / `which_data_ycols` accept ndarray index and mask selectors without a truth-value error on `which == "all"` (#1386, #1385)
+* packaging: remove unused optional `tables` extra (Dependabot alert #86 / CVE-2026-134019) (#1384)
+* release validation (CIP-001D): add `release_validation/` idiom corpus (vs 1.15.0 baselines), saved-model pickle/`to_dict` fixtures, downstream harness, and `release-validation.yml`; restore pickle load for legacy PSICOMP and EP/EPDTC states and align EP pickle defaults with 1.16 `max_iters=inf` (#1394)
 
 ## v1.16.0rc2 (2026-11-29)
 

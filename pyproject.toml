@@ -65,7 +65,7 @@ dev = [
     "matplotlib>=3.11.2",
     "pytest>=9.2.0",
     "pods>=0.1.19",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "pytest-cov>=7.1.0",
 ]
 # CIP-0016: JAX checks for the ops layer. Test-only; `import GPy` must not import JAX.

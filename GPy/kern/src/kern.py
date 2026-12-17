@@ -102,9 +102,9 @@ class Kern(Parameterized):
         input_dict = copy.deepcopy(input_dict)
         kernel_class = input_dict.pop("class")
         input_dict["name"] = str(input_dict["name"])
-        import GPy  # noqa: F401 — needed for eval of serialized class paths
+        from ...util.serialization import resolve_gpy_class
 
-        kernel_class = eval(kernel_class)
+        kernel_class = resolve_gpy_class(kernel_class, Kern)
         return kernel_class._build_from_input_dict(kernel_class, input_dict)
 
     @staticmethod

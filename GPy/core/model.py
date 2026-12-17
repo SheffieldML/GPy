@@ -256,10 +256,10 @@ class Model(Parameterized):
             )
         model_class = input_dict.pop("class")
         input_dict["name"] = str(input_dict["name"])
-        import GPy  # noqa: F401 — needed for eval of serialized class paths
+        from ..util.serialization import resolve_gpy_class
 
         ties = input_dict.pop("tied_parameters", None)
-        model_class = eval(model_class)
+        model_class = resolve_gpy_class(model_class, Model)
         model = model_class._build_from_input_dict(input_dict, data)
         for member, owner in (ties or {}).items():
             # Each tie is re-applied in saved order; the owner is never itself a member.

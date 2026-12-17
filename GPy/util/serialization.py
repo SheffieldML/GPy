@@ -20,19 +20,12 @@ def resolve_gpy_class(class_path, expected_base):
         or does not subclass ``expected_base``.
     """
     if not isinstance(class_path, str):
-        raise ValueError(
-            f"Serialized class must be a string, got {type(class_path).__name__}"
-        )
+        raise ValueError(f"Serialized class must be a string, got {type(class_path).__name__}")
     parts = class_path.split(".")
     if len(parts) < 2 or parts[0] != "GPy":
-        raise ValueError(
-            f"Serialized class must be a dotted name under GPy.*, got {class_path!r}"
-        )
+        raise ValueError(f"Serialized class must be a dotted name under GPy.*, got {class_path!r}")
     if not all(part.isidentifier() for part in parts):
-        raise ValueError(
-            f"Serialized class must be a dotted identifier path under GPy.*, "
-            f"got {class_path!r}"
-        )
+        raise ValueError(f"Serialized class must be a dotted identifier path under GPy.*, got {class_path!r}")
 
     import GPy
 
@@ -41,14 +34,10 @@ def resolve_gpy_class(class_path, expected_base):
         try:
             obj = getattr(obj, part)
         except AttributeError as exc:
-            raise ValueError(
-                f"Unknown serialized GPy class {class_path!r}"
-            ) from exc
+            raise ValueError(f"Unknown serialized GPy class {class_path!r}") from exc
 
     if not isinstance(obj, type):
-        raise ValueError(
-            f"Serialized class path {class_path!r} did not resolve to a class"
-        )
+        raise ValueError(f"Serialized class path {class_path!r} did not resolve to a class")
     if not issubclass(obj, expected_base):
         raise ValueError(
             f"Serialized class {class_path!r} is not a subclass of "

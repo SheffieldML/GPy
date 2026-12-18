@@ -1,7 +1,7 @@
 ---
 id: "0005"
 title: "Loading a saved model never executes attacker-controlled code"
-status: "In Progress"
+status: "Implemented"
 priority: "High"
 created: "2026-12-17"
 last_updated: "2026-12-17"
@@ -34,14 +34,14 @@ security reports.
 
 ## Acceptance Criteria
 
-- [ ] No `from_dict` / `load_model` path evaluates a class string from the file
-- [ ] Serialized class names that are valid dotted `GPy.*` identifiers still
+- [x] No `from_dict` / `load_model` path evaluates a class string from the file
+- [x] Serialized class names that are valid dotted `GPy.*` identifiers still
       load and round-trip
-- [ ] A crafted expression in `"class"` raises a clear error and does not run
+- [x] A crafted expression in `"class"` raises a clear error and does not run
       side effects
-- [ ] Nested kernel, likelihood, link, mapping, inference, normalizer, and
+- [x] Nested kernel, likelihood, link, mapping, inference, normalizer, and
       warping class fields use the same safe resolution
-- [ ] A public security policy explains how to report the next vulnerability
+- [x] A public security policy explains how to report the next vulnerability
 
 ## Notes
 

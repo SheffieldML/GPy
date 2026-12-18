@@ -74,9 +74,9 @@ class LatentFunctionInference:
 
         input_dict = copy.deepcopy(input_dict)
         inference_class = input_dict.pop("class")
-        import GPy
+        from ...util.serialization import resolve_gpy_class
 
-        inference_class = eval(inference_class)
+        inference_class = resolve_gpy_class(inference_class, LatentFunctionInference)
         return inference_class._build_from_input_dict(inference_class, input_dict)
 
     @staticmethod

@@ -3,7 +3,7 @@ author: Neil Lawrence
 created: "2026-12-17"
 id: "001E"
 last_updated: "2026-12-17"
-status: "In Progress"
+status: "Implemented"
 compressed: false
 related_requirements:
 - "0005"
@@ -30,7 +30,7 @@ title: "Safe resolution of serialized class names (replace eval in from_dict)"
 - [x] Proposed - Initial idea documented
 - [x] Accepted - Approved verbally (2026-12-17); proceed to patch and 1.16.1
 - [x] In Progress - Actively being implemented
-- [ ] Implemented - Work complete, awaiting verification
+- [x] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
@@ -156,7 +156,7 @@ tests / `SECURITY.md` as they apply). Version bump and changelog only on the
 - [x] Eight `from_dict` call sites updated
 - [x] Regression tests
 - [x] `SECURITY.md`
-- [ ] Cherry-pick / 1.16.1 release prep
+- [ ] Cherry-pick / 1.16.1 release prep (after merge to main)
 - [ ] Comment on #1397 with credit and fix reference
 
 ## References

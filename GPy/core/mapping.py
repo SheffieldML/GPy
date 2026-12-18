@@ -52,9 +52,9 @@ class Mapping(Parameterized):
         input_dict = copy.deepcopy(input_dict)
         mapping_class = input_dict.pop("class")
         input_dict["name"] = str(input_dict["name"])
-        import GPy  # noqa: F401 — needed for eval of serialized class paths
+        from ..util.serialization import resolve_gpy_class
 
-        mapping_class = eval(mapping_class)
+        mapping_class = resolve_gpy_class(mapping_class, Mapping)
         return mapping_class._build_from_input_dict(mapping_class, input_dict)
 
     @staticmethod

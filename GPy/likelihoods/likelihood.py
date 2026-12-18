@@ -85,9 +85,9 @@ class Likelihood(Parameterized):
         likelihood_class = input_dict.pop("class")
         input_dict["name"] = str(input_dict["name"])
         input_dict.pop("name")
-        import GPy  # noqa: F401 — needed for eval of serialized class paths
+        from ..util.serialization import resolve_gpy_class
 
-        likelihood_class = eval(likelihood_class)
+        likelihood_class = resolve_gpy_class(likelihood_class, Likelihood)
         return likelihood_class._build_from_input_dict(likelihood_class, input_dict)
 
     @staticmethod

@@ -2,8 +2,8 @@
 author: Neil Lawrence
 created: "2026-12-17"
 id: "001E"
-last_updated: "2026-12-17"
-status: "Implemented"
+last_updated: "2026-12-18"
+status: "Closed"
 compressed: false
 related_requirements:
 - "0005"
@@ -31,7 +31,7 @@ title: "Safe resolution of serialized class names (replace eval in from_dict)"
 - [x] Accepted - Approved verbally (2026-12-17); proceed to patch and 1.16.1
 - [x] In Progress - Actively being implemented
 - [x] Implemented - Work complete, awaiting verification
-- [ ] Closed - Verified and complete
+- [x] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
 
@@ -156,8 +156,9 @@ tests / `SECURITY.md` as they apply). Version bump and changelog only on the
 - [x] Eight `from_dict` call sites updated
 - [x] Regression tests
 - [x] `SECURITY.md`
-- [ ] Cherry-pick / 1.16.1 release prep (after merge to main)
-- [ ] Comment on #1397 with credit and fix reference
+- [x] Cherry-pick to `release/1.16` (#1400) and release GPy 1.16.1 (2026-12-18; published to PyPI, fix verified from the PyPI package)
+- [x] Comment on #1397 with credit and fix reference
+- [ ] Record the CVE ID in the release notes and `CHANGELOG.md` once assigned (reporter is requesting it)
 
 ## References
 

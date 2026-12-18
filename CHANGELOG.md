@@ -2,6 +2,11 @@
 
 ## Unreleased (1.16.x)
 
+## v1.16.1 (2026-12-18)
+
+* security (CIP-001E, #1397, CWE-95): `Model.load_model()` / `Model.from_dict()` and the nested kernel, likelihood, link function, mapping, inference method, normalizer and warping function `from_dict` methods no longer `eval()` the `"class"` field of a saved JSON model. Class names are now resolved by `GPy.util.serialization.resolve_gpy_class`, which accepts only dotted `GPy.*` identifier paths and requires a subclass of the expected base; anything else raises `ValueError`. Models written by `save_model()` / `to_dict()` load unchanged. Anyone who loaded an untrusted `model.json` / `model.zip` with 1.16.0 or earlier should treat that file as having been able to run code. Reported by Dilanka Kaushal Hewage (r3vpwnx)
+* add `SECURITY.md` with supported versions and a private reporting route
+
 ## v1.16.0 (2026-12-11)
 
 * mcmc (CIP-001B): soften the 1.16.0rc `require_priors` hard fail. HMC / Metropolis–Hastings default to `require_priors=None`, which emits a `FutureWarning` naming missing unfixed parameters and continues (1.15-compatible). Pass `require_priors=True` to raise now; `False` stays the silent escape hatch. GPy 1.20 will default to raising. Emukit-derived tests cover partial kern-only priors and the fixed-noise recipe (#1390)

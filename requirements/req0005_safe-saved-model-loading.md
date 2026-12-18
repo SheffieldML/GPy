@@ -1,10 +1,10 @@
 ---
 id: "0005"
 title: "Loading a saved model never executes attacker-controlled code"
-status: "Implemented"
+status: "Validated"
 priority: "High"
 created: "2026-12-17"
-last_updated: "2026-12-17"
+last_updated: "2026-12-18"
 related_tenets:
 - "community-driven-development"
 stakeholders:

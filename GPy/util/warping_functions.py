@@ -71,9 +71,9 @@ class WarpingFunction(Parameterized):
 
         input_dict = copy.deepcopy(input_dict)
         warping_class = input_dict.pop("class")
-        import GPy  # noqa: F401 — needed for eval of serialized class paths
+        from .serialization import resolve_gpy_class
 
-        warping_class = eval(warping_class)
+        warping_class = resolve_gpy_class(warping_class, WarpingFunction)
         return warping_class._build_from_input_dict(warping_class, input_dict)
 
     @staticmethod

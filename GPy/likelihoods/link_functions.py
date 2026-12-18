@@ -67,9 +67,9 @@ class GPTransformation:
 
         input_dict = copy.deepcopy(input_dict)
         link_class = input_dict.pop("class")
-        import GPy  # noqa: F401 — needed for eval of serialized class paths
+        from ..util.serialization import resolve_gpy_class
 
-        link_class = eval(link_class)
+        link_class = resolve_gpy_class(link_class, GPTransformation)
         return link_class._build_from_input_dict(link_class, input_dict)
 
     @staticmethod

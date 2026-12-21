@@ -1,10 +1,10 @@
 ---
 id: 2026-11-13_cip000D-deprecate-lfm1
 title: CIP-000D — deprecate orphaned LFM1 kernel and schedule removal
-status: Ready
+status: Completed
 priority: Medium
 created: '2026-11-13'
-last_updated: '2026-11-13'
+last_updated: '2026-12-21'
 category: infrastructure
 related_cips:
 - '000D'
@@ -68,3 +68,6 @@ scheduled for removal.
 
 Task created **Ready** after CIP-000D discussion: omit ≠ deprecate; `LFM1`
 needs a removal schedule, GPU psi does not.
+
+### 2026-12-21
+Completed under CIP-001F. `LFM1.__init__` calls `warn_deprecated("lfm1-kernel")` (`FutureWarning`, replacement `GPy.kern.EQ_ODE1`, removal in GPy2); registry entry, `DEPRECATIONS.md` row and a trigger in `test_deprecation_helper.py` added; docstring carries a `.. deprecated:: 1.20` note. `LFM1` is confirmed not re-exported from `GPy.kern`. The file stays and the `.coveragerc` omit stays until deletion in GPy2. Test: `GPy/testing/test_cip001F_bug_fixes.py`.

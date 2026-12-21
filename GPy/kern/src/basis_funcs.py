@@ -255,11 +255,11 @@ class LogisticBasisFuncKernel(BasisFuncKernel):
             dphi1_dl = (phi1**2) * (np.exp(-((X - self.centers) * self.slope)) * (X - self.centers))
             dphi2_dl = (phi2**2) * (np.exp(-((X2 - self.centers) * self.slope)) * (X2 - self.centers))
             if self.ARD_slope:
-                self.slope.gradient = self.variance * np.einsum("ij,iq,jq->q", dL_dK, phi1, dphi2_dl) + np.einsum(
-                    "ij,iq,jq->q", dL_dK, phi2, dphi1_dl
+                self.slope.gradient = self.variance * (
+                    np.einsum("ij,iq,jq->q", dL_dK, phi1, dphi2_dl) + np.einsum("ij,iq,jq->q", dL_dK, dphi1_dl, phi2)
                 )
             else:
                 self.slope.gradient = np.sum(
-                    self.variance * (dL_dK * phi1.dot(dphi2_dl.T)).sum() + (dL_dK * phi2.dot(dphi1_dl.T)).sum()
+                    self.variance * ((dL_dK * phi1.dot(dphi2_dl.T)).sum() + (dL_dK * dphi1_dl.dot(phi2.T)).sum())
                 )
         self.slope.gradient = np.where(np.isnan(self.slope.gradient), 0, self.slope.gradient)

@@ -7,7 +7,7 @@ created: "2026-11-13"
 last_updated: "2026-11-13"
 category: "features"
 related_cips: ["0010"]
-owner: ""
+owner: "Neil Lawrence"
 dependencies: []
 tags:
 - backlog

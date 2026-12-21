@@ -6,6 +6,8 @@ priority: Medium
 created: "2026-11-27"
 last_updated: "2026-11-27"
 category: features
+related_cips:
+- "0016"
 owner: Neil Lawrence
 dependencies:
 - 2026-11-27_exact-gaussian-jitter

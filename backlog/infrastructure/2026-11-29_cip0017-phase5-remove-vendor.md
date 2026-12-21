@@ -1,7 +1,7 @@
 ---
 id: 2026-11-29_cip0017-phase5-remove-vendor
 title: "CIP-0017 Phase 5b (GPy2): remove the vendored paramz and aliases"
-status: Deferred
+status: Proposed
 priority: Low
 created: "2026-11-29"
 last_updated: "2026-11-30"
@@ -59,3 +59,9 @@ Created Ready when CIP-0017 was accepted.
 
 Revised to Phase 5b and set Deferred. Removal waits for GPy2, and 5a adds the
 warnings on 1.20.
+
+### 2026-12-21
+
+Status changed from Deferred to Proposed: the backlog validator has no Deferred
+status. The task is still blocked (`blocked_by`) on the GPy2 release decision and
+is out of scope for 1.20 (CIP-001F).

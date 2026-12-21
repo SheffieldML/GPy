@@ -92,6 +92,15 @@ _ENTRIES = (
         "GPy2 uses functional parameter trees rather than mutable Parameterized subclasses (see CIP-0017).",
     ),
     Deprecation("obsar-class", "GPy.ObsAr", "1.20", "numpy.ndarray"),
+    Deprecation(
+        "paramz-module",
+        "Using the vendored paramz module (paramz.*)",
+        "1.20",
+        None,
+        "GPy 1.x ships a private copy of paramz and registers it under the name `paramz`; "
+        "GPy2 has no paramz. Import parameter classes and transformations from GPy, and use "
+        "GPy.load and Model.save_model for saved models (see CIP-0017).",
+    ),
     Deprecation("pickleable-pickle", "Pickleable.pickle", "1.20", "Model.save_model"),
     Deprecation("paramz-load", "GPy.core.parameterization.paramz_load", "1.20", "GPy.load"),
     Deprecation(

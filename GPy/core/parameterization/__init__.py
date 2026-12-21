@@ -32,6 +32,9 @@ from .observable_array import ObsAr
 # Remaining vendored paramz façade symbols (deprecated in 5a, removed in 5b).
 from paramz import Model as ParamzModel
 
+# CIP-001F: user access to the vendored paramz modules warns (every vendored module is loaded by now).
+_paramz_bootstrap.install_user_access_warnings()
+
 
 def paramz_load(file_or_path):
     """Deprecated compatibility wrapper for loading pickled models; use :func:`GPy.load`."""

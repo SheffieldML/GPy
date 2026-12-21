@@ -30,6 +30,7 @@ Rules:
 | `GPy.Parameterized` | 1.20 | - | not carried |
 | `Parameterized.save` | 1.20 | Model.save_model | replaced |
 | `GPy.core.parameterization.paramz_load` | 1.20 | GPy.load | replaced |
+| `Using the vendored paramz module (paramz.*)` | 1.20 | - | not carried |
 | `Pickleable.pickle` | 1.20 | Model.save_model | replaced |
 | `GP.predict_wishard_embedding` | 1.20 | GP.predict_wishart_embedding | replaced |
 | `GPy.kern.src.psi_comp.rbf_psi_gpucomp.PSICOMP_RBF_GPU` | 1.20 | - | not carried |

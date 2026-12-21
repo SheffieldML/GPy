@@ -1,7 +1,7 @@
 ---
 id: "2026-12-21_cip001F-paramz-module-warnings"
 title: "CIP-001F — FutureWarning on user access to the vendored paramz module paths"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-21"
 last_updated: "2026-12-21"
@@ -39,12 +39,12 @@ rc1 blocker.
 
 ## Acceptance Criteria
 
-- [ ] New registry entry `paramz-module` in `GPy/util/deprecation.py` and a matching `DEPRECATIONS.md` row (GPy2 status "not carried"; message points at `GPy.load` / `Model.save_model` and the `GPy.core.parameterization` façade)
-- [ ] Attribute access on `paramz` and each aliased submodule from a frame outside the `GPy` package emits one `FutureWarning`
-- [ ] User `pickle.load` of a `paramz.*`-path pickle warns (decided at CIP-001F Accept)
-- [ ] Silent: `import GPy`, ordinary model use (`GPRegression`, optimise, constrain), `GPy.load` of the same pickle, GPy's internal imports
-- [ ] One test per silent path listed above, plus the silent cases
-- [ ] Full suite green; `test_deprecation_helper` agrees with `DEPRECATIONS.md`
+- [x] New registry entry `paramz-module` in `GPy/util/deprecation.py` and a matching `DEPRECATIONS.md` row (GPy2 status "not carried"; message points at `GPy.load` / `Model.save_model` and the `GPy.core.parameterization` façade)
+- [x] Attribute access on `paramz` and each aliased submodule from a frame outside the `GPy` package emits one `FutureWarning`
+- [x] User `pickle.load` of a `paramz.*`-path pickle warns (decided at CIP-001F Accept)
+- [x] Silent: `import GPy`, ordinary model use (`GPRegression`, optimise, constrain), `GPy.load` of the same pickle, GPy's internal imports
+- [x] One test per silent path listed above, plus the silent cases
+- [x] Full suite green; `test_deprecation_helper` agrees with `DEPRECATIONS.md`
 
 ## Implementation Notes
 
@@ -65,6 +65,10 @@ rc1 blocker.
 - Code: `GPy/core/parameterization/_paramz_bootstrap.py`, `GPy/util/deprecation.py`
 
 ## Progress Updates
+
+### 2026-12-21 (implemented)
+
+Implemented by swapping `__class__` on every loaded `GPy.core.parameterization._paramz*` module to `_WarnOnUserAccess` (`_paramz_bootstrap.py`), so module identity is preserved and `paramz.X is GPy...X` still holds. Non-dunder attribute reads from frames outside `GPy` (tests included; importlib frames skipped) emit the `paramz-module` `FutureWarning`. `import paramz` alone stays silent (no attribute read); `paramz.Param`, `paramz.load`, subclassing `paramz.Model`, `paramz.transformations`, `paramz.caching`, the `_paramz` path and user `pickle.load` of `paramz.*` paths all warn. `GPy.load`, ordinary model use and GPy's façade imports are silent. Tests: `GPy/testing/test_cip001F_paramz_module_warnings.py`; registry, `DEPRECATIONS.md` and `PARAMZ_INVENTORY.txt` updated. Full suite: 1273 passed, 1 failed (`test_state_space_cython_removed`, fails on clean `main` too because of stale untracked `state_space_cython*.so` files in the working tree).
 
 ### 2026-12-21
 

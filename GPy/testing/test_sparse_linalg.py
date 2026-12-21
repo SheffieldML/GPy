@@ -108,18 +108,77 @@ def test_fitc_lq_matches_stable_ll():
 
 def test_sparse_linalg_property_aliases():
     inf = GPy.inference.latent_function_inference.VarDTC()
-    assert inf.sparse_linalg == "stable"
-    inf.sparse_linalg = "LQ"
     assert inf.sparse_linalg == "lq"
     inf.sparse_linalg = "chol"
     assert inf.sparse_linalg == "stable"
+    inf.sparse_linalg = "LQ"
+    assert inf.sparse_linalg == "lq"
 
     fitc = GPy.inference.latent_function_inference.FITC()
-    assert fitc.sparse_linalg == "stable"
-    fitc.sparse_linalg = "LQ"
     assert fitc.sparse_linalg == "lq"
     fitc.sparse_linalg = "chol"
     assert fitc.sparse_linalg == "stable"
+    fitc.sparse_linalg = "LQ"
+    assert fitc.sparse_linalg == "lq"
+
+
+def test_default_is_lq_everywhere_and_stable_stays_available():
+    """CIP-0013 step 3 / CIP-001F: 1.20 defaults to lq; stable is the escape hatch."""
+    import inspect
+
+    from GPy.inference.latent_function_inference import var_dtc_ops
+
+    lvi = GPy.inference.latent_function_inference
+    assert lvi.VarDTC().sparse_linalg == "lq"
+    assert lvi.FITC().sparse_linalg == "lq"
+    assert lvi.EPDTC().sparse_linalg == "lq"
+    for fn in (var_dtc_ops.condition, var_dtc_ops.condition_with_gradients):
+        assert inspect.signature(fn).parameters["sparse_linalg"].default == "lq"
+    assert lvi.VarDTC(sparse_linalg="stable").sparse_linalg == "stable"
+    assert lvi.FITC(sparse_linalg="stable").sparse_linalg == "stable"
+
+
+def _fitted_epdtc():
+    rng = np.random.default_rng(11)
+    X = rng.uniform(-2, 2, size=(30, 1))
+    Y = (X > 0).astype(float)
+    m = GPy.models.SparseGPClassification(X, Y, num_inducing=6)
+    assert isinstance(m.inference_method, GPy.inference.latent_function_inference.EPDTC)
+    m.log_likelihood()
+    return m.inference_method
+
+
+def test_dicts_without_sparse_linalg_load_as_stable():
+    """Models saved before sparse_linalg existed were computed with the stable path."""
+    lvi = GPy.inference.latent_function_inference
+    vardtc = lvi.VarDTC().to_dict()
+    del vardtc["sparse_linalg"]
+    assert lvi.LatentFunctionInference.from_dict(vardtc).sparse_linalg == "stable"
+
+    ep = _fitted_epdtc().to_dict()
+    del ep["sparse_linalg"]
+    assert lvi.LatentFunctionInference.from_dict(ep).sparse_linalg == "stable"
+
+
+@pytest.mark.parametrize("mode", ["stable", "lq"])
+def test_epdtc_dict_roundtrip_keeps_mode(mode):
+    lvi = GPy.inference.latent_function_inference
+    ep = _fitted_epdtc()
+    ep.sparse_linalg = mode
+    assert lvi.LatentFunctionInference.from_dict(ep.to_dict()).sparse_linalg == mode
+
+
+def test_default_lq_matches_stable_on_default_models():
+    rng = np.random.default_rng(7)
+    X = rng.uniform(-3, 3, size=(60, 1))
+    Y = np.sin(X) + 0.1 * rng.normal(size=(60, 1))
+    m = GPy.models.SparseGPRegression(X, Y, num_inducing=10)
+    assert m.inference_method.sparse_linalg == "lq"
+    ll, grad = m.log_likelihood(), m.gradient.copy()
+    m.inference_method.sparse_linalg = "stable"
+    m.parameters_changed()
+    assert m.log_likelihood() == pytest.approx(ll, rel=1e-9, abs=1e-8)
+    np.testing.assert_allclose(m.gradient, grad, rtol=1e-6, atol=1e-8)
 
 
 def test_vardtc_to_dict_and_pickle_roundtrip():

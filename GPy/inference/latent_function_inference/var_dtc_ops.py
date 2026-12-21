@@ -144,7 +144,7 @@ def _gradients(f, state, Kmn, Kdiag, Y, backend):
     return SparseGradients(dL_dKmm, dL_dKnm, dL_dKdiag, dL_dnoise, dL_dm)
 
 
-def condition(Kmm, Kmn, Kdiag, Y, noise_variance, sparse_linalg="stable", const_jitter=1e-8, backend=NUMPY):
+def condition(Kmm, Kmn, Kdiag, Y, noise_variance, sparse_linalg="lq", const_jitter=1e-8, backend=NUMPY):
     """Collapsed sparse log marginal likelihood and conditioned state.
 
     ``Kmm`` is the raw inducing covariance (this function adds ``const_jitter``
@@ -155,9 +155,7 @@ def condition(Kmm, Kmn, Kdiag, Y, noise_variance, sparse_linalg="stable", const_
     return _log_marginal(f, Kdiag, Y, backend), _state(f, backend)
 
 
-def condition_with_gradients(
-    Kmm, Kmn, Kdiag, Y, noise_variance, sparse_linalg="stable", const_jitter=1e-8, backend=NUMPY
-):
+def condition_with_gradients(Kmm, Kmn, Kdiag, Y, noise_variance, sparse_linalg="lq", const_jitter=1e-8, backend=NUMPY):
     """As ``condition``, plus the hand-written gradients (``VarDTC``'s grad_dict).
 
     Returns ``(log_marginal, SparseConditionedState, SparseGradients)``.

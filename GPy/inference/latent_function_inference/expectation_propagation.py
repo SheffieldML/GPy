@@ -785,6 +785,7 @@ class EPDTC(EPBase, VarDTC):
 
         input_dict = super(EPDTC, self)._save_to_input_dict()
         input_dict["class"] = "GPy.inference.latent_function_inference.expectation_propagation.EPDTC"
+        input_dict["sparse_linalg"] = self._sparse_linalg
         if self.ga_approx_old is not None:
             input_dict["ga_approx_old"] = self.ga_approx_old.to_dict()
         if self._ep_approximation is not None:
@@ -806,7 +807,10 @@ class EPDTC(EPBase, VarDTC):
             _ep_approximation.append(posteriorParamsDTC.from_dict(_ep_approximation_dict["post_params"]))
             _ep_approximation.append(gaussianApproximation.from_dict(_ep_approximation_dict["ga_approx"]))
             _ep_approximation.append(_ep_approximation_dict["log_Z_tilde"])
+        # Dicts written before this key existed used the stable path.
+        sparse_linalg = input_dict.pop("sparse_linalg", "stable")
         ee = EPDTC(**input_dict)
+        ee.sparse_linalg = sparse_linalg
         ee.ga_approx_old = ga_approx_old
         ee._ep_approximation = _ep_approximation
         return ee

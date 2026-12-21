@@ -961,7 +961,7 @@ wheels = [
 
 [[package]]
 name = "gpy"
-version = "1.15.0"
+version = "1.20.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "decorator" },

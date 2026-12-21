@@ -1,10 +1,10 @@
 ---
 id: "2026-12-04_drosophila-knirps-py3-slices"
 title: "drosophila_knirps uses Python 2 float division and pandas Series[:, None]"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-12-04"
-last_updated: "2026-12-04"
+last_updated: "2026-12-21"
 category: "bugs"
 related_cips: ["001F"]
 owner: "Neil Lawrence"
@@ -82,3 +82,6 @@ Prefer matching pods verbatim where practical so the two loaders do not drift ag
 ### 2026-12-04
 
 Task created after confirming GPy `main` still has `/` slice and `df[col][:, None]` in `drosophila_knirps`; notebook on SheffieldML/notebook `main` already uses pods for data load.
+
+### 2026-12-21
+Fixed under CIP-001F: columns are taken with `.to_numpy()[:, None]` and the protein half of the indicator is `inx[leng : leng * 2] = 1`, matching `pods.datasets.drosophila_knirps`. Regression test with a synthetic CSV (no network) in `GPy/testing/test_cip001F_bug_fixes.py`.

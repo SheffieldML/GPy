@@ -102,6 +102,19 @@ def _pickleable_pickle():
     m.pickle(io.BytesIO())
 
 
+def _lfm1_kernel():
+    from GPy.kern.src.lfm1 import LFM1
+
+    LFM1()
+
+
+def _paramz_module():
+    import importlib
+
+    # Attribute access on the vendored module from outside GPy (this test module).
+    return importlib.import_module("paramz").Param
+
+
 def _paramz_load():
     import io
     import pickle
@@ -200,6 +213,8 @@ TRIGGERS = {
     "obsar-class": _obsar_class,
     "pickleable-pickle": _pickleable_pickle,
     "paramz-load": _paramz_load,
+    "paramz-module": _paramz_module,
+    "lfm1-kernel": _lfm1_kernel,
     "parameterized-save-hdf5": _parameterized_save_hdf5,
     "mpi-comm": _mpi_comm,
     "use-gpu": _use_gpu,

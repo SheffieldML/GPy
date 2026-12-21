@@ -529,11 +529,11 @@ def drosophila_knirps(data_set="drosophila_protein"):
     filename = os.path.join(dir_path, "becker_et_al.csv")
     # in the csv file we have facts_kni and ext_kni. We treat facts_kni as protein and ext_kni as mRNA
     df = read_csv(filename, header=0)
-    t = df["t"][:, None]
-    x = df["x"][:, None]
+    t = df["t"].to_numpy()[:, None]
+    x = df["x"].to_numpy()[:, None]
 
-    g = df["expression1"][:, None]
-    p = df["expression2"][:, None]
+    g = df["expression1"].to_numpy()[:, None]
+    p = df["expression2"].to_numpy()[:, None]
 
     leng = x.shape[0]
 
@@ -541,7 +541,7 @@ def drosophila_knirps(data_set="drosophila_protein"):
     S = np.vstack([x, x])
     inx = np.zeros(leng * 2)[:, None]
 
-    inx[leng * 2 / 2 : leng * 2] = 1
+    inx[leng : leng * 2] = 1
     X = np.hstack([T, S, inx])
     Y = np.vstack([g, p])
     return data_details_return({"Y": Y, "X": X}, data_set)

@@ -74,4 +74,50 @@ def _alias_submodules(vendor: ModuleType) -> None:
                 sys.modules[key] = getattr(core, leaf)
 
 
+_VENDOR_PREFIX = "GPy.core.parameterization._paramz"
+
+
+class _WarnOnUserAccess(ModuleType):
+    """Module class that warns when code outside GPy reads a vendored paramz attribute.
+
+    The vendored copy is registered as ``sys.modules["paramz"]``, so a script
+    written against upstream paramz runs on it silently. Reading any
+    non-dunder attribute from a frame outside the ``GPy`` package (tests
+    included) emits the ``paramz-module`` ``FutureWarning`` (CIP-001F,
+    CIP-0017 Phase 5a). GPy's own modules, ``GPy.load`` and the import
+    machinery stay silent. Swapping ``__class__`` keeps module identity, so
+    ``paramz.X is GPy...X`` still holds.
+    """
+
+    def __getattribute__(self, name):
+        value = ModuleType.__getattribute__(self, name)
+        if name[:2] == "__" and name[-2:] == "__":
+            return value
+        depth = 1
+        frame = sys._getframe(1)
+        while True:
+            module_name = frame.f_globals.get("__name__", "")
+            if module_name.startswith("importlib") or module_name == "_frozen_importlib":
+                frame = frame.f_back
+                depth += 1
+                if frame is None:
+                    return value
+                continue
+            break
+        if module_name == "GPy" or (module_name.startswith("GPy.") and not module_name.startswith("GPy.testing")):
+            return value
+        from GPy.util.deprecation import warn_deprecated
+
+        warn_deprecated("paramz-module", stacklevel=depth + 1)
+        return value
+
+
+def install_user_access_warnings() -> None:
+    """Make every loaded vendored paramz module warn on user attribute access."""
+    for name, module in list(sys.modules.items()):
+        is_vendored = name == _VENDOR_PREFIX or name.startswith(_VENDOR_PREFIX + ".")
+        if is_vendored and type(module) is ModuleType:
+            module.__class__ = _WarnOnUserAccess
+
+
 install_paramz_aliases()

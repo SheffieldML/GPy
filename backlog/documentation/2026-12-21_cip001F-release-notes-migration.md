@@ -1,0 +1,45 @@
+---
+id: "2026-12-21_cip001F-release-notes-migration"
+title: "CIP-001F — 1.20.0 release notes and 1.16 to 1.20 migration guide"
+status: "Ready"
+priority: "High"
+created: "2026-12-21"
+last_updated: "2026-12-21"
+category: "documentation"
+related_cips: ["001F", "0010"]
+owner: "Neil Lawrence"
+dependencies: ["2026-12-21_cip001F-release-validation-run"]
+tags:
+- backlog
+- documentation
+- release-1.20
+---
+
+# Task: 1.20.0 release notes and migration guide
+
+> **Note**: Backlog tasks are DOING the work defined in CIPs (HOW).
+> Use `related_cips` to link to CIPs. Don't link directly to requirements (bottom-up pattern).
+
+## Description
+
+The `Unreleased` CHANGELOG section is long and organised by CIP phase. Users
+need a short account of what changes for them, and `docs/migration/` is a
+skeleton.
+
+## Acceptance Criteria
+
+- [ ] CHANGELOG 1.20.0 heading with three user-facing sections above the CIP entries: behaviour changes, deprecations (link `DEPRECATIONS.md`), new features
+- [ ] Behaviour changes include at least: LQ default and `stable` escape hatch; Cython removed; MCMC requires priors by default; bare `unconstrain*` refreshes `optimizer_array`; `optimize(messages=True)` no longer one row behind; `NegativeExponent` and `set_prior` fixes; paramz module warnings
+- [ ] Every intended difference found by the release validation run appears in the notes
+- [ ] `docs/migration/README.md`, `saved-models.md`, `custom-kernels.md` filled in for 1.16 to 1.20, including the MCMC priors recipe
+- [ ] Ready by rc1 (2027-01-25)
+
+## Related
+
+- CIP: 001F, 0010
+
+## Progress Updates
+
+### 2026-12-21
+
+Task created from CIP-001F with Ready status.

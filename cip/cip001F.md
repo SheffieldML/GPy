@@ -3,7 +3,7 @@ author: Neil Lawrence
 created: "2026-12-21"
 id: "001F"
 last_updated: "2026-12-21"
-status: "Proposed"
+status: "Accepted"
 compressed: false
 related_requirements:
 - "0001"
@@ -42,7 +42,7 @@ title: "GPy 1.20 release plan: scope, gates and schedule"
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
+- [x] Accepted - Approved, ready to start work (2026-12-21; February schedule, warn during unpickling)
 - [ ] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
@@ -80,21 +80,25 @@ finishes last.
 
 | Milestone | Date | Meaning |
 |-----------|------|---------|
-| Plan accepted | 2027-01-04 | Scope and dates below fixed |
-| Feature freeze / 1.20.0rc1 | **2027-03-01** | Every in-scope item is merged or moved to 1.20.x; tag `v1.20.0rc1` from `main` |
-| rc2 (if needed) | 2027-03-15 | Fixes from the downstream soak only |
-| 1.20.0 final | **2027-03-22** | Tag `v1.20.0` from `main` |
+| Plan accepted | 2026-12-21 | Scope and dates below fixed |
+| Scope checkpoint | 2027-01-11 | Each in-scope feature CIP is either on track for rc1 or moved to 1.20.x |
+| Feature freeze / 1.20.0rc1 | **2027-01-25** | Every in-scope item is merged or moved to 1.20.x; tag `v1.20.0rc1` from `main` |
+| rc2 (if needed) | 2027-02-08 | Fixes from the downstream soak only |
+| 1.20.0 final | **2027-02-15** | Tag `v1.20.0` from `main` |
 
-The cadence (1.14.0 on 2026-08-05, 1.15.0 on 2026-10-24, 1.16.0 on 2026-12-11)
-would suggest mid-February. That holds only for the release work alone (LQ
-default, validation, release notes). With CIP-0018, CIP-0019 and CIP-001A
-in scope, feature work sets the date. Hence rc1 is on 1 March, with three
-weeks of soak, longer than 1.16's twelve days.
+The dates follow the release cadence (1.14.0 on 2026-08-05, 1.15.0 on
+2026-10-24, 1.16.0 on 2026-12-11). The release work sets the date: the LQ
+default, validation, deprecation coverage and release notes. The feature
+CIPs are in scope for the 1.20 series and ship in 1.20.0 if they are merged
+by the freeze. The soak is three weeks, longer than 1.16's twelve days,
+because 1.20 changes more defaults.
 
 **Freeze rule.** An in-scope item that is not merged by rc1 ships in a later
-1.20.x or 1.21 release rather than moving the date. Additive features can
-land after 1.20.0. Default changes cannot, because they must arrive with the
-1.20 behaviour-change notes.
+1.20.x release rather than moving the date. Additive features can land after
+1.20.0. Default changes cannot, because they must arrive with the 1.20
+behaviour-change notes. So the LQ default, the paramz warnings and the
+`LFM1` deprecation are rc1 blockers, while CIP-0018, CIP-0019, CIP-001A
+and the CIP-0001 follow-ups are not.
 
 ### Release mechanics (CIP-0008, CIP-0013)
 
@@ -182,11 +186,13 @@ Proposed fix, as CIP-0017 Phase 5a follow-up:
   warning. They need no separate rows.
 - Tests: one per silent row above, and a check that ordinary model use,
   `GPy.load` and loading a pickled 1.15 model raise no `FutureWarning`.
-- Open question: should `pickle.load` called by the user on an old pickle
-  that references `paramz.*` paths warn? The pickle machinery resolves
-  classes from C, so the caller is the user's frame. Proposal: no warning
-  during unpickling (filter on `find_class`), because loading old models is
-  supported (REQ-0002).
+- **Decided at Accept (2026-12-21): unpickling warns.** When the user calls
+  `pickle.load` on an old pickle that references `paramz.*` class paths, the
+  pickle machinery resolves the classes from C, so the accessing frame is the
+  user's, and the module warning fires. That is the intended behaviour: those
+  paths do not resolve in GPy2. The warning names `GPy.load` and
+  `Model.save_model` as the way forward. `GPy.load` itself stays silent and
+  must still load the pickle (REQ-0002); the test covers both.
 
 Also in this workstream:
 
@@ -200,6 +206,9 @@ Also in this workstream:
 
 ### In-scope features
 
+These are in scope for the 1.20 series. Each ships in 1.20.0 if it is merged
+by the freeze; the scope column is the target for that.
+
 | CIP | 1.20.0 scope | Remaining work |
 |-----|--------------|----------------|
 | CIP-0001 LFM kernel | Close as delivered by `EQ_ODE1` (LFM1/SIM) and `EQ_ODE2` (LFM2/DISIM) | MATLAB GPmat comparison for SIM/DISIM (backlog in progress); per-output delay for `EQ_ODE1` (backlog `2026-11-29_eq-ode1-delay-parameter`); docs naming them LFM kernels; `LFM1` deprecation above |
@@ -212,8 +221,8 @@ Also in this workstream:
 | CIP-001B | Close | 1.16.0 shipped with the warning; `main` keeps the hard fail |
 
 The two biggest scheduling risks are CIP-001A Phase 4 and the CIP-0019 open
-questions. If either is not on track by 2027-02-15, we decide then whether it
-moves to 1.20.x.
+questions. At the 2027-01-11 checkpoint, anything not on track moves to
+1.20.x.
 
 ### Open bugs
 
@@ -237,20 +246,19 @@ Both are fixed on `main` and backported to `release/1.16`.
 
 ## Implementation Plan
 
-1. **Accept (by 2027-01-04):** confirm the dates, the freeze rule and the
-   1.20.0 scope column; decide the unpickling question.
-2. **Backlog tasks:** one task per bullet in release mechanics, performance,
-   validation, deprecation coverage, bugs and documentation, plus one tracking
-   task per in-scope CIP that links its existing backlog.
-3. **January:** version bump; paramz module warnings and `LFM1` deprecation;
-   two bugs; saved-model fixtures; Linux soak; CIP-0018 Phase 1, CIP-0019
-   steps 1 and 2, CIP-001A Phase 1.
-4. **February:** LQ default after the CIP-0011 gate; downstream first live
-   run; remaining feature work; 2027-02-15 scope checkpoint.
-5. **2027-03-01:** freeze, release notes and migration docs, tag rc1, run
-   CIP-001D on rc1, announce on Discussions for downstream testing.
-6. **2027-03-22:** final release, close this CIP, open the 1.20.x maintenance
-   policy.
+1. **Accepted (2026-12-21):** February schedule; unpickling warns.
+2. **Backlog tasks:** one task per workstream (release mechanics, LQ default,
+   performance, validation, deprecation coverage, bugs, documentation, CIP
+   closeout), plus a tracking task for the CIP-0001 LFM follow-ups. The
+   feature CIPs keep their own backlogs.
+3. **By 2027-01-11:** version bump; paramz module warnings and `LFM1`
+   deprecation; two bugs; saved-model fixtures; Linux soak; scope checkpoint.
+4. **By 2027-01-25:** LQ default after the CIP-0011 gate; downstream first
+   live run; release notes and migration docs; freeze; tag rc1; run CIP-001D
+   on rc1; announce on Discussions for downstream testing.
+5. **2027-02-08:** rc2 if the soak finds problems.
+6. **2027-02-15:** final release, close this CIP, open the 1.20.x
+   maintenance policy.
 
 ## Backward Compatibility
 
@@ -279,8 +287,8 @@ behaviour stay on 1.16.x, which keeps receiving bug fixes from
 
 ## Implementation Status
 
-- [ ] Plan accepted; dates and scope fixed
-- [ ] Backlog tasks created
+- [x] Plan accepted; dates and scope fixed (2026-12-21)
+- [x] Backlog tasks created (2026-12-21)
 - [ ] Version bumped on `main`
 - [ ] Paramz module-path warnings and `LFM1` deprecation
 - [ ] Open bugs fixed and backported

@@ -1,0 +1,301 @@
+---
+author: Neil Lawrence
+created: "2026-12-21"
+id: "001F"
+last_updated: "2026-12-21"
+status: "Proposed"
+compressed: false
+related_requirements:
+- "0001"
+- "0002"
+- "0003"
+- "0004"
+- "0005"
+related_cips:
+- "0001"
+- "0008"
+- "000B"
+- "000D"
+- "000E"
+- "0010"
+- "0013"
+- "0016"
+- "0017"
+- "0018"
+- "0019"
+- "001A"
+- "001B"
+- "001C"
+- "001D"
+tags:
+- cip
+- release
+- release-1.20
+title: "GPy 1.20 release plan: scope, gates and schedule"
+---
+
+# CIP-001F: GPy 1.20 release plan: scope, gates and schedule
+
+> **Note**: CIPs describe HOW to achieve requirements (WHAT).
+> Use `related_requirements` to link to the requirements this CIP implements.
+
+## Status
+
+- [x] Proposed - Initial idea documented
+- [ ] Accepted - Approved, ready to start work
+- [ ] In Progress - Actively being implemented
+- [ ] Implemented - Work complete, awaiting verification
+- [ ] Closed - Verified and complete
+- [ ] Rejected - Will not be implemented
+- [ ] Deferred - Postponed
+
+## Summary
+
+This CIP coordinates the first release of the `main` line, GPy **1.20.0**. It
+does not redesign anything: each piece of work stays in its own CIP. Here we
+fix the scope, the gates each piece must pass, the freeze rule and the dates.
+
+The version is **1.20**, not 1.2: `1.2.0` sorts below 1.15 on PyPI (CIP-0013).
+1.20 is still GPy 1. It is the GPy2-compatible line on which the CIP-0010
+deprecations first become visible, so it removes nothing that is only
+deprecated (REQ-0003). Removing the vendored paramz (CIP-0017 Phase 5b) belongs
+to GPy2 and is out of scope.
+
+## Motivation
+
+`main` has diverged from `release/1.16` through CIP-0010, CIP-0016, CIP-0017
+and CIP-000E. Users meet that divergence the day 1.20 appears on PyPI. The
+1.16 release candidates showed the cost of finding a default-behaviour break
+downstream: Emukit failed on 1.16.0rc2 (CIP-001B). 1.20 changes more defaults
+than 1.16 did, so it needs explicit gates, a downstream soak and release notes
+that list every intended behaviour change.
+
+The planned work for the release is spread across about fifteen CIPs and the
+backlog. Without one plan, the release date is set by whichever of them
+finishes last.
+
+## Detailed Description
+
+### Schedule
+
+| Milestone | Date | Meaning |
+|-----------|------|---------|
+| Plan accepted | 2027-01-04 | Scope and dates below fixed |
+| Feature freeze / 1.20.0rc1 | **2027-03-01** | Every in-scope item is merged or moved to 1.20.x; tag `v1.20.0rc1` from `main` |
+| rc2 (if needed) | 2027-03-15 | Fixes from the downstream soak only |
+| 1.20.0 final | **2027-03-22** | Tag `v1.20.0` from `main` |
+
+The cadence (1.14.0 on 2026-08-05, 1.15.0 on 2026-10-24, 1.16.0 on 2026-12-11)
+would suggest mid-February. That holds only for the release work alone (LQ
+default, validation, release notes). With CIP-0018, CIP-0019 and CIP-001A
+in scope, feature work sets the date. Hence rc1 is on 1 March, with three
+weeks of soak, longer than 1.16's twelve days.
+
+**Freeze rule.** An in-scope item that is not merged by rc1 ships in a later
+1.20.x or 1.21 release rather than moving the date. Additive features can
+land after 1.20.0. Default changes cannot, because they must arrive with the
+1.20 behaviour-change notes.
+
+### Release mechanics (CIP-0008, CIP-0013)
+
+- Bump `pyproject.toml` and `GPy/__version__.py` on `main`. Both still read
+  `1.15.0`, behind even `release/1.16` (1.16.1). Use `1.20.0.dev0` now and
+  `1.20.0rc1` at the freeze.
+- Tag from `main`, following the CIP-0013 branch table. Cut `release/1.20` at
+  rc1 only if `main` needs to take post-freeze GPy2 work.
+- Check the PyPI trusted publisher names the `release` environment. It is
+  unticked in CIP-0008, although 1.16.0 and 1.16.1 published. Reconcile
+  CIP-0008's status, which `cip/README.md` lists as Closed but the CIP file
+  lists as In Progress.
+
+### Default changes shipped in 1.20
+
+1. **LQ default for sparse inference (CIP-0013 step 3).** `VarDTC`, `FITC`,
+   `var_dtc_ops.condition` and the EP sparse path default to
+   `sparse_linalg="stable"` on `main`. The change goes to `"lq"` only after the
+   CIP-0011 cells show no regression against `stable`. `stable` stays as the
+   documented escape hatch. CIP-0013 and REQ-0004 close with this change.
+2. **Already on `main`, to be confirmed and listed:** Cython removed
+   (CIP-000E Phase 2); MCMC `require_priors=True` by default (CIP-001B); bare
+   `unconstrain*` refreshes `optimizer_array`; `optimize(messages=True)` no
+   longer lags one evaluation; `NegativeExponent` gradient and `set_prior`
+   transform fixes (CIP-0017 Phase 3); model-level parameter ties
+   (CIP-0017 Phase 4e); the `FutureWarning`s in `DEPRECATIONS.md`.
+
+### Performance gate (CIP-000E)
+
+With Cython gone, the NumPy/BLAS primitives are the only implementation.
+They have been benchmarked on macOS with Apple Accelerate only. Before rc1:
+
+- Run the Cholesky Murray soak on Linux with OpenBLAS and MKL, multicore
+  (backlog `2026-11-16_cip000E-cholesky-murray-soak`), and the other Phase 1
+  hotspots, against 1.16.1 with Cython.
+- Gate: no hotspot slower than 1.16.1 by more than the CIP-000E tolerance on
+  either platform, or a recorded exception in CIP-000E.
+- Update the CIP-0008, CIP-000A and CIP-000C cross-references to the
+  pure-Python build (open item in CIP-000E).
+
+### Release validation (CIP-001D)
+
+- Generate saved-model fixtures for 1.13.2, 1.14.2, 1.15.0 and 1.16.1. Load
+  them on `main` with `GPy.load` and `pickle` (REQ-0002, REQ-0005).
+- First live run of the downstream runner (`packages.toml`), Emukit first.
+- Run the idiom corpus 1.16.1 against `main`. Every difference is either an
+  intended 1.20 change, recorded in the release notes, or a bug that blocks
+  rc1.
+- Repeat on rc1 and rc2. A downstream break that is not an intended change
+  blocks the final release.
+
+### Deprecation coverage, including the vendored paramz
+
+REQ-0003 needs every name that does not carry into GPy2 to warn visibly in
+1.20. A check on 2026-12-21 (`.venv`, `main` at `b05457bb`) shows that
+CIP-0017 Phase 5a covers constructing and pickling objects, but not the
+module paths themselves:
+
+| User code | Warns today |
+|-----------|-------------|
+| `GPy.Param(...)`, `GPy.Parameterized` subclass, `GPy.ObsAr(...)` | yes |
+| `paramz.Param(...)`, `paramz.Parameterized()`, `paramz.ObsAr(...)` | yes (same classes) |
+| `m.pickle(f)`, `GPy.core.parameterization.paramz_load(f)` | yes |
+| ordinary model use (`GPRegression`, optimise, constrain) | no (intended) |
+| `GPy.load(f)` | no (intended) |
+| `import paramz`, `import paramz.transformations`, `paramz.caching.Cache_this` | **no** |
+| `paramz.load(f)` | **no** |
+| subclassing `paramz.Model` directly | **no** |
+| `import GPy.core.parameterization._paramz` | **no** |
+| `GPy.Param` / `GPy.ObsAr` attribute access without constructing | no (acceptable) |
+
+The silent rows matter because `_paramz_bootstrap.install_paramz_aliases`
+puts the vendor on `sys.modules["paramz"]`. A script written against upstream
+paramz runs on GPy's copy without any sign that the name disappears in GPy2.
+
+Proposed fix, as CIP-0017 Phase 5a follow-up:
+
+- Register `paramz` and its aliased submodules as module objects whose
+  attribute access emits one `FutureWarning` ("paramz is vendored inside GPy
+  1.x and is not carried into GPy2"). Registry key: `paramz-module`.
+- The warning applies only when the accessing frame is outside the `GPy`
+  package. That keeps GPy's internal use and `GPy.load` silent, the same rule
+  Phase 5a uses.
+- `paramz.Model` subclassing and `paramz.load` are covered by the same module
+  warning. They need no separate rows.
+- Tests: one per silent row above, and a check that ordinary model use,
+  `GPy.load` and loading a pickled 1.15 model raise no `FutureWarning`.
+- Open question: should `pickle.load` called by the user on an old pickle
+  that references `paramz.*` paths warn? The pickle machinery resolves
+  classes from C, so the caller is the user's frame. Proposal: no warning
+  during unpickling (filter on `find_class`), because loading old models is
+  supported (REQ-0002).
+
+Also in this workstream:
+
+- **`LFM1`** (backlog `2026-11-13_cip000D-deprecate-lfm1`):
+  `GPy/kern/src/lfm1.py` still exists, although backlog
+  `2025-08-15_implement-lfm-kernel-core` records it as removed. Add a
+  `FutureWarning` through `GPy.util.deprecation` pointing at `EQ_ODE1`, and
+  remove the file in GPy2.
+- **Audit**: every `DEPRECATIONS.md` row has a test that it fires once and
+  that nothing deprecated was removed in 1.20.
+
+### In-scope features
+
+| CIP | 1.20.0 scope | Remaining work |
+|-----|--------------|----------------|
+| CIP-0001 LFM kernel | Close as delivered by `EQ_ODE1` (LFM1/SIM) and `EQ_ODE2` (LFM2/DISIM) | MATLAB GPmat comparison for SIM/DISIM (backlog in progress); per-output delay for `EQ_ODE1` (backlog `2026-11-29_eq-ode1-delay-parameter`); docs naming them LFM kernels; `LFM1` deprecation above |
+| CIP-0018 kernel input and diagonal gradients | Phases 1 and 2 | Phases 3 (second-order) and 4 (specialised) if ready by freeze |
+| CIP-0019 block Laplace and softmax | Steps 1 to 6 | Decide its seven open questions at Accept; remove `LaplaceBlock` (backlog `2026-11-30_remove-laplace-block`) |
+| CIP-001A state-space | Phases 1 to 3 | Phase 4 (pytree, JAX/PyTorch autodiff, parallel scan) is the largest item; only the parts merged by freeze ship in 1.20.0 |
+| CIP-001C aperiodic Matérn | Close | Notebook item after an editable install |
+| CIP-000B latent explorer (vidden) | Close | Port stick/oil/faces demos; Plotly skeleton view and drop VPython; stop GPy examples importing `visualize`; example docs |
+| CIP-0016 / CIP-0017 / CIP-0010 / CIP-001E | Verify and close | CIP-0017 Phase 5b stays open for GPy2 |
+| CIP-001B | Close | 1.16.0 shipped with the warning; `main` keeps the hard fail |
+
+The two biggest scheduling risks are CIP-001A Phase 4 and the CIP-0019 open
+questions. If either is not on track by 2027-02-15, we decide then whether it
+moves to 1.20.x.
+
+### Open bugs
+
+- `2026-12-04_drosophila-knirps-py3-slices` (High): Python 2 division and
+  pandas `Series[:, None]` in the dataset loader.
+- `2026-11-30_logistic-basis-func-cross-grad-bugs` (Medium): swapped operands
+  and a missing variance factor in `update_gradients_full` for `X2 is not None`.
+
+Both are fixed on `main` and backported to `release/1.16`.
+
+### Documentation
+
+- Turn the `Unreleased` CHANGELOG section into 1.20.0 notes, with three
+  sections: behaviour changes, deprecations (link to `DEPRECATIONS.md`) and
+  new features. Keep the CIP-phase entries below them.
+- Fill in `docs/migration/` (`README.md`, `saved-models.md`,
+  `custom-kernels.md`) for 1.16 to 1.20, including the `stable` escape hatch
+  and the MCMC priors recipe.
+- Compress the closed CIPs that `whats-next` lists, and refresh the
+  `cip/README.md` status table, which is out of date.
+
+## Implementation Plan
+
+1. **Accept (by 2027-01-04):** confirm the dates, the freeze rule and the
+   1.20.0 scope column; decide the unpickling question.
+2. **Backlog tasks:** one task per bullet in release mechanics, performance,
+   validation, deprecation coverage, bugs and documentation, plus one tracking
+   task per in-scope CIP that links its existing backlog.
+3. **January:** version bump; paramz module warnings and `LFM1` deprecation;
+   two bugs; saved-model fixtures; Linux soak; CIP-0018 Phase 1, CIP-0019
+   steps 1 and 2, CIP-001A Phase 1.
+4. **February:** LQ default after the CIP-0011 gate; downstream first live
+   run; remaining feature work; 2027-02-15 scope checkpoint.
+5. **2027-03-01:** freeze, release notes and migration docs, tag rc1, run
+   CIP-001D on rc1, announce on Discussions for downstream testing.
+6. **2027-03-22:** final release, close this CIP, open the 1.20.x maintenance
+   policy.
+
+## Backward Compatibility
+
+The default changes are listed above and are the point of 1.20. Everything
+that 1.20 deprecates still works and warns. Users who must keep 1.16
+behaviour stay on 1.16.x, which keeps receiving bug fixes from
+`release/1.16`. Saved models from 1.13.2 onward must load (REQ-0002).
+
+## Testing Strategy
+
+- Full unit suite on the CI matrix and the optional JAX job.
+- CIP-0011 numerical stability cells for the `stable` and `lq` modes.
+- CIP-001D: idioms, saved-model fixtures and downstream runner on `main`,
+  rc1 and rc2.
+- CIP-000E benchmark harness on macOS (Accelerate) and Linux (OpenBLAS, MKL).
+- Deprecation tests: one per `DEPRECATIONS.md` row and one per silent paramz
+  path above.
+
+## Related Requirements
+
+- REQ-0001: GPy1 scripts run under the successor (idiom corpus).
+- REQ-0002: saved GPy1 models load (fixtures).
+- REQ-0003: deprecations visible before the successor (warning coverage).
+- REQ-0004: sparse linalg modes (LQ default).
+- REQ-0005: safe saved-model loading.
+
+## Implementation Status
+
+- [ ] Plan accepted; dates and scope fixed
+- [ ] Backlog tasks created
+- [ ] Version bumped on `main`
+- [ ] Paramz module-path warnings and `LFM1` deprecation
+- [ ] Open bugs fixed and backported
+- [ ] Linux performance soak passed
+- [ ] LQ default after CIP-0011 gate
+- [ ] Saved-model fixtures and downstream live run
+- [ ] In-scope CIPs merged or moved at freeze
+- [ ] Release notes and migration docs
+- [ ] rc1 tagged and validated
+- [ ] 1.20.0 released
+
+## References
+
+- CIP-0013 branch and release table (`cip/cip0013.md`, "Default cutover, release ladder, and branches")
+- CIP-0010 deprecation contract; `DEPRECATIONS.md`; `GPy/util/deprecation.py`
+- CIP-0017 Phase 5a/5b; `GPy/core/parameterization/_paramz_bootstrap.py`
+- CIP-001D `release_validation/`
+- CIP-001B Emukit evidence on 1.16.0rc2

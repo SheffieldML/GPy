@@ -21,10 +21,10 @@ index        _remove_from_index_operations   no         0         3         0   
 notification _trigger_params_changed      no         0         4         1         7      12
 notification add_observer                 no         0         8         0         2      10
 notification notify_observers             no         0        18         0         0      18
-notification parameters_changed           no         0         4        62        14      80
+notification parameters_changed           no         0         4        62        15      81
 notification remove_observer              no         0         5         0         0       5
 vendor       paramz                      yes         0         1         2        18      21
-total                                               14       176       424       135     749
+total                                               14       176       424       136     750
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
@@ -267,9 +267,9 @@ GPy/inference/latent_function_inference/inferenceX.py:154  parameters_changed  (
 GPy/inference/latent_function_inference/var_dtc.py:46  Cacher  (class, import)
 GPy/inference/latent_function_inference/var_dtc.py:51  Cacher  (class, name)
 GPy/inference/latent_function_inference/var_dtc.py:52  Cacher  (class, name)
-GPy/inference/latent_function_inference/var_dtc.py:104  Cacher  (class, import)
-GPy/inference/latent_function_inference/var_dtc.py:106  Cacher  (class, name)
-GPy/inference/latent_function_inference/var_dtc.py:107  Cacher  (class, name)
+GPy/inference/latent_function_inference/var_dtc.py:106  Cacher  (class, import)
+GPy/inference/latent_function_inference/var_dtc.py:108  Cacher  (class, name)
+GPy/inference/latent_function_inference/var_dtc.py:109  Cacher  (class, name)
 GPy/inference/latent_function_inference/var_dtc_parallel.py:38  Cacher  (class, import)
 GPy/inference/latent_function_inference/var_dtc_parallel.py:40  Cacher  (class, name)
 GPy/inference/latent_function_inference/var_dtc_parallel.py:41  Cacher  (class, name)
@@ -654,7 +654,7 @@ scripts/optimiser_call_bench.py:62  paramz  (vendor, definition)
 scripts/optimiser_call_bench.py:77  paramz  (vendor, name)
 scripts/repro_param_array_save_load.py:99  _trigger_params_changed  (notification, attribute)
 
-[test] 135 uses
+[test] 136 uses
 GPy/testing/test_cip0017_held_tree.py:107  Param  (class, attribute)
 GPy/testing/test_cip0017_messages.py:60  parameters_changed  (notification, definition)
 GPy/testing/test_cip0017_messages.py:62  parameters_changed  (notification, attribute)
@@ -749,6 +749,7 @@ GPy/testing/test_prior.py:378  Param  (class, attribute)
 GPy/testing/test_prior.py:382  Param  (class, attribute)
 GPy/testing/test_rv_transformation.py:19  Param  (class, attribute)
 GPy/testing/test_sparse_kuu_jitter.py:15  parameters_changed  (notification, attribute)
+GPy/testing/test_sparse_linalg.py:179  parameters_changed  (notification, attribute)
 GPy/testing/test_stage3_caching_obsar.py:16  ObsAr  (class, import)
 GPy/testing/test_stage3_caching_obsar.py:16  Param  (class, import)
 GPy/testing/test_stage3_caching_obsar.py:17  Cache_this  (class, import)

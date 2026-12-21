@@ -25,8 +25,8 @@ class VarDTC(LatentFunctionInference):
     For efficiency, we sometimes work with the cholesky of Y*Y.T. To save repeatedly recomputing this, we cache it.
 
     :param sparse_linalg: Inducing-side factor of ``I+A`` (CIP-0013). One of
-        ``'stable'`` (default until LQ cutover; whitened Gram+chol), ``'lq'``
-        (Seeger LQ of ``[I, F]``), or ``'legacy'`` (not yet implemented).
+        ``'lq'`` (default since 1.20; Seeger LQ of ``[I, F]``), ``'stable'``
+        (whitened Gram+chol; the 1.16 behaviour, kept as an escape hatch), or ``'legacy'`` (not yet implemented).
         Orthogonal to the choice of inference class.
     :param float const_jitter: constant added to the diagonal of ``Kuu`` (the covariance of the
         inducing values) before it is factorised. The default is 1e-8. The sparse
@@ -42,7 +42,7 @@ class VarDTC(LatentFunctionInference):
     #: Set False (class or instance) to force the legacy path, e.g. for regression tests.
     use_pure_ops = True
 
-    def __init__(self, limit=1, sparse_linalg="stable", const_jitter=DEFAULT_CONST_JITTER):
+    def __init__(self, limit=1, sparse_linalg="lq", const_jitter=DEFAULT_CONST_JITTER):
         from GPy.core.parameterization.caching import Cacher
 
         self.limit = limit
@@ -74,6 +74,8 @@ class VarDTC(LatentFunctionInference):
 
     @staticmethod
     def _build_from_input_dict(inference_class, input_dict):
+        # Dicts written before CIP-0013 have no "sparse_linalg" and were computed with the stable path.
+        input_dict.setdefault("sparse_linalg", "stable")
         return inference_class(**input_dict)
 
     def set_limit(self, limit):

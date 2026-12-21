@@ -139,6 +139,29 @@ They have been benchmarked on macOS with Apple Accelerate only. Before rc1:
 - Update the CIP-0008, CIP-000A and CIP-000C cross-references to the
   pure-Python build (open item in CIP-000E).
 
+*Proposed amendment (2026-12-21), pending gp-scuderia CIP-0011.* The hotspot
+benchmarks above time primitives in isolation. They do not show what a user
+sees when fitting a whole model, and nobody outside this repository can rerun
+them. Add a model-level gate through gp-scuderia: on each platform, build two
+environments, each with the same pinned gp-scuderia release. The base has
+GPy 1.16.1 (the last release with Cython). The subject has the `main`
+checkout. Then:
+
+```bash
+gp-scuderia benchmarks generate --out data --tier pr
+base/bin/gp-scuderia    benchmarks time gpy --data data --json base.json
+subject/bin/gp-scuderia benchmarks time gpy --data data --json subject.json
+gp-scuderia pair base.json subject.json --json pair.json --fail-over <tolerance>
+```
+
+This covers exact, sparse and GPLVM models, timing the log likelihood,
+gradient and prediction. The gate uses the CIP-000E tolerance and the same
+recorded-exception rule as the hotspots. The `pair.json` files are attached to
+the release notes, so anyone can rerun the comparison on their own hardware.
+`benchmarks/cip000E/` stays the gate for individual primitives. If gp-scuderia
+`v0.1.0` is not tagged by the 2027-01-11 scope checkpoint, the model-level
+gate moves to 1.20.x and the hotspot gate alone blocks rc1.
+
 ### Release validation (CIP-001D)
 
 - Generate saved-model fixtures for 1.13.2, 1.14.2, 1.15.0 and 1.16.1. Load
@@ -149,6 +172,14 @@ They have been benchmarked on macOS with Apple Accelerate only. Before rc1:
   rc1.
 - Repeat on rc1 and rc2. A downstream break that is not an intended change
   blocks the final release.
+- *Proposed amendment (2026-12-21), pending gp-scuderia CIP-0011.* Run
+  `gp-scuderia compare gpy --against gpy@1.16.0` with a pinned gp-scuderia
+  release on `main`, rc1 and rc2. This is the cross-version parity check in
+  the CIP-0010 Workstream C amendment. Every deviation outside the
+  gp-scuderia CIP-000B tolerance is either an intended 1.20 change, listed in
+  the release notes, or a bug that blocks rc1. The goldens cover the sparse
+  models, and their `gpy@1.16.0` numbers were generated under `stable`, so
+  this run also checks that the `lq` default stays within tolerance of 1.16.
 
 ### Deprecation coverage, including the vendored paramz
 
@@ -307,3 +338,4 @@ behaviour stay on 1.16.x, which keeps receiving bug fixes from
 - CIP-0017 Phase 5a/5b; `GPy/core/parameterization/_paramz_bootstrap.py`
 - CIP-001D `release_validation/`
 - CIP-001B Emukit evidence on 1.16.0rc2
+- gp-scuderia CIP-000E (reference profiles, `gpy@1.16.0`) and CIP-0011 (installable releases, paired timing; Proposed)

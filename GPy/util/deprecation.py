@@ -93,6 +93,14 @@ _ENTRIES = (
     ),
     Deprecation("obsar-class", "GPy.ObsAr", "1.20", "numpy.ndarray"),
     Deprecation(
+        "lfm1-kernel",
+        "GPy.kern.src.lfm1.LFM1",
+        "1.20",
+        "GPy.kern.EQ_ODE1",
+        "LFM1 is untested and superseded: EQ_ODE1 is the LFM1/SIM kernel and EQ_ODE2 the LFM2/DISIM kernel "
+        "(CIP-0001). The module is removed in GPy2.",
+    ),
+    Deprecation(
         "paramz-module",
         "Using the vendored paramz module (paramz.*)",
         "1.20",

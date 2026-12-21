@@ -6,11 +6,17 @@ from .kern import Kern
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 from GPy.core.parameterization.caching import Cache_this
+from ...util.deprecation import warn_deprecated
 
 
 class LFM1(Kern):
     """
     Latent Force Model kernel for first-order differential equation (LFM1).
+
+    .. deprecated:: 1.20
+       Use :class:`GPy.kern.EQ_ODE1` (the LFM1/SIM kernel) or
+       :class:`GPy.kern.EQ_ODE2` (LFM2/DISIM). This class is not exported from
+       ``GPy.kern``, is not tested, and is removed in GPy2 (CIP-0001, CIP-000D).
 
     This kernel implements the Single Input Motif (SIM) kernel for first-order
     differential equations of the form:
@@ -63,6 +69,7 @@ class LFM1(Kern):
         active_dims=None,
         name="LFM1",
     ):
+        warn_deprecated("lfm1-kernel")
         # Validate input dimension (should be 2: time + output index)
         assert input_dim == 2, "LFM1 kernel requires exactly 2 input dimensions (time + output index)"
 

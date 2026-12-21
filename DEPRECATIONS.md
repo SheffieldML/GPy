@@ -22,6 +22,7 @@ Rules:
 | `GPy.util.gpu_init` | 1.20 | - | not carried |
 | `initialize_latent(init='empirical_samples')` | 1.20 | 'random' | replaced |
 | `Kern.plot` | 1.20 | Kern.plot_covariance | replaced |
+| `GPy.kern.src.lfm1.LFM1` | 1.20 | GPy.kern.EQ_ODE1 | replaced |
 | `GPy.util.linalg_gpu` | 1.20 | - | not carried |
 | `mpi_comm=...` | 1.20 | - | not carried |
 | `GPy.ObsAr` | 1.20 | numpy.ndarray | replaced |

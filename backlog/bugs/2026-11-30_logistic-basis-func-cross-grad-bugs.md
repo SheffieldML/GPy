@@ -1,10 +1,10 @@
 ---
 id: "2026-11-30_logistic-basis-func-cross-grad-bugs"
 title: "LogisticBasisFuncKernel.update_gradients_full has swapped operands and missing variance factor for X2 != None"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2026-11-30"
-last_updated: "2026-11-30"
+last_updated: "2026-12-21"
 category: "bugs"
 related_cips: ["001F"]
 owner: "Neil Lawrence"
@@ -93,3 +93,6 @@ else:
 
 ### 2026-11-30
 Task created with Proposed status from GPc CIP-004A Phase 3d parity testing.
+
+### 2026-12-21
+Fixed under CIP-001F: for `X2 is not None` the slope gradient is `variance * (dL_dK . phi1 . dphi2 + dL_dK . dphi1 . phi2)`, with the `variance` factor applied to both terms and `dphi1` paired with `phi2`. Finite-difference tests cover N = M and N != M, `variance` 1 and 0.9, and every `ARD` / `ARD_slope` combination (`GPy/testing/test_cip001F_bug_fixes.py`); they fail on the previous code.

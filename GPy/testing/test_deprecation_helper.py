@@ -102,6 +102,14 @@ def _pickleable_pickle():
     m.pickle(io.BytesIO())
 
 
+def _state_space_use_cython():
+    import GPy
+
+    X = np.linspace(0, 4, 12)[:, None]
+    Y = np.sin(X)
+    GPy.models.StateSpace(X, Y, GPy.kern.sde_Matern32(1), use_cython=True)
+
+
 def _lfm1_kernel():
     from GPy.kern.src.lfm1 import LFM1
 
@@ -215,6 +223,7 @@ TRIGGERS = {
     "paramz-load": _paramz_load,
     "paramz-module": _paramz_module,
     "lfm1-kernel": _lfm1_kernel,
+    "state-space-use-cython": _state_space_use_cython,
     "parameterized-save-hdf5": _parameterized_save_hdf5,
     "mpi-comm": _mpi_comm,
     "use-gpu": _use_gpu,

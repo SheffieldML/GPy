@@ -1,0 +1,1 @@
+TypeError: Object of type NormalPosterior is not JSON serializable

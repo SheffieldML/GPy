@@ -1,0 +1,15 @@
+{
+  "name": "sparse_regression",
+  "version": "1.16.1",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": 154.60081555155102,
+      "mu": [
+        0.280327
+      ]
+    },
+    "warnings": []
+  }
+}

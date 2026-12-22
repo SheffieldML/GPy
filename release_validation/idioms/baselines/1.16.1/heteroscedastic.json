@@ -1,0 +1,12 @@
+{
+  "name": "heteroscedastic",
+  "version": "1.16.1",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": 4.12082975695186
+    },
+    "warnings": []
+  }
+}

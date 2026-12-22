@@ -422,8 +422,8 @@ ordinary PRs.
 - [x] Survey: downstream packages and API census (`cip/cip001D/survey/`)
 - [x] Prototype idioms, comparison and first 1.15.0 vs `release/1.16` run
 - [x] `release_validation/` directory, harness, split idioms and 1.15.0 baselines
-- [ ] Saved-model fixtures generated for 1.13.2 / 1.14.2 / 1.15.0 (harness + maker ready)
-- [x] Downstream runner and `packages.toml` (first live run still pending)
+- [x] Saved-model fixtures generated for 1.13.2 / 1.14.2 / 1.15.0 / 1.16.1; all load on `main`
+- [x] Downstream runner and `packages.toml`; first live run (Emukit, 1.16.1 vs `main`) done 2026-12-22, 6 new failures from the intended MCMC-priors change; other packages not yet run
 - [x] `release-validation.yml`
 - [ ] Cherry-pick to `release/1.16`; run against the next rc
 - [ ] Phase 2 items

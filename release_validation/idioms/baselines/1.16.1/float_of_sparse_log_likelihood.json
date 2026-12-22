@@ -1,0 +1,11 @@
+{
+  "name": "float_of_sparse_log_likelihood",
+  "version": "1.16.1",
+  "fitted": false,
+  "result": {
+    "ok": false,
+    "err": "TypeError: only 0-dimensional arrays can be converted to Python scalars",
+    "tb": "Traceback (most recent call last):\n  File \"/private/tmp/rvcopy/release_validation/idioms/scripts/_helpers.py\", line 30, in run_idiom\n    res = fn()\n          ^^^^\n  File \"/private/tmp/rvcopy/release_validation/idioms/scripts/float_of_sparse_log_likelihood.py\", line 23, in run\n    return {\"ll\": float(m.log_likelihood())}\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: only 0-dimensional arrays can be converted to Python scalars\n",
+    "warnings": []
+  }
+}

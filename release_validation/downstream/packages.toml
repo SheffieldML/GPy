@@ -7,10 +7,11 @@ tier = 1
 repo = "https://github.com/EmuKit/emukit.git"
 # Pin updated when re-baselining; leave empty to use default branch tip (discouraged in CI).
 ref = ""
-install = "pip install -e '.[test]'"
-test = "pytest -q"
+install = "pip install -e '.[test]' mock"
+test = "pytest -q tests"
 timeout_seconds = 1800
 known_failures = []
+notes = "Emukit tests import mock, which its [test] extra omits. Notebook integration tests need Jupyter and are excluded."
 
 [[packages]]
 name = "PyDeepGP"

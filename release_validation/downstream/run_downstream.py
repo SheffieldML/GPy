@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -32,7 +33,9 @@ def _load_packages(path: Path) -> list[dict]:
     return list(data.get("packages") or [])
 
 
-def _run(cmd: list[str], *, cwd: Path | None = None, env: dict | None = None, timeout: int = 1800) -> subprocess.CompletedProcess:
+def _run(
+    cmd: list[str], *, cwd: Path | None = None, env: dict | None = None, timeout: int = 1800
+) -> subprocess.CompletedProcess:
     return subprocess.run(
         cmd,
         cwd=cwd,
@@ -58,6 +61,19 @@ def _pytest_nodeids(output: str) -> dict[str, str]:
             node = line.split()[0]
             out.setdefault(node, "PASSED")
     return out
+
+
+def _pytest_command(py: str, pkg: dict) -> list[str]:
+    """Verbose pytest invocation; the package's own -q/-v flags would cancel ours out."""
+    extra = [a for a in shlex.split(pkg.get("test", "pytest"))[1:] if a not in {"-q", "-qq", "-v", "-vv"}]
+    return [py, "-m", "pytest", "-v", "--tb=no", *extra]
+
+
+def _check(r: subprocess.CompletedProcess, what: str) -> None:
+    """Fail loudly: a failed install must not look like a clean run."""
+    if r.returncode != 0:
+        tail = (r.stdout + r.stderr).strip().splitlines()[-5:]
+        raise RuntimeError(f"{what} failed (exit {r.returncode}): " + " | ".join(tail))
 
 
 def _clone(repo: str, ref: str, dest: Path) -> None:
@@ -100,25 +116,44 @@ def main(argv: list[str] | None = None) -> int:
                 _run([sys.executable, "-m", "venv", str(be)], timeout=120).check_returncode()
             pip = str(be / "bin" / "pip")
             py = str(be / "bin" / "python")
-            _run([pip, "install", "-U", "pip", "pytest"], cwd=dest, timeout=600)
-            _run([pip, "install", args.baseline], cwd=dest, timeout=600)
+            _check(_run([pip, "install", "-U", "pip", "pytest"], cwd=dest, timeout=600), "pip/pytest install")
+            _check(_run([pip, "install", args.baseline], cwd=dest, timeout=600), "baseline GPy install")
             for part in pkg.get("install", "pip install -e .").split("&&"):
                 part = part.strip()
                 if part.startswith("pip "):
-                    _run([pip, *part.split()[1:]], cwd=dest, timeout=int(pkg.get("timeout_seconds", 1800)))
+                    _check(
+                        _run([pip, *shlex.split(part)[1:]], cwd=dest, timeout=int(pkg.get("timeout_seconds", 1800))),
+                        f"package install ({part})",
+                    )
+            # The package install may pull its own GPy; pin the baseline back.
+            _check(
+                _run([pip, "install", "--force-reinstall", "--no-deps", args.baseline], cwd=dest, timeout=600),
+                "baseline GPy pin",
+            )
             base = _run(
-                [py, "-m", "pytest", "-v", "--tb=no"] + pkg.get("test", "pytest -q").split()[1:],
+                _pytest_command(py, pkg),
                 cwd=dest,
                 timeout=int(pkg.get("timeout_seconds", 1800)),
             )
             # Candidate: reinstall GPy only
-            _run([pip, "install", args.candidate], cwd=dest, timeout=600)
+            _check(
+                _run([pip, "install", "--force-reinstall", "--no-deps", args.candidate], cwd=dest, timeout=600),
+                "candidate GPy install",
+            )
             cand = _run(
-                [py, "-m", "pytest", "-v", "--tb=no"] + pkg.get("test", "pytest -q").split()[1:],
+                _pytest_command(py, pkg),
                 cwd=dest,
                 timeout=int(pkg.get("timeout_seconds", 1800)),
             )
             b_ids, c_ids = _pytest_nodeids(base.stdout + base.stderr), _pytest_nodeids(cand.stdout + cand.stderr)
+            n_pass = sum(1 for o in b_ids.values() if o == "PASSED")
+            entry["baseline_passed"] = n_pass
+            entry["candidate_passed"] = sum(1 for o in c_ids.values() if o == "PASSED")
+            if n_pass == 0:
+                raise RuntimeError(
+                    f"baseline passed no tests (exit {base.returncode}); the comparison would be vacuous. "
+                    + " | ".join((base.stdout + base.stderr).strip().splitlines()[-3:])
+                )
             known = set(pkg.get("known_failures") or [])
             for node, bout in b_ids.items():
                 if bout != "PASSED":
@@ -137,8 +172,11 @@ def main(argv: list[str] | None = None) -> int:
 
     out = work / "downstream-report.json"
     out.write_text(json.dumps(report, indent=2) + "\n")
-    print(f"wrote {out}; {regressions} new failure(s)")
-    return 1 if regressions else 0
+    errored = [e["name"] for e in report["packages"] if e.get("error")]
+    print(f"wrote {out}; {regressions} new failure(s); {len(errored)} package(s) with errors {errored}")
+    if regressions:
+        return 1
+    return 2 if errored else 0
 
 
 if __name__ == "__main__":

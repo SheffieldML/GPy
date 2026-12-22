@@ -1,0 +1,17 @@
+{
+  "name": "priors_and_constraints",
+  "version": "1.16.1",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "params": [
+        0.6159,
+        1.471417,
+        0.01
+      ],
+      "lp": -1.328585419316308
+    },
+    "warnings": []
+  }
+}

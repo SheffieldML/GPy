@@ -1,0 +1,11 @@
+{
+  "name": "gpy_util_caching_import",
+  "version": "1.16.1",
+  "fitted": false,
+  "result": {
+    "ok": false,
+    "err": "ModuleNotFoundError: No module named 'GPy.util.caching'",
+    "tb": "Traceback (most recent call last):\n  File \"/private/tmp/rvcopy/release_validation/idioms/scripts/_helpers.py\", line 30, in run_idiom\n    res = fn()\n          ^^^^\n  File \"/private/tmp/rvcopy/release_validation/idioms/scripts/gpy_util_caching_import.py\", line 19, in run\n    from GPy.util.caching import Cache_this  # noqa: F401\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'GPy.util.caching'\n",
+    "warnings": []
+  }
+}

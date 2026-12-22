@@ -22,6 +22,7 @@ from .. import likelihoods
 
 # from . import state_space_setup as ss_setup
 from ..core import Model
+from ..util.deprecation import warn_deprecated
 from . import state_space_main as ssm
 from . import state_space_setup as ss_setup
 
@@ -71,6 +72,8 @@ class StateSpace(Model):
 
         self.kalman_filter_type = kalman_filter_type
         # self.kalman_filter_type = 'svd' # temp test
+        if use_cython:
+            warn_deprecated("state-space-use-cython")
         ss_setup.use_cython = use_cython
 
         # import pdb; pdb.set_trace()

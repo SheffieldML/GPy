@@ -50,6 +50,14 @@ _ENTRIES = (
         "nothing (finishing is automatic)",
     ),
     Deprecation("scg-max-f-eval", "opt_SCG(max_f_eval=...)", "1.20", "max_iters"),
+    Deprecation(
+        "state-space-use-cython",
+        "StateSpace(use_cython=True)",
+        "1.20",
+        "the default (use_cython=False)",
+        "The compiled state-space code was removed in 1.20 (CIP-000E), so the argument has no effect and the "
+        "NumPy implementation is always used.",
+    ),
     Deprecation("gamma-from-ev", "GPy.core.parameterization.priors.gamma_from_EV", "1.20", "Gamma.from_EV"),
     Deprecation(
         "predict-wishard-embedding",

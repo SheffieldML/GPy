@@ -37,6 +37,7 @@ Rules:
 | `GPy.kern.src.psi_comp.rbf_psi_gpucomp.PSICOMP_RBF_GPU` | 1.20 | - | not carried |
 | `GPy.kern.src.psi_comp.ssrbf_psi_gpucomp.PSICOMP_SSRBF_GPU` | 1.20 | - | not carried |
 | `opt_SCG(max_f_eval=...)` | 1.20 | max_iters | replaced |
+| `StateSpace(use_cython=True)` | 1.20 | the default (use_cython=False) | replaced |
 | `GPy.examples.stick_explorer_spike` | 1.20 | vidden.explore (https://github.com/lawrennd/vidden) | replaced |
 | `Kern(..., useGPU=True)` | 1.20 | - | not carried |
 | `GPy.inference.latent_function_inference.VarDTC_minibatch` | 1.20 | - | not carried |

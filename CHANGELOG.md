@@ -1,6 +1,45 @@
 # Changelog
 
-## Unreleased
+## 1.20.0 (unreleased)
+
+GPy 1.20 is the release that prepares for GPy 2. It keeps the 1.16 API, makes every feature that GPy 2 will not carry warn, and removes the compiled extensions. The migration guide is in [docs/migration/README.md](docs/migration/README.md); the per-change entries are under "All changes" below.
+
+### Behaviour changes
+
+These can change numbers or messages in existing code.
+
+* **Sparse models default to the LQ factorisation.** `VarDTC`, `FITC` and `EPDTC` (so `SparseGPRegression`, `SparseGPClassification` and the models built on them) now default to `sparse_linalg="lq"` instead of `"stable"`. Log likelihoods and gradients agree to about 1e-9 relative on well-conditioned problems and can differ more on ill-conditioned ones. To reproduce 1.16 numbers, pass `sparse_linalg="stable"`.
+* **EP stops after 200 sweeps by default.** `EP` and `EPDTC` default to `max_iters=200` (1.16: unbounded, which never returned on separable problems) and emit a `UserWarning` if the budget runs out. Pass `max_iters=np.inf` for the old behaviour.
+* **MCMC requires priors.** `HMC`, `HMC_shortcut` and `Metropolis_Hastings` raise `ValueError` unless every unfixed parameter has a prior, because transform Jacobians only enter the target through `log_prior`. Set priors (`m.kern.variance.set_prior(GPy.priors.Gamma(2, 1))`) or pass `require_priors=False` to sample flat in the unconstrained space.
+* **Bare `unconstrain*` refreshes the optimiser vector.** `unconstrain`, `unconstrain_positive`, `unconstrain_negative`, `unconstrain_bounded` and `unconstrain_fixed` now update `optimizer_array`. Optimisation after such a call starts from the right point, so it can differ from 1.16.
+* **`optimize(messages=True)` is no longer one row behind.** Each row shows the evaluation that just returned; the first gradient is no longer `nan`.
+* **Constraint fixes.** `NegativeExponent` had a sign error in its gradient and inverse transform and a NaN log-Jacobian, so optimisation of models using it changes. `set_prior` keeps a compatible transform (`Exponent` followed by a positive prior stays `Exponent`, where 1.16 reset it to `Logexp`).
+* **Compiled extensions are gone.** The five Cython modules are removed and GPy is a pure-Python wheel. Numerical behaviour is unchanged. The `[cython]` setting in `defaults.cfg` is ignored.
+* **Python 3.11.5 or later is required.**
+* **Loading a saved model no longer evaluates the class name.** `Model.load_model` and `from_dict` accept only `GPy.*` classes (security fix, already released as 1.16.1).
+* **`import GPy` no longer silences `DeprecationWarning`.** `python -W default` and `PYTHONWARNINGS` now take effect for the whole process.
+* **Plotly:** `show()` with the `'plotly'` or `'plotly_online'` library raises a clear error; use `'plotly_offline'` or `'matplotlib'`.
+
+### Deprecations
+
+Features that GPy 2 will not carry, or will rename, now emit a visible `FutureWarning` and keep working in 1.20. The full table, with replacements and GPy 2 status, is [DEPRECATIONS.md](DEPRECATIONS.md). The main groups are:
+
+* the paramz-facing layer: `GPy.Param`, `GPy.Parameterized`, `GPy.ObsAr`, `Pickleable.pickle`, `Parameterized.save`, `paramz_load`, and any use of the vendored `paramz.*` module paths (including unpickling old `paramz.*` pickles outside `GPy.load`)
+* the MPI and PyCUDA GPU paths (`mpi_comm=...`, `useGPU=True`, `VarDTC_minibatch`, `gpu_init`, `linalg_gpu`, the GPU psi-statistics)
+* the interactive latent-space viewers in `GPy.plotting.matplot_dep.visualize` (moved to [vidden](https://github.com/lawrennd/vidden))
+* renamed or replaced entry points: `Kern.plot`, `param_to_array`, `predict_wishard_embedding`, `gamma_from_EV`, `opt_SCG(max_f_eval=...)`, `initialize_latent(init='empirical_samples')`, `LFM1`, `StateSpace(use_cython=True)`
+
+### New features
+
+* **Parameter ties:** `m.tie_to('Gaussian_noise.variance', 'rbf.variance')` shares one value and one optimiser entry; `m.untie(name)` undoes it. Ties save and load.
+* **Configurable jitter:** `ExactGaussianInference(jitter=...)` (default 1e-8, added to the noise variance), and `VarDTC(const_jitter=...)` / `FITC(const_jitter=...)` (defaults 1e-8 and 1e-6). Defaults are unchanged; the values are saved with the model.
+* **Versioned JSON models:** `to_dict()` and `save_model()` write `schema_version: 1`; see the [saved-models guide](docs/migration/saved-models.md).
+* **Backend-ready kernels and inference:** pure `K`, `Kdiag` and gradient functions with a `backend` argument (default NumPy) for the stationary, periodic, linear, polynomial, MLP, bias, white, Brownian and spline kernels, and for the sparse and exact inference methods.
+* **Chunked and threaded psi-statistics:** optional row chunking and threading for the RBF and linear `NormalPosterior` psi-statistics (`chunk_size`, `n_threads`).
+* **Public API snapshot:** `API_INVENTORY.txt` records the public surface and CI fails on an unrecorded change.
+
+### All changes
+
 * **behaviour change (CIP-001F, backlog bug 2026-11-30_ep-unbounded-max-iters-hang):** `EP` and `EPDTC` now default to `max_iters=200` sweeps (1.16.1: `np.inf`, which never returned on strongly separable problems) and emit a `UserWarning` when the budget is exhausted before convergence. Problems that converge within 200 sweeps are unchanged. Pass `max_iters=np.inf` to restore the old behaviour. The docstring now also records that the envelope-theorem gradients are accurate to roughly `epsilon` (about 1e-4 relative at the default `epsilon=1e-6`).
 * **removed (CIP-000E Phase 2):** the five Cython extensions (`choleskies_cython`, `linalg_cython`, `stationary_cython`, `coregionalize_cython` and `state_space_cython`) are gone, so GPy is a pure-Python wheel with no build step. Behaviour is unchanged because every compiled routine had a NumPy path. The `[cython]` section of `defaults.cfg` is kept but has no effect. Importing the compiled modules directly (they were never public API) now fails with `ImportError`.
 * CIP-001F: `StateSpace(use_cython=True)` now emits a `FutureWarning`. Since the compiled state-space code was removed the argument was accepted and silently ignored; the NumPy implementation is always used. The argument is removed in GPy2 (see `DEPRECATIONS.md`).

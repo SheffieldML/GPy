@@ -1,10 +1,10 @@
 ---
 id: "2026-12-21_cip001F-release-notes-migration"
 title: "CIP-001F — 1.20.0 release notes and 1.16 to 1.20 migration guide"
-status: "Ready"
+status: "In Progress"
 priority: "High"
 created: "2026-12-21"
-last_updated: "2026-12-21"
+last_updated: "2026-12-22"
 category: "documentation"
 related_cips: ["001F", "0010"]
 owner: "Neil Lawrence"
@@ -28,10 +28,10 @@ skeleton.
 
 ## Acceptance Criteria
 
-- [ ] CHANGELOG 1.20.0 heading with three user-facing sections above the CIP entries: behaviour changes, deprecations (link `DEPRECATIONS.md`), new features
-- [ ] Behaviour changes include at least: LQ default and `stable` escape hatch; Cython removed; MCMC requires priors by default; bare `unconstrain*` refreshes `optimizer_array`; `optimize(messages=True)` no longer one row behind; `NegativeExponent` and `set_prior` fixes; paramz module warnings
+- [x] CHANGELOG 1.20.0 heading with three user-facing sections above the CIP entries: behaviour changes, deprecations (link `DEPRECATIONS.md`), new features
+- [x] Behaviour changes include at least: LQ default and `stable` escape hatch; Cython removed; MCMC requires priors by default; bare `unconstrain*` refreshes `optimizer_array`; `optimize(messages=True)` no longer one row behind; `NegativeExponent` and `set_prior` fixes; paramz module warnings
 - [ ] Every intended difference found by the release validation run appears in the notes
-- [ ] `docs/migration/README.md`, `saved-models.md`, `custom-kernels.md` filled in for 1.16 to 1.20, including the MCMC priors recipe
+- [x] `docs/migration/README.md`, `saved-models.md`, `custom-kernels.md` filled in for 1.16 to 1.20, including the MCMC priors recipe
 - [ ] Ready by rc1 (2027-01-25)
 
 ## Related
@@ -43,3 +43,13 @@ skeleton.
 ### 2026-12-21
 
 Task created from CIP-001F with Ready status.
+
+### 2026-12-22
+
+Drafted on branch `cip001F-release-notes`. The CHANGELOG now has a `1.20.0 (unreleased)` heading with Behaviour changes, Deprecations and New features above the per-CIP entries (kept under "All changes"). `docs/migration/` gained the 1.16 to 1.20 upgrade table and the MCMC priors recipe (checked by running it), a section on files written by 1.16, and a section on what a 1.16 custom kernel sees in 1.20.
+
+While drafting, three completed changes turned out to have no CHANGELOG entry and are now in the notes: the configurable jitter options (`ExactGaussianInference(jitter=)`, `VarDTC`/`FITC` `const_jitter`) and the paramz module warnings. The Cython removal and EP default were added in the deprecation audit.
+
+Found while checking: the custom-kernels guide's own example (`GPy.core.Param`) emits a `FutureWarning` in 1.20 and there is no GPy 1 replacement. The guide now says so.
+
+Still open: the criterion that every intended difference found by the release validation run appears in the notes (the run is the next job), and review before rc1. The task stays In Progress until then.

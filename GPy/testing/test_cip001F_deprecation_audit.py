@@ -68,7 +68,7 @@ def test_no_package_module_imports_a_compiled_helper():
     for path in root.rglob("*.py"):
         if "testing" in path.parts:
             continue
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names = []
             if isinstance(node, ast.Import):
                 names = [a.name for a in node.names]

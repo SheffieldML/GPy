@@ -39,6 +39,25 @@ model = GPy.core.model.Model.load_model("model.json")
 model = GPy.core.model.Model.from_dict(payload)
 ```
 
+## Files written by GPy 1.16
+
+- **JSON from 1.16** has no `schema_version` key and loads unchanged.
+- **Pickles from 1.16** record some class paths under `paramz.*`. Load them with
+  `GPy.load`, which is silent. Calling `pickle.load` on them yourself works but emits a
+  `FutureWarning`, because the `paramz` module name is not carried into GPy 2.
+- **Sparse models.** A saved `VarDTC` or `EPDTC` that predates the `sparse_linalg`
+  setting loads as `"stable"`, so its results match what you saved. New files record the
+  setting, and a model you build in 1.20 uses `"lq"`. If you need a 1.20 model to
+  reproduce a 1.16 result, construct it with `sparse_linalg="stable"`.
+- **Jitter.** `ExactGaussianInference.to_dict()` records `jitter`, and
+  `VarDTC.to_dict()` records `const_jitter`, so a saved model keeps the value it was
+  fitted with.
+- **Tied parameters** written by 1.20 (`tied_parameters`) need 1.20 or later to load.
+
+Treat a `model.json` or `model.zip` from an untrusted source as hostile if it was ever
+loaded with GPy 1.16.0 or earlier: those versions evaluated the `"class"` field. GPy
+1.16.1 and 1.20 accept only `GPy.*` classes and raise `ValueError` otherwise.
+
 ## Omitting training data (`save_data=False`)
 
 If your training data is stored separately, pass `save_data=False` when saving

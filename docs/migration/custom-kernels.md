@@ -60,6 +60,22 @@ class MyKernel(GPy.kern.Kern):
     # for GPy 1 optimisation, and verify them with model.checkgrad().
 ```
 
+## What your 1.16 custom kernel sees in 1.20
+
+- **`FutureWarning` on `Param`.** `GPy.core.Param` (also `GPy.Param`, `GPy.Parameterized`
+  and `GPy.ObsAr`) warns on construction in 1.20, so the wrapper above warns once per
+  parameter. There is no replacement inside GPy 1: GPy 2 holds parameters as plain
+  arrays in a functional tree, which is why the numerical code belongs in the pure
+  functions and only the wrapper needs rewriting. The class keeps working in 1.20.
+- **No `paramz` imports.** `import paramz` and `paramz.*` paths also warn. Import the
+  names you need from `GPy` instead.
+- **No Cython.** A kernel that imported GPy's compiled helpers (`stationary_cython`,
+  `linalg_cython`, `choleskies_cython`) must use the NumPy equivalents. Those modules
+  were internal and are gone.
+- **Gradients.** Hand-written gradient methods work as before. Check them with
+  `model.checkgrad()`; `unconstrain*` now refreshes the optimiser vector, which only
+  changes behaviour if you call it between optimisations.
+
 ## Rules for pure ops functions (CIP-0016)
 
 For reference implementations in GPy 1.20, see

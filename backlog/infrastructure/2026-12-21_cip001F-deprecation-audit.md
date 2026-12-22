@@ -1,7 +1,7 @@
 ---
 id: "2026-12-21_cip001F-deprecation-audit"
 title: "CIP-001F — audit that every 1.20 deprecation warns and nothing deprecated was removed"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-21"
 last_updated: "2026-12-22"
@@ -57,3 +57,7 @@ Findings:
 - **Undocumented changes found.** The CHANGELOG had no entry for the Cython removal or for the EP default `max_iters` change (`np.inf` to 200, plus a non-convergence `UserWarning`). Both are now recorded under `Unreleased`, and both belong in the 1.20 release notes (see `2026-12-21_cip001F-release-notes-migration`).
 
 Left as is: the `[cython] working` setting in `defaults.cfg` is accepted and ignored without a warning, because nothing in the package reads it.
+
+### 2026-12-22 (later)
+
+Merged in #1410 (squash `754e6efc`). The Windows CI jobs failed once because the new test read source files with the default cp1252 encoding; fixed by reading UTF-8. Task Completed.

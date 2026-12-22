@@ -55,6 +55,12 @@ samples = hmc.sample(num_samples=1000, hmc_iters=20)
 The error message lists the parameters that lack a prior. If you really want a flat
 density in the unconstrained coordinates, pass `require_priors=False`.
 
+Libraries that construct the sampler for you cannot pass `require_priors`. Set the
+priors on the GPy model before you hand it over. Emukit is the known case: its
+`IntegratedHyperParameterAcquisition`, and local penalization, which uses it, call
+`HMC` on your model, so with 1.20 they raise until the model carries priors. Setting
+priors on the `GPRegression` before wrapping it in `GPyModelWrapper` is enough.
+
 ### Warnings you will now see
 
 Deprecated features emit a `FutureWarning`, which Python shows by default. They are

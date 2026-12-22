@@ -1,0 +1,14 @@
+{
+  "name": "custom_parameterized_model",
+  "version": "1.16.1",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "a": [
+        3.0
+      ]
+    },
+    "warnings": []
+  }
+}

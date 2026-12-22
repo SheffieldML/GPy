@@ -1,0 +1,13 @@
+{
+  "name": "to_dict_roundtrip",
+  "version": "1.16.1",
+  "fitted": true,
+  "result": {
+    "ok": true,
+    "res": {
+      "ll": 18.810481692065355,
+      "has_class": true
+    },
+    "warnings": []
+  }
+}

@@ -2,8 +2,8 @@
 author: Neil Lawrence
 created: "2026-12-07"
 id: "001B"
-last_updated: "2026-12-07"
-status: "In Progress"
+last_updated: "2026-12-23"
+status: "Closed"
 compressed: false
 related_requirements: ["0003"]
 related_cips: ["0010", "0013"]
@@ -26,8 +26,8 @@ title: "1.16 MCMC prior gate: FutureWarning by default; harden in 1.20"
 - [x] Proposed - Initial idea documented
 - [x] Accepted - Approved, ready to start work
 - [x] In Progress - Actively being implemented
-- [ ] Implemented - Work complete, awaiting verification
-- [ ] Closed - Verified and complete
+- [x] Implemented - Work complete, awaiting verification
+- [x] Closed - Verified and complete (2026-12-23)
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
 
@@ -171,9 +171,17 @@ Optional follow-on (not blocking 1.16.0): a short note in MCMC module docstring 
 - [x] Soften `assert_mcmc_priors` / HMC / MH defaults on `release/1.16` (warn-and-continue) — [#1390](https://github.com/SheffieldML/GPy/pull/1390)
 - [x] Add partial-prior, fixed-noise recipe, and default-warning tests (1.16)
 - [x] Update CHANGELOG + MCMC docstrings for 1.16
-- [ ] Cut / verify next 1.16 rc or 1.16.0 with Emukit smoke
+- [x] Cut / verify next 1.16 rc or 1.16.0 with Emukit smoke (1.16.0 and 1.16.1 published; Emukit unit tests 439 passed on 1.16.1, 2026-12-22)
 - [x] On `main` (1.20): Emukit-derived regression tests adapted for hard-fail default (partial kern prior → raise naming ``Gaussian_noise``; fixed-noise + kern prior → samples). Default on ``main`` already raises (`require_priors=True`); no further flip needed beyond keeping that posture.
-- [ ] Close CIP after 1.16 fix verified; keep main Emukit-derived tests as the 1.20 guard
+- [x] Close CIP after 1.16 fix verified; keep main Emukit-derived tests as the 1.20 guard
+
+## Verification (2026-12-23)
+
+Both halves of the design behave as specified.
+
+- **1.16.1 (PyPI):** `HMC` on a plain `GPRegression` emits one `FutureWarning` naming the missing priors and samples. Emukit 0.5.1's `tests/` pass on it (439 passed).
+- **`main` (1.20):** the same call raises `ValueError`. The Emukit-derived tests in `test_inference.py` (partial kernel prior raises and names `Gaussian_noise`; kernel prior with fixed noise samples; `require_priors=False` opts out) pass.
+- **The expected break:** Emukit's `tests/` on `main` show 6 new failures against 1.16.1 (PR #1412): the integrated acquisitions and local penalization call `HMC(model)` without priors. This is the hard-fail this CIP scheduled for 1.20. Setting priors on the GPy model before wrapping it in `GPyModelWrapper` fixes it (checked). The migration guide and CHANGELOG name Emukit. Emukit therefore had a `FutureWarning` window on the 1.16 line (checked on 1.16.1).
 
 ## References
 

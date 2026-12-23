@@ -4,7 +4,7 @@ title: "CIP-001F — 1.20.0 release notes and 1.16 to 1.20 migration guide"
 status: "In Progress"
 priority: "High"
 created: "2026-12-21"
-last_updated: "2026-12-22"
+last_updated: "2026-12-23"
 category: "documentation"
 related_cips: ["001F", "0010"]
 owner: "Neil Lawrence"
@@ -53,3 +53,10 @@ While drafting, three completed changes turned out to have no CHANGELOG entry an
 Found while checking: the custom-kernels guide's own example (`GPy.core.Param`) emits a `FutureWarning` in 1.20 and there is no GPy 1 replacement. The guide now says so.
 
 Still open: the criterion that every intended difference found by the release validation run appears in the notes (the run is the next job), and review before rc1. The task stays In Progress until then.
+
+### 2026-12-23
+
+Items found while verifying CIP-001E and CIP-001B, to settle before rc1:
+- Add the CVE ID for the `from_dict` class-name `eval` (CIP-001E, issue #1397, credit Dilanka Kaushal Hewage) to the 1.20.0 notes and `CHANGELOG.md` once assigned; the reporter has requested it.
+- `SECURITY.md` supports `1.16.x` and `main`; add `1.20.x` at release.
+- Emukit's integrated acquisitions and local penalization fail under the 1.20 MCMC priors check (checked against Emukit 0.5.1). The CHANGELOG and migration guide say so; consider telling Emukit before rc1.

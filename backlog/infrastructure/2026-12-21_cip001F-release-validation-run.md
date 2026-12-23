@@ -79,9 +79,10 @@ test command no longer cancels the runner's `-v`, and an errored package exits 2
 `tests` only (the notebook tests need Jupyter). Regression tests in
 `release_validation/test_downstream_runner.py`.
 
-**Decision for the maintainer.** The MCMC change breaks a tier-1 downstream with no
-migration path inside Emukit short of an Emukit release. Options: keep as is and notify
-Emukit; or ship 1.20 with a `FutureWarning` and enforce in 1.21. Not changed here.
+**Outcome of the Emukit failures.** They are the designed result of CIP-001B: 1.16 warns
+and continues, 1.20 raises. 1.16.1 emits the `FutureWarning` (checked 2026-12-23), so Emukit
+has had a warning window on the 1.16 line. No behaviour change is proposed. Emukit needs a
+release that sets priors, or a user-side workaround (documented in the migration guide).
 
 The remaining packages in `packages.toml` have not been run. The rc1 and rc2 repeats
 are still to do.

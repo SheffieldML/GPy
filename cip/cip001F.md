@@ -139,6 +139,14 @@ They have been benchmarked on macOS with Apple Accelerate only. Before rc1:
 - Update the CIP-0008, CIP-000A and CIP-000C cross-references to the
   pure-Python build (open item in CIP-000E).
 
+*Linux result (2026-12-23).* The gate workflow ran on OpenBLAS and MKL (PR
+#1415; ratios in CIP-000E, "Linux gate run"). Cholesky, the triangular maps
+and `symmetrify` tie within 5%, and the stationary and coregionalize-reduce
+primitives are faster. Two results fail: coregionalize `K` (2.4× to 6.9×
+slower) and SparseGP objective and gradients (about 1.4× slower on both
+builds). Each needs a fix or a recorded exception before rc1. The macOS run
+on AC power is still outstanding.
+
 *Proposed amendment (2026-12-21), pending gp-scuderia CIP-0011.* The hotspot
 benchmarks above time primitives in isolation. They do not show what a user
 sees when fitting a whole model, and nobody outside this repository can rerun

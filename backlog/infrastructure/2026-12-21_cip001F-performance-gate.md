@@ -62,3 +62,17 @@ python3 benchmarks/cip000E/run_main_vs_branch.py \
 
 The macOS run must be on AC power: a 1-rep smoke test on battery in Low Power
 Mode gave ratios from 0.76× to 10.6×, which is noise rather than evidence.
+
+Linux results from run 51344628130 (OpenBLAS job 158627127273, MKL job
+158627127314) are in CIP-000E, "Linux gate run". The gate fails on two
+counts, with no exception recorded yet:
+
+- coregionalize `K`: 6.90× / 3.18× (OpenBLAS) and 3.53× / 2.42× (MKL) at
+  N=2000 / 5000.
+- SparseGP objective / gradients at N=2000, M=100: 1.38× / 1.42× (OpenBLAS)
+  and 1.43× / 1.42× (MKL). On macOS these were 0.92 / 0.94, so the cause is
+  probably a Linux-specific primitive. Not yet identified.
+
+The workflow reports ratios but does not fail on them, so a green check does
+not mean the gate passed. Remaining: a fix or an exception for each failure,
+and the macOS run on AC power.

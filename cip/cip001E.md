@@ -158,7 +158,8 @@ tests / `SECURITY.md` as they apply). Version bump and changelog only on the
 - [x] `SECURITY.md`
 - [x] Cherry-pick to `release/1.16` (#1400) and release GPy 1.16.1 (2026-12-18; published to PyPI, fix verified from the PyPI package)
 - [x] Comment on #1397 with credit and fix reference
-- [ ] Record the CVE ID in the release notes and `CHANGELOG.md` once assigned (reporter is requesting it)
+- [x] Record the CVE ID in `CHANGELOG.md` (CVE-2026-155914, assigned 2026-12-23)
+- [ ] Add the CVE ID to the 1.16.1 GitHub release notes and to a GHSA if one is opened
 
 ## References
 

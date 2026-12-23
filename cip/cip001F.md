@@ -2,7 +2,7 @@
 author: Neil Lawrence
 created: "2026-12-21"
 id: "001F"
-last_updated: "2026-12-21"
+last_updated: "2026-12-23"
 status: "Accepted"
 compressed: false
 related_requirements:
@@ -254,6 +254,25 @@ by the freeze; the scope column is the target for that.
 The two biggest scheduling risks are CIP-001A Phase 4 and the CIP-0019 open
 questions. At the 2027-01-11 checkpoint, anything not on track moves to
 1.20.x.
+
+### Scope checkpoint (2027-01-11)
+
+*Pre-checkpoint assessment, 2026-12-23. The owner confirms or overrides each
+row on 2027-01-11.* "On track" means the CIP can be merged by the rc1 freeze
+(2027-01-25) without changing a default after rc1.
+
+| CIP | State on 2026-12-23 | Recommendation |
+|-----|---------------------|----------------|
+| CIP-0018 kernel input and diagonal gradients | Proposed; no implementation commits | Move to 1.20.x unless Phase 1 is Accepted and merged by 2027-01-11 |
+| CIP-0019 block Laplace and softmax | Proposed; branch `lawrennd/cip0019-multiclass-likelihood` holds only the proposal; seven open questions undecided | Move to 1.20.x. `LaplaceBlock` removal stays in 1.20.0 only if it lands independently |
+| CIP-001A state-space | Proposed; no implementation commits | Move to 1.20.x. Phases 1 to 3 cannot reach Accepted, implementation and review in four weeks |
+| CIP-000B latent explorer (vidden) | In Progress; four open items (demo port, Plotly skeleton, examples off `visualize`, example docs) | Keep. The `visualize` deprecation warning already ships; the remaining items are in vidden and the examples, not GPy defaults, so they can land up to the freeze |
+
+None of the moved CIPs changes a default, so moving them does not affect the
+freeze rule. The model-level performance gate is also covered by the
+checkpoint: gp-scuderia has no `v0.1.0` tag and its CIP-0011 is Proposed, so
+unless that changes by 2027-01-11 the model-level gate moves to 1.20.x and
+the hotspot gate alone blocks rc1.
 
 ### Open bugs
 

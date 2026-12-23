@@ -138,7 +138,7 @@ Full rows: `benchmarks/cip000E/results/main_vs_branch.md`.
 | Dense GP obj / grads | N=400 | 1.37 / **1.14** | improved (was 1.39 / 1.47) |
 | `flat_to_triang` / `triang_to_flat` | M=50…400 | ~1.3–6× slower | absolute still µs–ms; cache helped |
 | `symmetrify` | N=500 / 1000 / 3000 | **2.4 / 1.2 / 1.1×** | was 5.6 / 1.9 / 1.4× |
-| coregionalize `K` | N=2000 / 5000 | ~3.5–4× slower | Mac-specific?; re-check Linux |
+| coregionalize `K` | N=2000 / 5000 | ~3.5–4× slower | also slow on Linux (2.4–6.9×, 2026-12-23) |
 
 Interpretation for Option C → A: dominant hotspots (stationary grads,
 coregionalize reduce, Cholesky at N≳1000) remain faster without Cython.
@@ -146,6 +146,40 @@ The N=500 Cholesky regression is the accuracy/stability trade-off from the
 unblocked-diagonal hybrid. `symmetrify` / dense GP look much closer after
 index caching. Re-run:
 `benchmarks/cip000E/run_main_vs_branch.py`. Linux multicore soak still welcome.
+
+### Linux gate run, OpenBLAS and MKL (2026-12-23)
+
+The CIP-001F performance gate (`.github/workflows/performance-gate.yml`, run
+51344628130 on PR #1415) compared the 1.16.1 tree with Cython (`9496da5`)
+against the pure-Python branch (`840e94c`): ubuntu-latest, 4 cores,
+conda-forge BLAS, 5 reps. × = branch / main.
+
+| Hotspot | Shape | × OpenBLAS | × MKL |
+|---|---|---|---|
+| Cholesky backprop | N=500 / 1000 / 2000 | 0.96 / 1.01 / 1.01 | 1.01 / 1.02 / 1.01 |
+| `flat_to_triang` | M=50 / 200 / 400 | 0.98 / 1.00 / 0.84 | 0.99 / 0.99 / 1.00 |
+| `triang_to_flat` | M=50 / 200 / 400 | 0.86 / 0.79 / 0.84 | 1.00 / 0.99 / 1.01 |
+| `symmetrify` | N=500 / 1000 / 3000 | 1.00 / 1.03 / 1.01 | 1.01 / 1.05 / 1.03 |
+| `gradients_X` | N=1000 / 3000 | 0.69 / 1.05 | 1.03 / 1.03 |
+| `lengthscale_grads` | N=1000 / 3000 | **0.33 / 0.18** | **0.33 / 0.11** |
+| coregionalize `gradient_reduce` | N=2000 / 5000 | **0.49 / 0.41** | **0.46 / 0.45** |
+| coregionalize `K` | N=2000 / 5000 | **6.90 / 3.18** | **3.53 / 2.42** |
+| Dense GP obj / grads | N=400 | 1.02 / 0.93 | 1.03 / 1.01 |
+| SparseGP obj / grads | N=2000, M=100 | **1.38 / 1.42** | **1.43 / 1.42** |
+
+Cholesky (both builds use `cholesky_vjp_blocked`), the triangular maps and
+`symmetrify` tie within 5%. The stationary and coregionalize-reduce wins hold
+on Linux. Two results fail the gate rule (× < 1 or a recorded tie or
+exception):
+
+- coregionalize `K` is 2.4× to 6.9× slower. The macOS slowdown was not
+  Mac-specific.
+- SparseGP objective and gradients are about 1.4× slower on both BLAS builds,
+  against 0.92 / 0.94 on macOS. The hotspot that causes this has not been
+  identified.
+
+Neither has a recorded exception yet. rc1 needs a fix or an exception for
+each.
 
 ### Numerical stability — main vs branch (2026-11-17)
 

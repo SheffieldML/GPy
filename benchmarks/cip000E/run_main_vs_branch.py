@@ -15,18 +15,26 @@ import sys
 from pathlib import Path
 
 
-def _run_suite(repo: Path, suite: Path, label: str, reps: int, seed: int, skip_models: bool) -> dict:
+def _run_suite(
+    repo: Path,
+    suite: Path,
+    label: str,
+    reps: int,
+    seed: int,
+    skip_models: bool,
+    python: str | None = None,
+) -> dict:
     # Copy the suite into the target repo so ``uv run`` resolves *that* project's
     # editable GPy (uv discovers the project from the script path, not cwd alone).
+    # With an explicit ``python``, the interpreter's installed GPy is used instead.
+    # Absolute, because the subprocess runs with cwd=repo.
+    repo = Path(repo).resolve()
     local_suite = repo / "benchmarks" / "cip000E" / "_bench_suite_run.py"
     local_suite.parent.mkdir(parents=True, exist_ok=True)
     local_suite.write_text(suite.read_text())
+    runner = [python] if python else ["uv", "run", "--project", str(repo), "python"]
     cmd = [
-        "uv",
-        "run",
-        "--project",
-        str(repo),
-        "python",
+        *runner,
         str(local_suite),
         "--label",
         label,
@@ -50,6 +58,11 @@ def _run_suite(repo: Path, suite: Path, label: str, reps: int, seed: int, skip_m
             text=True,
             env=env,
         )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"Suite failed on {label} (exit {exc.returncode}):\n"
+            f"stdout={exc.stdout}\nstderr={exc.stderr}"
+        ) from exc
     finally:
         try:
             local_suite.unlink()
@@ -81,7 +94,7 @@ def _fmt_sec(x: float) -> str:
     return f"{x * 1e6:.1f}µs"
 
 
-def _markdown(main: dict, branch: dict) -> str:
+def _markdown(main: dict, branch: dict, host_note: str = "Apple Accelerate on this Mac") -> str:
     lines = []
     lines.append("# CIP-000E main vs branch benchmark")
     lines.append("")
@@ -162,7 +175,7 @@ def _markdown(main: dict, branch: dict) -> str:
         "and kernel work — they show end-to-end impact, not a pure hotspot ratio."
     )
     lines.append(
-        "- Absolute times are host-specific (Apple Accelerate on this Mac). "
+        f"- Absolute times are host-specific ({host_note}). "
         "Re-run on Linux multicore before treating ratios as universal."
     )
     lines.append("")
@@ -180,6 +193,19 @@ def main(argv: list[str] | None = None) -> int:
         help="Checkout of GPy on main (with Cython built)",
     )
     p.add_argument("--branch-root", type=Path, default=branch_root)
+    p.add_argument(
+        "--main-python",
+        help="Interpreter with the main tree installed (default: uv run in --main-root)",
+    )
+    p.add_argument(
+        "--branch-python",
+        help="Interpreter with the branch tree installed (default: uv run in --branch-root)",
+    )
+    p.add_argument(
+        "--host-note",
+        default="Apple Accelerate on this Mac",
+        help="Host description used in the report notes",
+    )
     p.add_argument("--reps", type=int, default=5)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--skip-models", action="store_true")
@@ -195,17 +221,19 @@ def main(argv: list[str] | None = None) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"Running suite on main ({args.main_root}) ...", file=sys.stderr)
-    main_payload = _run_suite(args.main_root, suite, "main", args.reps, args.seed, args.skip_models)
+    main_payload = _run_suite(
+        args.main_root, suite, "main", args.reps, args.seed, args.skip_models, args.main_python
+    )
     print(f"Running suite on branch ({args.branch_root}) ...", file=sys.stderr)
     branch_payload = _run_suite(
-        args.branch_root, suite, "branch", args.reps, args.seed, args.skip_models
+        args.branch_root, suite, "branch", args.reps, args.seed, args.skip_models, args.branch_python
     )
 
     combined = {"main": main_payload, "branch": branch_payload}
     json_path = args.out_dir / "main_vs_branch.json"
     md_path = args.out_dir / "main_vs_branch.md"
     json_path.write_text(json.dumps(combined, indent=2, default=str) + "\n")
-    md = _markdown(main_payload, branch_payload)
+    md = _markdown(main_payload, branch_payload, args.host_note)
     md_path.write_text(md + "\n")
     print(md)
     print(f"\nWrote {json_path} and {md_path}", file=sys.stderr)

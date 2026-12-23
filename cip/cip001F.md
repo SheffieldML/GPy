@@ -2,7 +2,7 @@
 author: Neil Lawrence
 created: "2026-12-21"
 id: "001F"
-last_updated: "2026-12-21"
+last_updated: "2026-12-23"
 status: "Accepted"
 compressed: false
 related_requirements:
@@ -139,6 +139,14 @@ They have been benchmarked on macOS with Apple Accelerate only. Before rc1:
 - Update the CIP-0008, CIP-000A and CIP-000C cross-references to the
   pure-Python build (open item in CIP-000E).
 
+*Linux result (2026-12-23).* The gate workflow ran on OpenBLAS and MKL (PR
+#1415; ratios in CIP-000E, "Linux gate run"). Cholesky, the triangular maps
+and `symmetrify` tie within 5%, and the stationary and coregionalize-reduce
+primitives are faster. Two results fail: coregionalize `K` (2.4× to 6.9×
+slower) and SparseGP objective and gradients (about 1.4× slower on both
+builds). Each needs a fix or a recorded exception before rc1. The macOS run
+on AC power is still outstanding.
+
 *Proposed amendment (2026-12-21), pending gp-scuderia CIP-0011.* The hotspot
 benchmarks above time primitives in isolation. They do not show what a user
 sees when fitting a whole model, and nobody outside this repository can rerun
@@ -254,6 +262,25 @@ by the freeze; the scope column is the target for that.
 The two biggest scheduling risks are CIP-001A Phase 4 and the CIP-0019 open
 questions. At the 2027-01-11 checkpoint, anything not on track moves to
 1.20.x.
+
+### Scope checkpoint (2027-01-11)
+
+*Pre-checkpoint assessment, 2026-12-23. The owner confirms or overrides each
+row on 2027-01-11.* "On track" means the CIP can be merged by the rc1 freeze
+(2027-01-25) without changing a default after rc1.
+
+| CIP | State on 2026-12-23 | Recommendation |
+|-----|---------------------|----------------|
+| CIP-0018 kernel input and diagonal gradients | Proposed; no implementation commits | Move to 1.20.x unless Phase 1 is Accepted and merged by 2027-01-11 |
+| CIP-0019 block Laplace and softmax | Proposed; branch `lawrennd/cip0019-multiclass-likelihood` holds only the proposal; seven open questions undecided | Move to 1.20.x. `LaplaceBlock` removal stays in 1.20.0 only if it lands independently |
+| CIP-001A state-space | Proposed; no implementation commits | Move to 1.20.x. Phases 1 to 3 cannot reach Accepted, implementation and review in four weeks |
+| CIP-000B latent explorer (vidden) | In Progress; four open items (demo port, Plotly skeleton, examples off `visualize`, example docs) | Keep. The `visualize` deprecation warning already ships; the remaining items are in vidden and the examples, not GPy defaults, so they can land up to the freeze |
+
+None of the moved CIPs changes a default, so moving them does not affect the
+freeze rule. The model-level performance gate is also covered by the
+checkpoint: gp-scuderia has no `v0.1.0` tag and its CIP-0011 is Proposed, so
+unless that changes by 2027-01-11 the model-level gate moves to 1.20.x and
+the hotspot gate alone blocks rc1.
 
 ### Open bugs
 

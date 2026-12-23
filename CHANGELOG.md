@@ -4,7 +4,7 @@
 
 ## v1.16.1 (2026-12-18)
 
-* security (CIP-001E, #1397, CWE-95): `Model.load_model()` / `Model.from_dict()` and the nested kernel, likelihood, link function, mapping, inference method, normalizer and warping function `from_dict` methods no longer `eval()` the `"class"` field of a saved JSON model. Class names are now resolved by `GPy.util.serialization.resolve_gpy_class`, which accepts only dotted `GPy.*` identifier paths and requires a subclass of the expected base; anything else raises `ValueError`. Models written by `save_model()` / `to_dict()` load unchanged. Anyone who loaded an untrusted `model.json` / `model.zip` with 1.16.0 or earlier should treat that file as having been able to run code. Reported by Dilanka Kaushal Hewage (r3vpwnx)
+* security (CIP-001E, #1397, CWE-95): `Model.load_model()` / `Model.from_dict()` and the nested kernel, likelihood, link function, mapping, inference method, normalizer and warping function `from_dict` methods no longer `eval()` the `"class"` field of a saved JSON model. Class names are now resolved by `GPy.util.serialization.resolve_gpy_class`, which accepts only dotted `GPy.*` identifier paths and requires a subclass of the expected base; anything else raises `ValueError`. Models written by `save_model()` / `to_dict()` load unchanged. Anyone who loaded an untrusted `model.json` / `model.zip` with 1.16.0 or earlier should treat that file as having been able to run code. Assigned CVE-2026-155914 (CVSS 3.1 7.8; affects GPy 1.8.1 up to but not including 1.16.1). Reported by Dilanka Kaushal Hewage (r3vpwnx)
 * add `SECURITY.md` with supported versions and a private reporting route
 
 ## v1.16.0 (2026-12-11)

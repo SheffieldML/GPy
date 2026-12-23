@@ -1,0 +1,105 @@
+name: Performance gate (CIP-001F)
+
+# Runs benchmarks/cip000E against GPy 1.16.1 built with Cython, on Linux
+# multicore with OpenBLAS and with MKL. In the report, "main" is the 1.16.1
+# baseline and "branch" is the tree under test; ratios are branch / 1.16.1.
+
+on:
+  workflow_dispatch:
+    inputs:
+      reps:
+        description: Repetitions per benchmark
+        default: "5"
+  pull_request:
+    paths:
+      - ".github/workflows/performance-gate.yml"
+      - "benchmarks/cip000E/**"
+
+jobs:
+  baseline-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.16.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build 1.16.1 wheel with Cython extensions
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel --outdir wheels .
+          python - <<'EOF'
+          import pathlib, zipfile
+          whl = next(pathlib.Path("wheels").glob("*.whl"))
+          exts = [n for n in zipfile.ZipFile(whl).namelist() if n.endswith(".so")]
+          print(whl.name, "compiled extensions:", len(exts))
+          assert exts, "1.16.1 wheel has no Cython extensions"
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpy-1.16.1-wheel
+          path: wheels/*.whl
+
+  gate:
+    needs: baseline-wheel
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        blas: [openblas, mkl]
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      REPS: ${{ github.event.inputs.reps || '5' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tree
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.16.1
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: gpy-1.16.1-wheel
+          path: wheels
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: ""
+          auto-activate-base: false
+      - name: Create environments
+        run: |
+          if [ "${{ matrix.blas }}" = "mkl" ]; then
+            blas_spec='libblas=*=*mkl'
+          else
+            blas_spec='libblas=*=*openblas'
+          fi
+          for env in baseline tree; do
+            conda create -y -q -n "$env" -c conda-forge python=3.12 \
+              "numpy>=2.4.6" "scipy>=1.17.1" "$blas_spec" pip six
+            conda run -n "$env" python -m pip install -q "paramz>=0.10.0"
+          done
+          conda run -n baseline python -m pip install -q --no-deps wheels/*.whl
+          conda run -n tree python -m pip install -q --no-deps ./tree
+          for env in baseline tree; do
+            echo "::group::$env"
+            conda run -n "$env" python -c "import GPy, numpy; print(GPy.__version__, GPy.__file__); numpy.show_config()"
+            echo "::endgroup::"
+          done
+      - name: Run benchmark suite
+        run: |
+          python_of() { conda run -n "$1" python -c 'import sys; print(sys.executable)'; }
+          python3 tree/benchmarks/cip000E/run_main_vs_branch.py \
+            --main-root baseline --main-python "$(python_of baseline)" \
+            --branch-root tree --branch-python "$(python_of tree)" \
+            --reps "$REPS" \
+            --host-note "GitHub ubuntu-latest, $(nproc) cores, conda-forge ${{ matrix.blas }}" \
+            --out-dir "results-${{ matrix.blas }}"
+          cat "results-${{ matrix.blas }}/main_vs_branch.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: performance-gate-${{ matrix.blas }}
+          path: results-${{ matrix.blas }}/

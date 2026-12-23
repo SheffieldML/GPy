@@ -27,6 +27,8 @@ def _run_suite(
     # Copy the suite into the target repo so ``uv run`` resolves *that* project's
     # editable GPy (uv discovers the project from the script path, not cwd alone).
     # With an explicit ``python``, the interpreter's installed GPy is used instead.
+    # Absolute, because the subprocess runs with cwd=repo.
+    repo = Path(repo).resolve()
     local_suite = repo / "benchmarks" / "cip000E" / "_bench_suite_run.py"
     local_suite.parent.mkdir(parents=True, exist_ok=True)
     local_suite.write_text(suite.read_text())

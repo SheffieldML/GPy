@@ -56,6 +56,11 @@ def _run_suite(
             text=True,
             env=env,
         )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"Suite failed on {label} (exit {exc.returncode}):\n"
+            f"stdout={exc.stdout}\nstderr={exc.stderr}"
+        ) from exc
     finally:
         try:
             local_suite.unlink()

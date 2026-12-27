@@ -367,7 +367,7 @@ class TestKernelParameterLinking:
         "kernel_class, kwargs, parameter_count",
         [
             (GPy.kern.TruncLinear, {}, 2),
-            (GPy.kern.TruncLinear_inf, {"interval": [0, 1]}, 1),
+            (GPy.kern.TruncLinear_inf, {"interval": [-0.5, 2.0]}, 1),
         ],
     )
     def test_truncated_linear(self, kernel_class, kwargs, parameter_count, ARD):

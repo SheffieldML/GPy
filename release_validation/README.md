@@ -51,3 +51,20 @@ uv run python release_validation/downstream/run_downstream.py \
 ```
 
 Reports only tests that pass on the baseline and fail on the candidate.
+
+## Parity with GPy 1.16.0 (gp-scuderia)
+
+`.github/workflows/gp-scuderia.yml` compares this tree with GPy 1.16.0 through
+[gp-scuderia](https://github.com/SheffieldML/gp-scuderia). It covers log likelihoods,
+predictions, gradients and the Bayesian GPLVM bound. Unlike the rest of this suite it also
+runs on pull requests that change `GPy/`. To run the stored comparison locally, with
+`<ref>` the `GP_SCUDERIA_REF` in the workflow:
+
+```bash
+uv sync
+uv pip install "gp-scuderia @ git+https://github.com/SheffieldML/gp-scuderia@<ref>"
+.venv/bin/gp-scuderia compare gpy --against gpy@1.16.0
+```
+
+A mismatch is an intended change, recorded in the release notes, or a bug. gp-scuderia is a
+CI tool, not a GPy dependency.

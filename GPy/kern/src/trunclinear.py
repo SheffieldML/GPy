@@ -197,18 +197,26 @@ class TruncLinear_inf(Kern):
             self.variances.gradient[:] = np.einsum("nq,n->", tmp, dL_dKdiag)
 
     def gradients_X(self, dL_dK, X, X2=None):
-        XX = self._product(X, X2)
         if X2 is None:
-            Xp = (self.variances * (X - self.delta)) * (XX > 0)
-        else:
-            Xp = (self.variances * (X2 - self.delta)) * (XX > 0)
-        if X2 is None:
-            return np.einsum("nmq,nm->nq", Xp, dL_dK) + np.einsum("mnq,nm->mq", Xp, dL_dK)
-        else:
-            return np.einsum("nmq,nm->nq", Xp, dL_dK)
+            dL_dK = dL_dK + dL_dK.T
+            X2 = X
+        X_X2 = X[:, None, :] - X2[None, :, :]
+        dK_dX = self.variances * (
+            np.sign(X_X2) * np.square(X_X2) / 2
+            + X2[None, :, :] * (self.interval[1] - self.interval[0])
+            - (self.interval[1] * self.interval[1] - self.interval[0] * self.interval[0]) / 2
+        )
+        return np.einsum("nmq,nm->nq", dK_dX, dL_dK)
 
     def gradients_X_diag(self, dL_dKdiag, X):
-        return 2.0 * self.variances * dL_dKdiag[:, None] * (X - self.delta)
+        return (
+            self.variances
+            * dL_dKdiag[:, None]
+            * (
+                2.0 * X * (self.interval[1] - self.interval[0])
+                - (self.interval[1] * self.interval[1] - self.interval[0] * self.interval[0])
+            )
+        )
 
     def input_sensitivity(self):
         return np.ones(self.input_dim) * self.variances

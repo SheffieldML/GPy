@@ -367,7 +367,7 @@ class TestKernelParameterLinking:
         "kernel_class, kwargs, parameter_count",
         [
             (GPy.kern.TruncLinear, {}, 2),
-            (GPy.kern.TruncLinear_inf, {"interval": [0, 1]}, 1),
+            (GPy.kern.TruncLinear_inf, {"interval": [-0.5, 2.0]}, 1),
         ],
     )
     def test_truncated_linear(self, kernel_class, kwargs, parameter_count, ARD):
@@ -381,6 +381,9 @@ class TestKernelParameterLinking:
         assert Kern_check_dK_dtheta(kernel, X=X).checkgrad()
         assert Kern_check_dK_dtheta(kernel, X=X, X2=X[:2]).checkgrad()
         assert Kern_check_dKdiag_dtheta(kernel, X=X).checkgrad()
+        assert Kern_check_dK_dX(kernel, X=X).checkgrad()
+        assert Kern_check_dK_dX(kernel, X=X, X2=X[:2] + 0.5).checkgrad()
+        assert Kern_check_dKdiag_dX(kernel, X=X).checkgrad()
 
     @pytest.mark.parametrize("idx_p", [0, 1])
     def test_detime(self, idx_p):

@@ -1,0 +1,84 @@
+name: gp-scuderia parity (CIP-001F)
+
+# Compares this tree with GPy 1.16.0 using gp-scuderia: log likelihoods, predictions, gradients and
+# the Bayesian GPLVM bound. A mismatch is either an intended 1.20 change, recorded in the release
+# notes, or a bug (CIP-0010 Workstream C, CIP-001F).
+#
+# gp-scuderia is a CI tool, never a GPy dependency. Its goldens and tolerances ship with it, so
+# GP_SCUDERIA_REF pins the numbers we are compared with. Move it to v0.1.0 once that is tagged.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - "release/**"
+    tags:
+      - "v*rc*"
+  pull_request:
+    paths:
+      - "GPy/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/gp-scuderia.yml"
+
+permissions:
+  contents: read
+
+env:
+  GP_SCUDERIA_REF: 30858c7b7b35fd7710de786cb7ddbaf8ead29f5c
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install this tree and gp-scuderia
+        run: |
+          uv sync --no-default-groups
+          uv pip install "gp-scuderia @ git+https://github.com/SheffieldML/gp-scuderia@$GP_SCUDERIA_REF"
+
+      # The environment the 1.16.0 reference numbers were made in, from gp-scuderia's own pins.
+      - name: Install GPy 1.16.0 and gp-scuderia
+        run: |
+          uv venv --python 3.11 "$RUNNER_TEMP/base"
+          .venv/bin/gp-scuderia pins gpy@1.16.0 > "$RUNNER_TEMP/base-pins.txt"
+          uv pip install --python "$RUNNER_TEMP/base/bin/python" -r "$RUNNER_TEMP/base-pins.txt" \
+            "gp-scuderia @ git+https://github.com/SheffieldML/gp-scuderia@$GP_SCUDERIA_REF"
+
+      # Run from outside the tree, so neither environment can import GPy from the working directory.
+      - name: Check which GPy each environment imports
+        run: |
+          tree="$PWD"
+          cd "$RUNNER_TEMP"
+          "$tree/.venv/bin/python" -c "import sys, GPy; print(GPy.__version__, GPy.__file__); assert GPy.__file__.startswith(sys.argv[1] + '/GPy/')" "$tree"
+          base/bin/python -c "import GPy; print(GPy.__version__, GPy.__file__); assert GPy.__version__ == '1.16.0'"
+
+      - name: Compare with the stored 1.16.0 numbers
+        run: |
+          tree="$PWD"
+          cd "$RUNNER_TEMP"
+          "$tree/.venv/bin/gp-scuderia" compare gpy --mode tree --against gpy@1.16.0 --json parity/compare.json
+
+      # The stored models have 5 to 8 points. These have up to 2000, enough to exercise the LQ default.
+      - name: Compare with 1.16.0 at benchmark sizes
+        if: always()
+        run: |
+          tree="$PWD"
+          cd "$RUNNER_TEMP"
+          base/bin/gp-scuderia benchmarks generate --out bench --tier pr
+          "$tree/.venv/bin/gp-scuderia" benchmarks run gpy --mode tree --data bench --json parity/benchmarks.json
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gp-scuderia-parity
+          path: ${{ runner.temp }}/parity

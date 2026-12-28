@@ -88,35 +88,23 @@ class Linear(Kern):
         """
         Given the derivative of the objective K(dL_dK), compute the second derivative of K wrt X and X2:
 
-        returns the full covariance matrix [QxQ] of the input dimensionfor each pair or vectors, thus
-        the returned array is of shape [NxNxQxQ].
-
         ..math:
-            \\frac{\\partial^2 K}{\\partial X2 ^2} = - \\frac{\\partial^2 K}{\\partial X\\partial X2}
+            \\frac{\\partial^2 K}{\\partial X\\partial X2} = \\mathrm{diag}(variances)
 
         ..returns:
             dL2_dXdX2:  [NxMxQxQ] for X [NxQ] and X2[MxQ] (X2 is X if, X2 is None)
-                        Thus, we return the second derivative in X2.
         """
         if X2 is None:
             X2 = X
-        return np.zeros((X.shape[0], X2.shape[0], X.shape[1], X.shape[1]))
-        # if X2 is None: dL_dK = (dL_dK+dL_dK.T)/2
-        # if X2 is None:
-        #    return np.ones(np.repeat(X.shape, 2)) * (self.variances[None,:] + self.variances[:, None])[None, None, :, :]
-        # else:
-        #    return np.ones((X.shape[0], X2.shape[0], X.shape[1], X.shape[1])) * (self.variances[None,:] + self.variances[:, None])[None, None, :, :]
+        dL_dK = np.broadcast_to(dL_dK, (X.shape[0], X2.shape[0]))
+        return dL_dK[:, :, None, None] * np.diag(self.variances.values * np.ones(X.shape[1]))
 
     def gradients_X_diag(self, dL_dKdiag, X):
         return 2.0 * self.variances * dL_dKdiag[:, None] * X
 
     def gradients_XX_diag(self, dL_dKdiag, X):
-        return np.zeros((X.shape[0], X.shape[1], X.shape[1]))
-
-        # dims = X.shape
-        # if cov:
-        #    dims += (X.shape[1],)
-        # return 2*np.ones(dims)*self.variances
+        dL_dKdiag = np.broadcast_to(np.ravel(dL_dKdiag), X.shape[0])
+        return dL_dKdiag[:, None, None] * np.diag(self.variances.values * np.ones(X.shape[1]))
 
     def input_sensitivity(self, summarize=True):
         return np.ones(self.input_dim) * self.variances

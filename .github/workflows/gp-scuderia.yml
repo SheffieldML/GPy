@@ -5,7 +5,7 @@ name: gp-scuderia parity (CIP-001F)
 # notes, or a bug (CIP-0010 Workstream C, CIP-001F).
 #
 # gp-scuderia is a CI tool, never a GPy dependency. Its goldens and tolerances ship with it, so
-# GP_SCUDERIA_REF pins the numbers we are compared with. Move it to v0.1.0 once that is tagged.
+# GP_SCUDERIA_REF pins the numbers we are compared with. Read its CHANGELOG.md before moving it.
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 env:
-  GP_SCUDERIA_REF: 30858c7b7b35fd7710de786cb7ddbaf8ead29f5c
+  GP_SCUDERIA_REF: v0.1.0
 
 jobs:
   parity:

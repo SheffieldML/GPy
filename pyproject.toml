@@ -64,7 +64,7 @@ exclude = [
 dev = [
     "matplotlib>=3.11.2",
     "pytest>=9.2.0",
-    "pods>=0.1.19",
+    "pods>=0.1.20",
     "ruff==0.17.8",
     "pytest-cov>=7.1.0",
 ]

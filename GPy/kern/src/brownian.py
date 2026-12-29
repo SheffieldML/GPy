@@ -35,7 +35,13 @@ class Brownian(Kern):
 
         input_dict = super(Brownian, self)._save_to_input_dict()
         input_dict["class"] = "GPy.kern.Brownian"
+        input_dict["variance"] = self.variance.values.tolist()
         return input_dict
+
+    @staticmethod
+    def _build_from_input_dict(kernel_class, input_dict):
+        input_dict.pop("useGPU", None)
+        return Brownian(**input_dict)
 
     def K(self, X, X2=None):
         return brownian_ops.brownian_K(X, self.variance.values, X2=X2)

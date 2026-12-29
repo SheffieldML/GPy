@@ -19,7 +19,7 @@ jobs:
   baseline-wheel:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: v1.16.1
       - uses: actions/setup-python@v5
@@ -54,10 +54,10 @@ jobs:
     env:
       REPS: ${{ github.event.inputs.reps || '5' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tree
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: v1.16.1
           path: baseline

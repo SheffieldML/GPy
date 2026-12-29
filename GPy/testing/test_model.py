@@ -276,6 +276,27 @@ class TestMisc:
         assert gc.checkgrad()
         assert gc2.checkgrad()
 
+    @pytest.mark.parametrize("ARD", [False, True])
+    def test_predict_jacobian_linear_kernel(self, ARD):
+        """With a linear kernel the Jacobian is the weight vector, which has a closed form posterior."""
+        rng = np.random.RandomState(0)
+        X = rng.randn(10, 2)
+        Y = X.dot([[1.0], [2.0]]) + 0.1 * rng.randn(10, 1)
+        variances = np.array([1.5, 0.4]) if ARD else np.array([1.5])
+        noise = 0.1
+        kernel = GPy.kern.Linear(2, variances=variances, ARD=ARD)
+        m = GPy.models.GPRegression(X, Y, kernel, noise_var=noise)
+
+        weight_cov = np.linalg.inv(np.diag(1.0 / (variances * np.ones(2))) + X.T.dot(X) / noise)
+        weight_mean = weight_cov.dot(X.T).dot(Y) / noise
+
+        Xnew = rng.randn(3, 2)
+        mean, var = m.predict_jacobian(Xnew)
+        np.testing.assert_allclose(mean, np.tile(weight_mean, (3, 1, 1)), rtol=1e-5)
+        np.testing.assert_allclose(var, np.tile(weight_cov, (3, 1, 1)), rtol=1e-5)
+        _, var = m.predict_jacobian(Xnew, full_cov=True)
+        np.testing.assert_allclose(var, np.tile(weight_cov, (3, 3, 1, 1)), rtol=1e-5)
+
     def test_predict_uncertain_inputs(self):
         """Projection of Gaussian through a linear function is still gaussian, and moments are analytical to compute, so we can check this case for predictions easily"""
         self.setup_method()

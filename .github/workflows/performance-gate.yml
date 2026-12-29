@@ -65,7 +65,7 @@ jobs:
         with:
           name: gpy-1.16.1-wheel
           path: wheels
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: conda-incubator/setup-miniconda@v4
         with:
           miniforge-version: latest
           activate-environment: ""

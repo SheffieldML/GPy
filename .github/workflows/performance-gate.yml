@@ -36,7 +36,7 @@ jobs:
           print(whl.name, "compiled extensions:", len(exts))
           assert exts, "1.16.1 wheel has no Cython extensions"
           EOF
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: gpy-1.16.1-wheel
           path: wheels/*.whl
@@ -99,7 +99,7 @@ jobs:
             --host-note "GitHub ubuntu-latest, $(nproc) cores, conda-forge ${{ matrix.blas }}" \
             --out-dir "results-${{ matrix.blas }}"
           cat "results-${{ matrix.blas }}/main_vs_branch.md" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: performance-gate-${{ matrix.blas }}
           path: results-${{ matrix.blas }}/

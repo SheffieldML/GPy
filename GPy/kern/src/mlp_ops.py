@@ -15,6 +15,7 @@ import math
 from typing import Any, NamedTuple
 
 from ...util.backend import NUMPY, Backend, as_f64
+from . import inner_product_ops
 
 FOUR_OVER_TAU = 2.0 / math.pi
 
@@ -28,16 +29,6 @@ class MLPPartials(NamedTuple):
     X2_prod: Any  # (m,)
 
 
-def _row_prod(X, w, b, xp):
-    """``sum_q w_q x_{iq}^2 + b`` for each row ``i``."""
-    return xp.sum(xp.square(X) * w, axis=1) + b
-
-
-def _gram(X, X2, w, b, xp):
-    """``X diag(w) X2' + b``, the unnormalised Gram matrix."""
-    return xp.dot(X * w, X2.T) + b
-
-
 def mlp_K(X, variance, weight_variance, bias_variance, X2=None, backend: Backend = NUMPY):
     """MLP Gram matrix, shape ``(n, m)``."""
     xp = backend.xp
@@ -45,10 +36,9 @@ def mlp_K(X, variance, weight_variance, bias_variance, X2=None, backend: Backend
     var = as_f64(backend, variance)
     w = as_f64(backend, weight_variance)
     b = as_f64(backend, bias_variance)
-    X2 = X if X2 is None else as_f64(backend, X2)
-    X_denom = xp.sqrt(_row_prod(X, w, b, xp) + 1.0)
-    X2_denom = xp.sqrt(_row_prod(X2, w, b, xp) + 1.0)
-    normalised = _gram(X, X2, w, b, xp) / X_denom[:, None] / X2_denom[None, :]
+    X_denom = xp.sqrt(inner_product_ops.squared_norm(X, w, backend=backend) + b + 1.0)
+    X2_denom = X_denom if X2 is None else xp.sqrt(inner_product_ops.squared_norm(X2, w, backend=backend) + b + 1.0)
+    normalised = (inner_product_ops.inner_product(X, X2, w, backend=backend) + b) / X_denom[:, None] / X2_denom[None, :]
     return var * FOUR_OVER_TAU * xp.arcsin(normalised)
 
 
@@ -59,7 +49,7 @@ def mlp_kdiag(X, variance, weight_variance, bias_variance, backend: Backend = NU
     var = as_f64(backend, variance)
     w = as_f64(backend, weight_variance)
     b = as_f64(backend, bias_variance)
-    X_prod = _row_prod(X, w, b, xp)
+    X_prod = inner_product_ops.squared_norm(X, w, backend=backend) + b
     return var * FOUR_OVER_TAU * xp.arcsin(X_prod / (X_prod + 1.0))
 
 
@@ -73,20 +63,24 @@ def mlp_partials(X, X2, variance, weight_variance, bias_variance, backend: Backe
     var = as_f64(backend, variance)
     w = as_f64(backend, weight_variance)
     b = as_f64(backend, bias_variance)
-    X_prod = _row_prod(X, w, b, xp)
-    if X2 is None:
-        X2, X2_prod = X, X_prod
-    else:
-        X2 = as_f64(backend, X2)
-        X2_prod = _row_prod(X2, w, b, xp)
-    gram = _gram(X, X2, w, b, xp)
+    X_prod = inner_product_ops.squared_norm(X, w, backend=backend) + b
+    X2_prod = X_prod if X2 is None else inner_product_ops.squared_norm(X2, w, backend=backend) + b
+    gram = inner_product_ops.inner_product(X, X2, w, backend=backend) + b
     dK_dgram = var * FOUR_OVER_TAU / xp.sqrt((X_prod[:, None] + 1.0) * (X2_prod[None, :] + 1.0) - xp.square(gram))
     return MLPPartials(dK_dgram, gram, X_prod, X2_prod)
 
 
-def mlp_gradients_params(
-    dL_dK, X, X2, K, partials, variance, weight_variance, bias_variance, ARD=False, backend: Backend = NUMPY
-):
+def _weighted_partials(dL_dK, partials, backend):
+    """``C``, ``a`` and ``d`` of ``inner_product_ops`` for the MLP covariance."""
+    xp = backend.xp
+    C = partials.dK_dgram * dL_dK
+    C_gram = C * partials.gram
+    a = -xp.sum(C_gram, axis=1) / (partials.X_prod + 1.0) / 2.0
+    d = -xp.sum(C_gram, axis=0) / (partials.X2_prod + 1.0) / 2.0
+    return C, a, d
+
+
+def mlp_gradients_params(dL_dK, X, X2, K, partials, variance, ARD=False, backend: Backend = NUMPY):
     """Gradients of ``sum(dL_dK * K)`` with respect to the parameters.
 
     ``partials`` comes from ``mlp_partials`` for the same inputs and parameters.
@@ -94,26 +88,11 @@ def mlp_gradients_params(
     """
     xp = backend.xp
     dL_dK = as_f64(backend, dL_dK)
-    X = as_f64(backend, X)
-    X2 = X if X2 is None else as_f64(backend, X2)
-    var = as_f64(backend, variance)
-    w = as_f64(backend, weight_variance)
-    b = as_f64(backend, bias_variance)
-    dK_dgram, gram, X_prod, X2_prod = partials
-
-    dvar = xp.sum(dL_dK * K) / var
-    common = dK_dgram * dL_dK
-    common_gram = common * gram
-    rows = xp.sum(common_gram, axis=1) / (X_prod + 1.0)
-    cols = xp.sum(common_gram, axis=0) / (X2_prod + 1.0)
-    if ARD:
-        # sum_nm common_nm X_nq X2_mq, without an (n, m, q) array
-        dw_pair = xp.sum(xp.dot(common, X2) * X, axis=0)
-        dw = dw_pair - (xp.dot(rows, xp.square(X)) + xp.dot(cols, xp.square(X2))) / 2.0
-    else:
-        dw = (xp.sum(common * (gram - b)) - (xp.dot(rows, X_prod - b) + xp.dot(cols, X2_prod - b)) / 2.0) / w
-    db = xp.sum(common) - (xp.sum(rows) + xp.sum(cols)) / 2.0
-    return dvar, dw, db
+    dvar = xp.sum(dL_dK * K) / as_f64(backend, variance)
+    C, a, d = _weighted_partials(dL_dK, partials, backend)
+    dw = inner_product_ops.gradients_weights(C, X, X2, a, d, ARD=ARD, backend=backend)
+    # The bias is added to the inner product and to both norms.
+    return dvar, dw, xp.sum(C) + xp.sum(a) + xp.sum(d)
 
 
 def mlp_gradients_X(dL_dK, X, X2, partials, weight_variance, backend: Backend = NUMPY):
@@ -122,21 +101,11 @@ def mlp_gradients_X(dL_dK, X, X2, partials, weight_variance, backend: Backend = 
     When ``X2`` is ``None``, ``dX2`` equals ``dX``, and ``dL_dK`` is symmetrised
     before the gradient is formed (as in the class implementation).
     """
-    xp = backend.xp
-    dL_dK = as_f64(backend, dL_dK)
-    X = as_f64(backend, X)
-    w = as_f64(backend, weight_variance)
-    dK_dgram, gram, X_prod, X2_prod = partials
-    common = dK_dgram * dL_dK
+    C, a, d = _weighted_partials(as_f64(backend, dL_dK), partials, backend)
+    dX = inner_product_ops.gradients_X(C, X, X2, weight_variance, a, d, backend=backend)
     if X2 is None:
-        common = common + common.T
-        dX = xp.dot(common, X) * w - (xp.sum(common * gram, axis=1) / (X_prod + 1.0))[:, None] * X * w
         return dX, dX
-    X2 = as_f64(backend, X2)
-    common_gram = common * gram
-    dX = xp.dot(common, X2) * w - (xp.sum(common_gram, axis=1) / (X_prod + 1.0))[:, None] * X * w
-    dX2 = xp.dot(common.T, X) * w - (xp.sum(common_gram, axis=0) / (X2_prod + 1.0))[:, None] * X2 * w
-    return dX, dX2
+    return dX, inner_product_ops.gradients_X(C.T, X2, X, weight_variance, d, a, backend=backend)
 
 
 def mlp_gradients(dL_dK, X, X2, variance, weight_variance, bias_variance, ARD=False, backend: Backend = NUMPY):
@@ -147,9 +116,7 @@ def mlp_gradients(dL_dK, X, X2, variance, weight_variance, bias_variance, ARD=Fa
     """
     K = mlp_K(X, variance, weight_variance, bias_variance, X2=X2, backend=backend)
     partials = mlp_partials(X, X2, variance, weight_variance, bias_variance, backend=backend)
-    params = mlp_gradients_params(
-        dL_dK, X, X2, K, partials, variance, weight_variance, bias_variance, ARD=ARD, backend=backend
-    )
+    params = mlp_gradients_params(dL_dK, X, X2, K, partials, variance, ARD=ARD, backend=backend)
     return params + mlp_gradients_X(dL_dK, X, X2, partials, weight_variance, backend=backend)
 
 
@@ -167,9 +134,7 @@ def mlp_gradients_diag(dL_dKdiag, X, variance, weight_variance, bias_variance, A
 
     K = mlp_kdiag(X, var, w, b, backend=backend)
     dvar = xp.sum(dL_dKdiag * K) / var
-    X_prod = _row_prod(X, w, b, xp)
+    X_prod = inner_product_ops.squared_norm(X, w, backend=backend) + b
     common = var * FOUR_OVER_TAU / (xp.sqrt(1 - xp.square(X_prod / (X_prod + 1))) * xp.square(X_prod + 1)) * dL_dKdiag
-    dw = xp.dot(common, xp.square(X)) if ARD else xp.sum(common * (X_prod - b)) / w
-    db = xp.sum(common)
-    dX = common[:, None] * X * w * 2
-    return dvar, dw, db, dX
+    dw = inner_product_ops.gradients_weights_diag(common, X, ARD=ARD, backend=backend)
+    return dvar, dw, xp.sum(common), inner_product_ops.gradients_X_diag(common, X, w, backend=backend)

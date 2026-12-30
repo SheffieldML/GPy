@@ -23,9 +23,9 @@ class ODE_UY(Kern):
         super(ODE_UY, self).__init__(input_dim, active_dims, name)
 
         self.variance_Y = Param("variance_Y", variance_Y, Logexp())
-        self.variance_U = Param("variance_U", variance_Y, Logexp())
+        self.variance_U = Param("variance_U", variance_U, Logexp())
         self.lengthscale_Y = Param("lengthscale_Y", lengthscale_Y, Logexp())
-        self.lengthscale_U = Param("lengthscale_U", lengthscale_Y, Logexp())
+        self.lengthscale_U = Param("lengthscale_U", lengthscale_U, Logexp())
 
         self.link_parameters(self.variance_Y, self.variance_U, self.lengthscale_Y, self.lengthscale_U)
 

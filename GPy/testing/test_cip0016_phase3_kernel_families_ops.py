@@ -11,7 +11,15 @@ import numpy as np
 import pytest
 
 import GPy
-from GPy.kern.src import brownian_ops, linear_ops, mlp_ops, spline_ops, stationary_variant_ops, static_ops
+from GPy.kern.src import (
+    brownian_ops,
+    inner_product_ops,
+    linear_ops,
+    mlp_ops,
+    spline_ops,
+    stationary_variant_ops,
+    static_ops,
+)
 from GPy.testing._jax_support import jax_backend
 from GPy.util.backend import NUMPY
 
@@ -288,6 +296,29 @@ def test_jax_mlp_K_and_kdiag_match_numpy(ARD, X2_given):
     _jit_matches_numpy(
         lambda be, XX, v, ww, b: mlp_ops.mlp_kdiag(XX, v, ww, b, backend=be),
         (X, np.array([1.1]), w, np.array([0.4])),
+    )
+
+
+@pytest.mark.parametrize("ARD", [False, True])
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_inner_product_gradients_match_autodiff(ARD, X2_given):
+    """The shared gradients equal ``jax.grad`` for a covariance that uses ``s`` alone (CIP-0021)."""
+    jax, jnp, backend = jax_backend()
+    X, X2, dL, dL2 = _data(2)
+    XX2 = X2 if X2_given else None
+    dLb = dL2 if X2_given else dL
+    w = np.array([0.8, 1.3]) if ARD else np.array([0.9])
+
+    def loss(ww, XX):
+        return jnp.sum(jnp.asarray(dLb) * jnp.sin(inner_product_ops.inner_product(XX, XX2, ww, backend=backend)))
+
+    C = dLb * np.cos(inner_product_ops.inner_product(X, XX2, w))
+    dw, dX = jax.grad(loss, argnums=(0, 1))(jnp.asarray(w), jnp.asarray(X))
+    ours = inner_product_ops.gradients_weights(C, X, XX2, ARD=ARD)
+    np.testing.assert_allclose(np.reshape(dw, -1), np.reshape(ours, -1), rtol=1e-10)
+    np.testing.assert_allclose(dX, inner_product_ops.gradients_X(C, X, XX2, w), rtol=1e-10, atol=1e-12)
+    _jit_matches_numpy(
+        lambda be, CC, XX: inner_product_ops.gradients_X(CC, XX, XX2, w, backend=be), (jnp.asarray(C), X)
     )
 
 

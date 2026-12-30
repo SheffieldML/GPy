@@ -65,8 +65,6 @@ class MLP(Kern):
             self.K(X, X2),
             self._partials(X, X2),
             self.variance.values,
-            self.weight_variance.values,
-            self.bias_variance.values,
             ARD=self.ARD,
         )
         self.variance.gradient = dvar

@@ -62,6 +62,24 @@ def test_mocap_parse_text(tmp_path):
     np.testing.assert_allclose(points[0][:, 0], [1.0, 1.1])
 
 
+@pytest.mark.parametrize("axis", [0, 1, 2])
+def test_mocap_load_text_data_drops_markers_missing_on_any_axis(tmp_path, axis):
+    """A marker with a missing value in X, Y or Z is removed from the data and the connections."""
+    data = np.arange(1.0, 28.0).reshape(3, 9)
+    data[1, 3 + axis] = -9999.99  # second marker, missing in one frame
+    header = [f"{name}_{coord}" for name in ("LHip", "LKnee", "LToe") for coord in "XYZ"]
+    lines = ["\t".join(["Frame", "Time", *header, "End"])]
+    # parse_text ignores the last column of the file.
+    lines += ["\t".join(f"{v:g}" for v in (i, 0.1 * i, *row, 0)) for i, row in enumerate(data)]
+    (tmp_path / "walk.txt").write_text("\n".join(lines) + "\n")
+    (tmp_path / "connections.txt").write_text("LHip,LKnee\nLHip,LToe\n")
+
+    Y, connect = mocap.load_text_data("walk", str(tmp_path), centre=False)
+
+    np.testing.assert_allclose(Y, data[:, [0, 6, 1, 7, 2, 8]] / 400.0)
+    np.testing.assert_array_equal(connect, [[False, True], [True, False]])
+
+
 def test_datasets_oil_reads_tab_files(tmp_path, monkeypatch):
     root = tmp_path / "three_phase_oil_flow"
     root.mkdir()

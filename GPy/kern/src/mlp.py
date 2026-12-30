@@ -81,7 +81,6 @@ class MLP(Kern):
         """Gradient of diagonal of covariance with respect to X"""
         return self._comp_grads_diag(dL_dKdiag, X)[3]
 
-    @Cache_this(limit=3, ignore_args=(1,))
     def _comp_grads(self, dL_dK, X, X2=None):
         return mlp_ops.mlp_gradients(
             dL_dK,
@@ -93,7 +92,6 @@ class MLP(Kern):
             ARD=self.ARD,
         )
 
-    @Cache_this(limit=3, ignore_args=(1,))
     def _comp_grads_diag(self, dL_dKdiag, X):
         return mlp_ops.mlp_gradients_diag(
             dL_dKdiag,

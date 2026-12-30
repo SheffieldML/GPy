@@ -3,107 +3,94 @@
 
 
 import numpy as np
+from .inner_product import InnerProduct
 from .kern import Kern
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
-from GPy.core.parameterization.caching import Cache_this
 
 
-class TruncLinear(Kern):
+class TruncLinear(InnerProduct):
     """
     Truncated Linear kernel
 
     .. math::
 
-       k(x,y) = \\sum_{i=1}^input_dim \\sigma^2_i \\max(0, x_iy_i - \\sigma_q)
+       k(x,y) = \\sum_{i=1}^input_dim \\sigma^2_i \\max(0, (x_i - \\delta_i)(y_i - \\delta_i))
 
     :param input_dim: the number of input dimensions
     :type input_dim: int
     :param variances: the vector of variances :math:`\\sigma^2_i`
     :type variances: array or list of the appropriate size (or float if there
                      is only one variance parameter)
+    :param delta: the offsets :math:`\\delta_i`, zero by default
+    :type delta: array or list of the appropriate size (or float if there is
+                 only one variance parameter)
     :param ARD: Auto Relevance Determination. If False, the kernel has only one
                 variance parameter \\sigma^2, otherwise there is one variance
                 parameter per dimension.
     :type ARD: Boolean
     :rtype: kernel object
 
+    As ``max(0, u v)`` is the inner product of ``[max(0, u), max(0, -u)]`` and
+    ``[max(0, v), max(0, -v)]``, this is a linear kernel on twice as many features.
+
     """
 
     def __init__(self, input_dim, variances=None, delta=None, ARD=False, active_dims=None, name="linear"):
         super(TruncLinear, self).__init__(input_dim, active_dims, name)
         self.ARD = ARD
-        if not ARD:
-            if variances is not None:
-                variances = np.asarray(variances)
-                delta = np.asarray(delta)
-                assert variances.size == 1, "Only one variance needed for non-ARD kernel"
-            else:
-                variances = np.ones(1)
-                delta = np.zeros(1)
+        size = self.input_dim if ARD else 1
+        variances = np.ones(size) if variances is None else np.asarray(variances)
+        delta = np.zeros(size) if delta is None else np.asarray(delta)
+        if ARD:
+            assert variances.size == size, "bad number of variances, need one ARD variance per input_dim"
         else:
-            if variances is not None:
-                variances = np.asarray(variances)
-                delta = np.asarray(delta)
-                assert variances.size == self.input_dim, "bad number of variances, need one ARD variance per input_dim"
-            else:
-                variances = np.ones(self.input_dim)
-                delta = np.zeros(self.input_dim)
+            assert variances.size == size, "Only one variance needed for non-ARD kernel"
 
         self.variances = Param("variances", variances, Logexp())
         self.delta = Param("delta", delta)
         self.link_parameter(self.variances)
         self.link_parameter(self.delta)
 
-    @Cache_this(limit=3)
-    def K(self, X, X2=None):
-        XX = self.variances * self._product(X, X2)
-        return XX.sum(axis=-1)
+    def _features(self, X):
+        U = X - self.delta.values
+        return np.hstack([np.maximum(U, 0.0), np.maximum(-U, 0.0)])
 
-    @Cache_this(limit=3)
-    def _product(self, X, X2=None):
-        if X2 is None:
-            X2 = X
-        XX = np.einsum("nq,mq->nmq", X - self.delta, X2 - self.delta)
-        XX[XX < 0] = 0
-        return XX
+    def _feature_weights(self):
+        return np.tile(self.variances.values, 2) if self.ARD else self.variances.values
 
-    def Kdiag(self, X):
-        return (self.variances * np.square(X - self.delta)).sum(axis=-1)
+    def _features_to_X(self, dF, X):
+        U = X - self.delta.values
+        return dF[:, : self.input_dim] * (U > 0) - dF[:, self.input_dim :] * (U < 0)
+
+    def _features_to_weights(self, dw):
+        return dw[: self.input_dim] + dw[self.input_dim :] if self.ARD else dw
+
+    def _k(self, s, p, q):
+        return s
+
+    def _k_diag(self, p):
+        return p
+
+    def _contract(self, dL_dK, X, X2):
+        return dL_dK, None, None
+
+    def _contract_diag(self, dL_dKdiag, p):
+        return dL_dKdiag
+
+    def _set_delta_gradient(self, *dX):
+        # K depends on delta only through X - delta and X2 - delta.
+        ddelta = -sum(g.sum(axis=0) for g in dX)
+        self.delta.gradient = ddelta if self.ARD else ddelta.sum()
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        dK_dvar = self._product(X, X2)
-        if X2 is None:
-            X2 = X
-        dK_ddelta = self.variances * (2 * self.delta - X[:, None, :] - X2[None, :, :]) * (dK_dvar > 0)
-        if self.ARD:
-            self.variances.gradient[:] = np.einsum("nmq,nm->q", dK_dvar, dL_dK)
-            self.delta.gradient[:] = np.einsum("nmq,nm->q", dK_ddelta, dL_dK)
-        else:
-            self.variances.gradient[:] = np.einsum("nmq,nm->", dK_dvar, dL_dK)
-            self.delta.gradient[:] = np.einsum("nmq,nm->", dK_ddelta, dL_dK)
+        super().update_gradients_full(dL_dK, X, X2)
+        dX, dX2 = self.gradients_X_X2(dL_dK, X, X2)
+        self._set_delta_gradient(dX) if X2 is None else self._set_delta_gradient(dX, dX2)
 
     def update_gradients_diag(self, dL_dKdiag, X):
-        if self.ARD:
-            self.variances.gradient[:] = np.einsum("nq,n->q", np.square(X - self.delta), dL_dKdiag)
-            self.delta.gradient[:] = np.einsum("nq,n->q", 2 * self.variances * (self.delta - X), dL_dKdiag)
-        else:
-            self.variances.gradient[:] = np.einsum("nq,n->", np.square(X - self.delta), dL_dKdiag)
-            self.delta.gradient[:] = np.einsum("nq,n->", 2 * self.variances * (self.delta - X), dL_dKdiag)
-
-    def gradients_X(self, dL_dK, X, X2=None):
-        XX = self._product(X, X2)
-        if X2 is None:
-            Xp = (self.variances * (X - self.delta)) * (XX > 0)
-        else:
-            Xp = (self.variances * (X2 - self.delta)) * (XX > 0)
-        if X2 is None:
-            return np.einsum("nmq,nm->nq", Xp, dL_dK) + np.einsum("mnq,nm->mq", Xp, dL_dK)
-        else:
-            return np.einsum("nmq,nm->nq", Xp, dL_dK)
-
-    def gradients_X_diag(self, dL_dKdiag, X):
-        return 2.0 * self.variances * dL_dKdiag[:, None] * (X - self.delta)
+        super().update_gradients_diag(dL_dKdiag, X)
+        self._set_delta_gradient(self.gradients_X_diag(dL_dKdiag, X))
 
     def input_sensitivity(self):
         return np.ones(self.input_dim) * self.variances

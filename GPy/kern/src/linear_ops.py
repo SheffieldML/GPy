@@ -40,21 +40,26 @@ def linear_gradients_X(dL_dK, X, X2, variances, backend: Backend = NUMPY):
 # ----------------------------------------------------------------------- Poly
 
 
-def _poly_dK_ds(s, variance, bias, order, backend):
+def poly_k(s, variance, bias, order, backend: Backend = NUMPY):
+    """The covariance as a function of the scaled dot product ``s``."""
+    return (s + as_scalar(backend, bias)) ** order * as_scalar(backend, variance)
+
+
+def poly_dk_ds(s, variance, bias, order, backend: Backend = NUMPY):
     """Derivative of the covariance with respect to the scaled dot product ``s``."""
-    return as_scalar(backend, variance) * order * (s + as_scalar(backend, bias)) ** (order - 1.0)
+    return (s + as_scalar(backend, bias)) ** (order - 1.0) * (as_scalar(backend, variance) * order)
 
 
 def poly_K(X, variance, scale, bias, order, X2=None, backend: Backend = NUMPY):
     """Polynomial Gram matrix, shape ``(n, m)``."""
     s = inner_product_ops.inner_product(X, X2, scale, backend=backend)
-    return (s + as_scalar(backend, bias)) ** order * as_scalar(backend, variance)
+    return poly_k(s, variance, bias, order, backend=backend)
 
 
 def poly_kdiag(X, variance, scale, bias, order, backend: Backend = NUMPY):
     """Diagonal of the polynomial Gram matrix, computed row by row (no ``n x n`` matrix)."""
     p = inner_product_ops.squared_norm(X, scale, backend=backend)
-    return as_scalar(backend, variance) * (p + as_scalar(backend, bias)) ** order
+    return poly_k(p, variance, bias, order, backend=backend)
 
 
 def poly_gradients_params(dL_dK, X, X2, variance, scale, bias, order, backend: Backend = NUMPY):
@@ -65,7 +70,7 @@ def poly_gradients_params(dL_dK, X, X2, variance, scale, bias, order, backend: B
     xp = backend.xp
     dL_dK = as_f64(backend, dL_dK)
     s = inner_product_ops.inner_product(X, X2, scale, backend=backend)
-    C = dL_dK * _poly_dK_ds(s, variance, bias, order, backend)
+    C = dL_dK * poly_dk_ds(s, variance, bias, order, backend=backend)
     d_variance = xp.sum(dL_dK * (s + as_scalar(backend, bias)) ** order)
     return d_variance, inner_product_ops.gradients_weights(C, X, X2, backend=backend), xp.sum(C)
 
@@ -75,7 +80,7 @@ def poly_gradients_params_diag(dL_dKdiag, X, variance, scale, bias, order, backe
     xp = backend.xp
     dL_dKdiag = as_f64(backend, dL_dKdiag)
     p = inner_product_ops.squared_norm(X, scale, backend=backend)
-    c = dL_dKdiag * _poly_dK_ds(p, variance, bias, order, backend)
+    c = dL_dKdiag * poly_dk_ds(p, variance, bias, order, backend=backend)
     d_variance = xp.sum(dL_dKdiag * (p + as_scalar(backend, bias)) ** order)
     return d_variance, inner_product_ops.gradients_weights_diag(c, X, backend=backend), xp.sum(c)
 
@@ -86,12 +91,12 @@ def poly_gradients_X(dL_dK, X, X2, variance, scale, bias, order, backend: Backen
     When ``X2`` is ``None``, ``X`` is both inputs of ``K``, and both contribute.
     """
     s = inner_product_ops.inner_product(X, X2, scale, backend=backend)
-    C = as_f64(backend, dL_dK) * _poly_dK_ds(s, variance, bias, order, backend)
+    C = as_f64(backend, dL_dK) * poly_dk_ds(s, variance, bias, order, backend=backend)
     return inner_product_ops.gradients_X(C, X, X2, scale, backend=backend)
 
 
 def poly_gradients_X_diag(dL_dKdiag, X, variance, scale, bias, order, backend: Backend = NUMPY):
     """Gradient of ``sum(dL_dKdiag * Kdiag)`` with respect to ``X``, shape ``(n, d)``."""
     p = inner_product_ops.squared_norm(X, scale, backend=backend)
-    c = as_f64(backend, dL_dKdiag) * _poly_dK_ds(p, variance, bias, order, backend)
+    c = as_f64(backend, dL_dKdiag) * poly_dk_ds(p, variance, bias, order, backend=backend)
     return inner_product_ops.gradients_X_diag(c, X, scale, backend=backend)

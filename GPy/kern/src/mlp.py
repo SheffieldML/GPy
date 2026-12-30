@@ -58,7 +58,17 @@ class MLP(Kern):
 
     def update_gradients_full(self, dL_dK, X, X2=None):
         """Derivative of the covariance with respect to the parameters."""
-        dvar, dw, db = self._comp_grads(dL_dK, X, X2)[:3]
+        dvar, dw, db = mlp_ops.mlp_gradients_params(
+            dL_dK,
+            X,
+            X2,
+            self.K(X, X2),
+            self._partials(X, X2),
+            self.variance.values,
+            self.weight_variance.values,
+            self.bias_variance.values,
+            ARD=self.ARD,
+        )
         self.variance.gradient = dvar
         self.weight_variance.gradient = dw
         self.bias_variance.gradient = db
@@ -71,29 +81,28 @@ class MLP(Kern):
 
     def gradients_X(self, dL_dK, X, X2):
         """Derivative of the covariance matrix with respect to X"""
-        return self._comp_grads(dL_dK, X, X2)[3]
+        return self._input_gradients(dL_dK, X, X2)[0]
 
     def gradients_X_X2(self, dL_dK, X, X2):
         """Derivative of the covariance matrix with respect to X"""
-        return self._comp_grads(dL_dK, X, X2)[3:]
+        return self._input_gradients(dL_dK, X, X2)
 
     def gradients_X_diag(self, dL_dKdiag, X):
         """Gradient of diagonal of covariance with respect to X"""
         return self._comp_grads_diag(dL_dKdiag, X)[3]
 
-    @Cache_this(limit=3, ignore_args=(1,))
-    def _comp_grads(self, dL_dK, X, X2=None):
-        return mlp_ops.mlp_gradients(
-            dL_dK,
-            X,
-            X2,
-            self.variance.values,
-            self.weight_variance.values,
-            self.bias_variance.values,
-            ARD=self.ARD,
-        )
+    @Cache_this(limit=3, ignore_args=())
+    def _partials(self, X, X2=None):
+        """The part of the gradients that does not depend on ``dL_dK``.
 
-    @Cache_this(limit=3, ignore_args=(1,))
+        Only this part is cached. The gradients themselves must not be, as ``dL_dK``
+        can change while the inputs and the kernel do not.
+        """
+        return mlp_ops.mlp_partials(X, X2, self.variance.values, self.weight_variance.values, self.bias_variance.values)
+
+    def _input_gradients(self, dL_dK, X, X2):
+        return mlp_ops.mlp_gradients_X(dL_dK, X, X2, self._partials(X, X2), self.weight_variance.values)
+
     def _comp_grads_diag(self, dL_dKdiag, X):
         return mlp_ops.mlp_gradients_diag(
             dL_dKdiag,

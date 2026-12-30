@@ -867,6 +867,64 @@ class TestKernelNonContinuous:
         X2 = self.X2[self.X2[:, -1] != 2]
         assert check_kernel_gradient_functions(kern, X=X, X2=X2, verbose=verbose, fixed_X_dims=-1)
 
+    def test_MLP_gradients_depend_on_dL_dK(self):
+        """The gradients are linear in dL_dK; a cache used to return those of the first call."""
+        kern = GPy.kern.MLP(self.D)
+        dL_dK = np.random.randn(self.X.shape[0], self.X2.shape[0])
+        dL_dKdiag = np.random.randn(self.X.shape[0])
+
+        def gradients(scale):
+            kern.update_gradients_full(scale * dL_dK, self.X, self.X2)
+            full = kern.gradient.copy()
+            kern.update_gradients_diag(scale * dL_dKdiag, self.X)
+            return (
+                full,
+                kern.gradient.copy(),
+                kern.gradients_X(scale * dL_dK, self.X, self.X2),
+                kern.gradients_X_diag(scale * dL_dKdiag, self.X),
+            )
+
+        for once, twice in zip(gradients(1.0), gradients(2.0), strict=True):
+            np.testing.assert_allclose(twice, 2.0 * once, rtol=1e-12)
+
+    def test_MLP_ARD_gradient_memory(self):
+        """The weight gradient does not build an (n, m, input_dim) array."""
+        import tracemalloc
+
+        n, q = 100, 200
+        X, X2 = np.random.randn(n, q), np.random.randn(n, q)
+        kern = GPy.kern.MLP(q, ARD=True)
+        tracemalloc.start()
+        try:
+            kern.update_gradients_full(np.ones((n, n)), X, X2)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        assert peak < n * n * q * 8 / 4
+
+    @pytest.mark.parametrize("sparse", [False, True])
+    def test_MLP_gradient_after_noise_change(self, sparse):
+        """The kernel gradient follows a change in the noise variance alone."""
+        X = np.linspace(0.0, 5.0, 20)[:, None]
+
+        def model(noise):
+            kern = GPy.kern.MLP(1)
+            if sparse:
+                m = GPy.models.SparseGPRegression(X, np.sin(X), kern, Z=X[::5].copy())
+            else:
+                m = GPy.models.GPRegression(X, np.sin(X), kern)
+            m.gradient  # noqa: B018
+            m.likelihood.variance = noise
+            return m
+
+        m = model(0.2)
+        assert m.checkgrad()
+        m = model(0.2)
+        changed = model(0.2).kern.gradient.copy()
+        m.kern.variance = 2.0
+        m.kern.variance = 1.0  # evaluates the kernel again
+        np.testing.assert_allclose(changed, m.kern.gradient, rtol=1e-6)
+
     @pytest.mark.parametrize("kernel", [GPy.kern.ODE_UY, GPy.kern.ODE_UYC])
     def test_ODE_UY_constructor(self, kernel):
         """Each argument sets its own parameter, so the U block has variance_U and lengthscale_U."""

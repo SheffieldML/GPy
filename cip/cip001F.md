@@ -2,7 +2,7 @@
 author: Neil Lawrence
 created: "2026-12-21"
 id: "001F"
-last_updated: "2026-12-29"
+last_updated: "2026-12-30"
 status: "Accepted"
 compressed: false
 related_requirements:
@@ -27,6 +27,7 @@ related_cips:
 - "001B"
 - "001C"
 - "001D"
+- "0021"
 tags:
 - cip
 - release
@@ -259,6 +260,7 @@ by the freeze; the scope column is the target for that.
 |-----|--------------|----------------|
 | CIP-0001 LFM kernel | Close as delivered by `EQ_ODE1` (LFM1/SIM) and `EQ_ODE2` (LFM2/DISIM) | MATLAB GPmat comparison for SIM/DISIM (backlog in progress); per-output delay for `EQ_ODE1` (backlog `2026-11-29_eq-ode1-delay-parameter`); docs naming them LFM kernels; `LFM1` deprecation above |
 | CIP-0018 kernel input and diagonal gradients | Phases 1 and 2 | Phases 3 (second-order) and 4 (specialised) if ready by freeze |
+| CIP-0021 inner-product kernels (added 2026-12-30) | Phases 1 to 4 | Accept the CIP; shared functions, internal base class and `ReLU`. The `Poly` part needs CIP-0018 Phase 1 |
 | CIP-0019 block Laplace and softmax | Steps 1 to 6 | Decide its seven open questions at Accept; remove `LaplaceBlock` (backlog `2026-11-30_remove-laplace-block`) |
 | CIP-001A state-space | Phases 1 to 3 | Phase 4 (pytree, JAX/PyTorch autodiff, parallel scan) is the largest item; only the parts merged by freeze ship in 1.20.0 |
 | CIP-001C aperiodic Matérn | Close | Notebook item after an editable install |
@@ -282,6 +284,8 @@ row on 2027-01-11.* "On track" means the CIP can be merged by the rc1 freeze
 | CIP-0019 block Laplace and softmax | Proposed; branch `lawrennd/cip0019-multiclass-likelihood` holds only the proposal; seven open questions undecided | Move to 1.20.x. `LaplaceBlock` removal stays in 1.20.0 only if it lands independently |
 | CIP-001A state-space | Proposed; no implementation commits | Move to 1.20.x. Phases 1 to 3 cannot reach Accepted, implementation and review in four weeks |
 | CIP-000B latent explorer (vidden) | In Progress; four open items (demo port, Plotly skeleton, examples off `visualize`, example docs) | Keep. The `visualize` deprecation warning already ships; the remaining items are in vidden and the examples, not GPy defaults, so they can land up to the freeze |
+
+CIP-0021 was added to the scope on 2026-12-30, after this assessment. It needs its own row on 2027-01-11.
 
 None of the moved CIPs changes a default, so moving them does not affect the
 freeze rule. The model-level performance gate is also covered by the

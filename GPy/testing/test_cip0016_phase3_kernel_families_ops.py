@@ -299,6 +299,39 @@ def test_jax_mlp_K_and_kdiag_match_numpy(ARD, X2_given):
     )
 
 
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_poly_gradients_match_autodiff(X2_given):
+    """Analytic Poly gradients equal ``jax.grad`` of ``sum(dL * K)`` and ``sum(dL * Kdiag)``."""
+    jax, jnp, backend = jax_backend()
+    X, X2, dL, dL2 = _data(2)
+    XX2 = X2 if X2_given else None
+    dLb = dL2 if X2_given else dL
+    d = np.diag(dL).copy()
+    params = [np.array([p]) for p in (1.2, 0.8, 0.5)]
+    args = [jnp.asarray(a) for a in (*params, X)]
+
+    def loss(v, s, b, XX):
+        return jnp.sum(jnp.asarray(dLb) * linear_ops.poly_K(XX, v, s, b, 3, X2=XX2, backend=backend))
+
+    def loss_diag(v, s, b, XX):
+        return jnp.sum(jnp.asarray(d) * linear_ops.poly_kdiag(XX, v, s, b, 3, backend=backend))
+
+    full = (
+        *linear_ops.poly_gradients_params(dLb, X, XX2, *params, 3),
+        linear_ops.poly_gradients_X(dLb, X, XX2, *params, 3),
+    )
+    diag = (
+        *linear_ops.poly_gradients_params_diag(d, X, *params, 3),
+        linear_ops.poly_gradients_X_diag(d, X, *params, 3),
+    )
+    for fn, analytic in ((loss, full), (loss_diag, diag)):
+        for auto, ours in zip(jax.grad(fn, argnums=(0, 1, 2, 3))(*args), analytic, strict=True):
+            np.testing.assert_allclose(np.reshape(auto, -1), np.reshape(ours, -1), rtol=1e-10, atol=1e-10)
+    _jit_matches_numpy(
+        lambda be, L, XX: linear_ops.poly_gradients_X(L, XX, XX2, *params, 3, backend=be), (jnp.asarray(dLb), X)
+    )
+
+
 @pytest.mark.parametrize("ARD", [False, True])
 @pytest.mark.parametrize("X2_given", [False, True])
 def test_jax_inner_product_gradients_match_autodiff(ARD, X2_given):

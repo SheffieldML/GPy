@@ -12,10 +12,20 @@ Parameters may be arrays of shape ``(1,)`` or, for ARD, ``(input_dim,)``.
 from __future__ import annotations
 
 import math
+from typing import Any, NamedTuple
 
 from ...util.backend import NUMPY, Backend, as_f64
 
 FOUR_OVER_TAU = 2.0 / math.pi
+
+
+class MLPPartials(NamedTuple):
+    """What the full-matrix gradients need besides ``dL_dK`` (see ``mlp_partials``)."""
+
+    dK_dgram: Any  # (n, m), derivative of K with respect to the unnormalised Gram matrix
+    gram: Any  # (n, m)
+    X_prod: Any  # (n,)
+    X2_prod: Any  # (m,)
 
 
 def _row_prod(X, w, b, xp):
@@ -53,67 +63,94 @@ def mlp_kdiag(X, variance, weight_variance, bias_variance, backend: Backend = NU
     return var * FOUR_OVER_TAU * xp.arcsin(X_prod / (X_prod + 1.0))
 
 
-def mlp_gradients(dL_dK, X, X2, variance, weight_variance, bias_variance, ARD=False, backend: Backend = NUMPY):
-    """Gradients of ``sum(dL_dK * K)`` for full matrices.
+def mlp_partials(X, X2, variance, weight_variance, bias_variance, backend: Backend = NUMPY):
+    """The parts of the gradients that do not depend on ``dL_dK``, so that they can be cached.
 
-    Returns ``(d_variance, d_weight_variance, d_bias_variance, dX, dX2)``.
-    When ``X2`` is ``None``, ``dX2`` equals ``dX``, and ``dL_dK`` is symmetrised
-    before the input gradient is formed (as in the class implementation).
+    Returns an ``MLPPartials``. When ``X2`` is ``None``, ``X2_prod`` equals ``X_prod``.
     """
     xp = backend.xp
-    dL_dK = as_f64(backend, dL_dK)
     X = as_f64(backend, X)
     var = as_f64(backend, variance)
     w = as_f64(backend, weight_variance)
     b = as_f64(backend, bias_variance)
-    x2_is_none = X2 is None
-    X2 = X if x2_is_none else as_f64(backend, X2)
-
     X_prod = _row_prod(X, w, b, xp)
-    X2_prod = X_prod if x2_is_none else _row_prod(X2, w, b, xp)
-    gram = _gram(X, X2, w, b, xp)
-    K = mlp_K(X, var, w, b, X2=None if x2_is_none else X2, backend=backend)
-    dvar = xp.sum(dL_dK * K) / var
-
-    common = var * FOUR_OVER_TAU / xp.sqrt((X_prod[:, None] + 1.0) * (X2_prod[None, :] + 1.0) - xp.square(gram)) * dL_dK
-    if ARD:
-        Q = X.shape[1]
-        XX2 = X[:, None, :] * X2[None, :, :]
-        XX = xp.square(X)
-        common_gram = common * gram
-        dw_pair = xp.dot(xp.reshape(common, (-1,)), xp.reshape(XX2, (-1, Q)))
-        if x2_is_none:
-            dw = dw_pair - ((xp.sum(common_gram, axis=0) + xp.sum(common_gram, axis=1)) / (X_prod + 1.0)).dot(XX) / 2
-        else:
-            X2X2 = xp.square(X2)
-            dw = (
-                dw_pair
-                - (
-                    (xp.sum(common_gram, axis=1) / (X_prod + 1.0)).T.dot(XX)
-                    + (xp.sum(common_gram, axis=0) / (X2_prod + 1.0)).dot(X2X2)
-                )
-                / 2
-            )
+    if X2 is None:
+        X2, X2_prod = X, X_prod
     else:
-        dw = xp.sum(
-            common
-            * (
-                (gram - b) / w
-                - gram
-                * (((X_prod - b) / (w * (X_prod + 1.0)))[:, None] + ((X2_prod - b) / (w * (X2_prod + 1.0)))[None, :])
-                / 2.0
-            )
-        )
-    db = xp.sum(common * (1.0 - gram * (1.0 / (X_prod[:, None] + 1.0) + 1.0 / (X2_prod[None, :] + 1.0)) / 2.0))
+        X2 = as_f64(backend, X2)
+        X2_prod = _row_prod(X2, w, b, xp)
+    gram = _gram(X, X2, w, b, xp)
+    dK_dgram = var * FOUR_OVER_TAU / xp.sqrt((X_prod[:, None] + 1.0) * (X2_prod[None, :] + 1.0) - xp.square(gram))
+    return MLPPartials(dK_dgram, gram, X_prod, X2_prod)
 
-    if x2_is_none:
+
+def mlp_gradients_params(
+    dL_dK, X, X2, K, partials, variance, weight_variance, bias_variance, ARD=False, backend: Backend = NUMPY
+):
+    """Gradients of ``sum(dL_dK * K)`` with respect to the parameters.
+
+    ``partials`` comes from ``mlp_partials`` for the same inputs and parameters.
+    Returns ``(d_variance, d_weight_variance, d_bias_variance)``.
+    """
+    xp = backend.xp
+    dL_dK = as_f64(backend, dL_dK)
+    X = as_f64(backend, X)
+    X2 = X if X2 is None else as_f64(backend, X2)
+    var = as_f64(backend, variance)
+    w = as_f64(backend, weight_variance)
+    b = as_f64(backend, bias_variance)
+    dK_dgram, gram, X_prod, X2_prod = partials
+
+    dvar = xp.sum(dL_dK * K) / var
+    common = dK_dgram * dL_dK
+    common_gram = common * gram
+    rows = xp.sum(common_gram, axis=1) / (X_prod + 1.0)
+    cols = xp.sum(common_gram, axis=0) / (X2_prod + 1.0)
+    if ARD:
+        # sum_nm common_nm X_nq X2_mq, without an (n, m, q) array
+        dw_pair = xp.sum(xp.dot(common, X2) * X, axis=0)
+        dw = dw_pair - (xp.dot(rows, xp.square(X)) + xp.dot(cols, xp.square(X2))) / 2.0
+    else:
+        dw = (xp.sum(common * (gram - b)) - (xp.dot(rows, X_prod - b) + xp.dot(cols, X2_prod - b)) / 2.0) / w
+    db = xp.sum(common) - (xp.sum(rows) + xp.sum(cols)) / 2.0
+    return dvar, dw, db
+
+
+def mlp_gradients_X(dL_dK, X, X2, partials, weight_variance, backend: Backend = NUMPY):
+    """Gradients of ``sum(dL_dK * K)`` with respect to the inputs, ``(dX, dX2)``.
+
+    When ``X2`` is ``None``, ``dX2`` equals ``dX``, and ``dL_dK`` is symmetrised
+    before the gradient is formed (as in the class implementation).
+    """
+    xp = backend.xp
+    dL_dK = as_f64(backend, dL_dK)
+    X = as_f64(backend, X)
+    w = as_f64(backend, weight_variance)
+    dK_dgram, gram, X_prod, X2_prod = partials
+    common = dK_dgram * dL_dK
+    if X2 is None:
         common = common + common.T
         dX = xp.dot(common, X) * w - (xp.sum(common * gram, axis=1) / (X_prod + 1.0))[:, None] * X * w
-        dX2 = dX
-    else:
-        dX = xp.dot(common, X2) * w - (xp.sum(common * gram, axis=1) / (X_prod + 1.0))[:, None] * X * w
-        dX2 = xp.dot(common.T, X) * w - (xp.sum(common * gram, axis=0) / (X2_prod + 1.0))[:, None] * X2 * w
-    return dvar, dw, db, dX, dX2
+        return dX, dX
+    X2 = as_f64(backend, X2)
+    common_gram = common * gram
+    dX = xp.dot(common, X2) * w - (xp.sum(common_gram, axis=1) / (X_prod + 1.0))[:, None] * X * w
+    dX2 = xp.dot(common.T, X) * w - (xp.sum(common_gram, axis=0) / (X2_prod + 1.0))[:, None] * X2 * w
+    return dX, dX2
+
+
+def mlp_gradients(dL_dK, X, X2, variance, weight_variance, bias_variance, ARD=False, backend: Backend = NUMPY):
+    """Gradients of ``sum(dL_dK * K)`` for full matrices.
+
+    Returns ``(d_variance, d_weight_variance, d_bias_variance, dX, dX2)``; see
+    ``mlp_gradients_params`` and ``mlp_gradients_X``.
+    """
+    K = mlp_K(X, variance, weight_variance, bias_variance, X2=X2, backend=backend)
+    partials = mlp_partials(X, X2, variance, weight_variance, bias_variance, backend=backend)
+    params = mlp_gradients_params(
+        dL_dK, X, X2, K, partials, variance, weight_variance, bias_variance, ARD=ARD, backend=backend
+    )
+    return params + mlp_gradients_X(dL_dK, X, X2, partials, weight_variance, backend=backend)
 
 
 def mlp_gradients_diag(dL_dKdiag, X, variance, weight_variance, bias_variance, ARD=False, backend: Backend = NUMPY):

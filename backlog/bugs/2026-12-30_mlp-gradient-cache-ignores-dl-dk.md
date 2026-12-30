@@ -33,7 +33,11 @@ Found when comparing gradients with GPc (GPc CIP-0069).
 
 ## Implementation Notes
 
-The cache is removed, not keyed on `dL_dK`. Arrays are keyed by identity, so a `dL_dK` changed in place would still give an old result.
+The gradients are no longer cached. Keying them on `dL_dK` would not be enough: arrays are keyed by identity, so one changed in place would still give an old result.
+
+The derivatives of the covariance are cached instead (`MLP._partials`). They depend only on the inputs and the kernel parameters. Without them `GPLVM`, which asks for parameter and input gradients at the same point, was slower than before.
+
+The ARD weight gradient built an N×M×Q array only to sum over it. It now uses a matrix product.
 
 ## Progress Updates
 

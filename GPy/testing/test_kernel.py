@@ -887,6 +887,21 @@ class TestKernelNonContinuous:
         for once, twice in zip(gradients(1.0), gradients(2.0), strict=True):
             np.testing.assert_allclose(twice, 2.0 * once, rtol=1e-12)
 
+    def test_MLP_ARD_gradient_memory(self):
+        """The weight gradient does not build an (n, m, input_dim) array."""
+        import tracemalloc
+
+        n, q = 100, 200
+        X, X2 = np.random.randn(n, q), np.random.randn(n, q)
+        kern = GPy.kern.MLP(q, ARD=True)
+        tracemalloc.start()
+        try:
+            kern.update_gradients_full(np.ones((n, n)), X, X2)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        assert peak < n * n * q * 8 / 4
+
     @pytest.mark.parametrize("sparse", [False, True])
     def test_MLP_gradient_after_noise_change(self, sparse):
         """The kernel gradient follows a change in the noise variance alone."""
@@ -904,6 +919,7 @@ class TestKernelNonContinuous:
 
         m = model(0.2)
         assert m.checkgrad()
+        m = model(0.2)
         changed = model(0.2).kern.gradient.copy()
         m.kern.variance = 2.0
         m.kern.variance = 1.0  # evaluates the kernel again

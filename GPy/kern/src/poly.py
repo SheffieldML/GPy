@@ -37,10 +37,19 @@ class Poly(Kern):
         self.variance.gradient = d_variance
 
     def update_gradients_diag(self, dL_dKdiag, X):
-        raise NotImplementedError
+        d_variance, d_scale, d_bias = linear_ops.poly_gradients_params_diag(
+            dL_dKdiag, X, self.variance.values, self.scale.values, self.bias.values, self.order
+        )
+        self.variance.gradient = d_variance
+        self.scale.gradient = d_scale
+        self.bias.gradient = d_bias
 
     def gradients_X(self, dL_dK, X, X2=None):
-        raise NotImplementedError
+        return linear_ops.poly_gradients_X(
+            dL_dK, X, X2, self.variance.values, self.scale.values, self.bias.values, self.order
+        )
 
     def gradients_X_diag(self, dL_dKdiag, X):
-        raise NotImplementedError
+        return linear_ops.poly_gradients_X_diag(
+            dL_dKdiag, X, self.variance.values, self.scale.values, self.bias.values, self.order
+        )

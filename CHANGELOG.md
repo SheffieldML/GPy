@@ -37,6 +37,7 @@ Features that GPy 2 will not carry, or will rename, now emit a visible `FutureWa
 * **Backend-ready kernels and inference:** pure `K`, `Kdiag` and gradient functions with a `backend` argument (default NumPy) for the stationary, periodic, linear, polynomial, MLP, bias, white, Brownian and spline kernels, and for the sparse and exact inference methods.
 * **Chunked and threaded psi-statistics:** optional row chunking and threading for the RBF and linear `NormalPosterior` psi-statistics (`chunk_size`, `n_threads`).
 * **Public API snapshot:** `API_INVENTORY.txt` records the public surface and CI fails on an unrecorded change.
+* **`Poly` works in sparse and latent variable models.** The polynomial kernel gains `gradients_X`, `gradients_X_diag` and `update_gradients_diag`, which used to raise `NotImplementedError` (CIP-0018 Phase 1).
 
 ### All changes
 

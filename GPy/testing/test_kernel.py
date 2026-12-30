@@ -568,6 +568,25 @@ class TestKernelGradientContinuous:
         k.randomize()
         assert check_kernel_gradient_functions(k, X=self.X, X2=self.X2, verbose=verbose)
 
+    @pytest.mark.parametrize("model", ["VarDTC", "FITC", "GPLVM", "sum"])
+    def test_Poly_in_models(self, model):
+        """Sparse and latent variable models need the input and diagonal gradients (CIP-0018)."""
+        rng = np.random.default_rng(0)
+        X = rng.uniform(-1.0, 1.0, (25, 2))
+        Y = np.sin(2.0 * X[:, :1]) + 0.1 * rng.normal(size=(25, 1))
+        k = GPy.kern.Poly(2, order=3)
+        if model == "sum":
+            k = GPy.kern.Poly(1, order=2, active_dims=[1]) * GPy.kern.RBF(1) + GPy.kern.Poly(2, order=1)
+        if model == "GPLVM":
+            m = GPy.models.GPLVM(np.hstack([Y, X]), 2, X=X.copy(), kernel=k)
+        else:
+            m = GPy.models.SparseGPRegression(X, Y, k, Z=X[:5].copy())
+            if model == "FITC":
+                m.inference_method = GPy.inference.latent_function_inference.FITC()
+                m.parameters_changed()
+        m.likelihood.variance = 0.1
+        assert m.checkgrad()
+
     def test_WhiteHeteroscedastic(self):
         self.setup_method()
         k = GPy.kern.WhiteHeteroscedastic(self.D, self.X.shape[0])

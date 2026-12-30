@@ -44,7 +44,7 @@ FAMILIES = [
     ),
     ("linear", lambda: GPy.kern.Linear(2, variances=1.1), 2, True),
     ("linear_ard", lambda: GPy.kern.Linear(2, variances=[0.6, 1.4], ARD=True), 2, True),
-    ("poly", lambda: GPy.kern.Poly(2, variance=1.2, scale=0.8, bias=0.5, order=3), 2, False),
+    ("poly", lambda: GPy.kern.Poly(2, variance=1.2, scale=0.8, bias=0.5, order=3), 2, True),
     ("mlp", lambda: GPy.kern.MLP(2, variance=1.1, weight_variance=0.9, bias_variance=0.4), 2, True),
     (
         "mlp_ard",
@@ -139,6 +139,20 @@ def test_gradients_X_match_finite_differences(name, factory, d, has_gradX, use_X
         Xd[idx] -= eps
         fd[idx] = (_loss(k, dLb, Xu, X2b) - _loss(k, dLb, Xd, X2b)) / (2 * eps)
     np.testing.assert_allclose(g, fd, rtol=1e-5, atol=1e-7, err_msg=name)
+
+
+@pytest.mark.parametrize("order", [1, 2.5, 3])
+def test_poly_diagonal_gradients_match_the_full_ones(order):
+    """``Kdiag`` is the diagonal of ``K``, so its gradients are those for a diagonal ``dL_dK`` (CIP-0018)."""
+    k = GPy.kern.Poly(2, variance=1.2, scale=0.8, bias=6.0, order=order)
+    X, _, dL, _ = _data(2)
+    d = np.diag(dL).copy()
+    assert np.all(np.isfinite(k.K(X)))
+    k.update_gradients_full(np.diag(d), X)
+    full = k.gradient.copy()
+    k.update_gradients_diag(d, X)
+    np.testing.assert_allclose(k.gradient, full, rtol=1e-12)
+    np.testing.assert_allclose(k.gradients_X_diag(d, X), k.gradients_X(np.diag(d), X), rtol=1e-12)
 
 
 # ------------------------------------------------ primitives vs finite differences
@@ -274,6 +288,39 @@ def test_jax_mlp_K_and_kdiag_match_numpy(ARD, X2_given):
     _jit_matches_numpy(
         lambda be, XX, v, ww, b: mlp_ops.mlp_kdiag(XX, v, ww, b, backend=be),
         (X, np.array([1.1]), w, np.array([0.4])),
+    )
+
+
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_poly_gradients_match_autodiff(X2_given):
+    """Analytic Poly gradients equal ``jax.grad`` of ``sum(dL * K)`` and ``sum(dL * Kdiag)``."""
+    jax, jnp, backend = jax_backend()
+    X, X2, dL, dL2 = _data(2)
+    XX2 = X2 if X2_given else None
+    dLb = dL2 if X2_given else dL
+    d = np.diag(dL).copy()
+    params = [np.array([p]) for p in (1.2, 0.8, 0.5)]
+    args = [jnp.asarray(a) for a in (*params, X)]
+
+    def loss(v, s, b, XX):
+        return jnp.sum(jnp.asarray(dLb) * linear_ops.poly_K(XX, v, s, b, 3, X2=XX2, backend=backend))
+
+    def loss_diag(v, s, b, XX):
+        return jnp.sum(jnp.asarray(d) * linear_ops.poly_kdiag(XX, v, s, b, 3, backend=backend))
+
+    full = (
+        *linear_ops.poly_gradients_params(dLb, X, XX2, *params, 3),
+        linear_ops.poly_gradients_X(dLb, X, XX2, *params, 3),
+    )
+    diag = (
+        *linear_ops.poly_gradients_params_diag(d, X, *params, 3),
+        linear_ops.poly_gradients_X_diag(d, X, *params, 3),
+    )
+    for fn, analytic in ((loss, full), (loss_diag, diag)):
+        for auto, ours in zip(jax.grad(fn, argnums=(0, 1, 2, 3))(*args), analytic, strict=True):
+            np.testing.assert_allclose(np.reshape(auto, -1), np.reshape(ours, -1), rtol=1e-10, atol=1e-10)
+    _jit_matches_numpy(
+        lambda be, L, XX: linear_ops.poly_gradients_X(L, XX, XX2, *params, 3, backend=be), (jnp.asarray(dLb), X)
     )
 
 

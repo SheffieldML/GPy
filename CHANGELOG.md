@@ -37,7 +37,7 @@ Features that GPy 2 will not carry, or will rename, now emit a visible `FutureWa
 * **Backend-ready kernels and inference:** pure `K`, `Kdiag` and gradient functions with a `backend` argument (default NumPy) for the stationary, periodic, linear, polynomial, MLP, bias, white, Brownian and spline kernels, and for the sparse and exact inference methods.
 * **Chunked and threaded psi-statistics:** optional row chunking and threading for the RBF and linear `NormalPosterior` psi-statistics (`chunk_size`, `n_threads`).
 * **Public API snapshot:** `API_INVENTORY.txt` records the public surface and CI fails on an unrecorded change.
-* **`Poly` works in sparse and latent variable models.** The polynomial kernel gains `gradients_X`, `gradients_X_diag` and `update_gradients_diag`, which used to raise `NotImplementedError` (CIP-0018 Phase 1).
+* **More kernels work in sparse and latent variable models.** `Poly`, `Brownian`, `WienerVelocity`, `Spline`, the `Periodic*` kernels and the `AperiodicMatern*` kernels gain `gradients_X`, `gradients_X_diag` and `update_gradients_diag`, which used to raise `NotImplementedError` (CIP-0018 Phase 1).
 
 ### All changes
 
@@ -51,6 +51,9 @@ Features that GPy 2 will not carry, or will rename, now emit a visible `FutureWa
 * fix: models with a `Brownian` or `RBF(inv_l=True)` kernel can be saved and loaded. `Brownian.to_dict()` left out the variance and `from_dict()` raised `TypeError`; `RBF.to_dict()` raised `TypeError` with `inv_l=True`. Files with a `Brownian` kernel saved by GPy 1.16 or earlier do not contain its variance, so loading them raises a `ValueError` that explains how to add it
 * fix: `ODE_UY` ignored its `variance_U` and `lengthscale_U` arguments and used `variance_Y` and `lengthscale_Y` for both. Results change for models that relied on the constructor values; the default `ODE_UY(2)` now starts with `variance_U=3.0`, as its signature says, instead of 1.0
 * fix: models with uncertain inputs, such as `BayesianGPLVM`, gave old gradients for the kernel, the inducing inputs and `q(X)` after a change to the noise variance alone. The cached gradients of the psi statistics did not depend on `dL_dpsi`
+* CIP-0018 Phase 1: `Brownian`, `WienerVelocity`, `Spline`, `Periodic*` and `AperiodicMatern*` have input and diagonal gradients. `Kdiag` of the periodic kernels no longer builds the full covariance
+* fix: the gradient for the period was wrong for `PeriodicMatern52` and `AperiodicMatern52` if `lower` was not 0. If `lower` was negative it was `nan`, also for `PeriodicMatern32` and `AperiodicMatern32`
+* fix: `AperiodicMatern32` and `AperiodicMatern52` raised `IndexError` if `active_dims` was not the first dimension
 * CIP-0021 Phase 4: new kernel `GPy.kern.ReLU`, the covariance of an infinitely wide layer of rectified linear units. It has the parameters of `MLP` and matches `gpc.kern.ReLU`
 * CIP-0021 Phase 3: `Linear`, `Poly`, `MLP` and `TruncLinear` share an internal base class. `TruncLinear` no longer builds N×M×Q arrays: with 1000 points, 1000 inducing points and 50 dimensions, the covariance and its gradients take about 40 ms and 12 MiB, from 1.2 s and 1.1 GiB. `Poly` caches its covariance
 * fix: `TruncLinear` gave a covariance of nan if `variances` was given without `delta`, which is now zero by default. Its docstring gave the wrong formula

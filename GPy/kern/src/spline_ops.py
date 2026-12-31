@@ -48,3 +48,36 @@ def spline_gradients_params(dL_dK, X, X2, variance, c, backend: Backend = NUMPY)
     d_variance = xp.sum(dL_dK * (2.0 * var * (1.0 + (1.0 + cc) * term1 + cc / 3.0 * (term2 - term3))))
     d_c = xp.sum(dL_dK * (var**2 * (term1 + 1.0 / 3.0 * (term2 - term3))))
     return d_variance, d_c
+
+
+def spline_gradients_params_diag(dL_dKdiag, X, variance, c, backend: Backend = NUMPY):
+    """Gradients of ``sum(dL_dKdiag * Kdiag)`` with respect to ``(variance, c)``, both scalars."""
+    xp = backend.xp
+    dL_dKdiag = as_f64(backend, dL_dKdiag)
+    X = as_f64(backend, X)[:, 0]
+    var = as_scalar(backend, variance)
+    d_variance = xp.sum(dL_dKdiag * spline_kdiag(X[:, None], variance, c, backend=backend)) * 2.0 / var
+    d_c = var**2 * xp.sum(dL_dKdiag * ((X + 8.0) ** 2 / 16.0 - 2.0 / 3.0 * ((X + 8.0) / 16.0) ** 3))
+    return d_variance, d_c
+
+
+def spline_gradients_X(dL_dK, X, X2, variance, c, backend: Backend = NUMPY):
+    """Gradient of ``sum(dL_dK * K)`` for ``X``, shape ``(n, 1)``."""
+    xp = backend.xp
+    dL_dK = as_f64(backend, dL_dK)
+    X = as_f64(backend, X)
+    if X2 is None:
+        dL_dK, X2 = dL_dK + dL_dK.T, X
+    X2T = as_f64(backend, X2).T
+    cc = as_scalar(backend, c)
+    u = (X - X2T) / 16.0
+    dK = (1.0 + cc) * (X2T + 8.0) / 16.0 + cc / 16.0 * (xp.abs(u) * u - ((X + 8.0) / 16.0) ** 2)
+    return as_scalar(backend, variance) ** 2 * xp.sum(dL_dK * dK, axis=1)[:, None]
+
+
+def spline_gradients_X_diag(dL_dKdiag, X, variance, c, backend: Backend = NUMPY):
+    """Gradient of ``sum(dL_dKdiag * Kdiag)`` for ``X``, shape ``(n, 1)``."""
+    X = as_f64(backend, X)
+    cc = as_scalar(backend, c)
+    dKdiag = (1.0 + cc) * (X + 8.0) / 8.0 - cc / 8.0 * ((X + 8.0) / 16.0) ** 2
+    return as_scalar(backend, variance) ** 2 * as_f64(backend, dL_dKdiag)[:, None] * dKdiag

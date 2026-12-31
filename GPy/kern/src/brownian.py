@@ -59,11 +59,11 @@ class Brownian(Kern):
     def update_gradients_full(self, dL_dK, X, X2=None):
         self.variance.gradient = brownian_ops.brownian_gradient_variance(dL_dK, X, X2)
 
-    # def update_gradients_diag(self, dL_dKdiag, X):
-    # self.variance.gradient = np.dot(np.abs(X.flatten()), dL_dKdiag)
+    def update_gradients_diag(self, dL_dKdiag, X):
+        self.variance.gradient = brownian_ops.brownian_gradient_variance_diag(dL_dKdiag, X)
 
-    # def gradients_X(self, dL_dK, X, X2=None):
-    # if X2 is None:
-    # return np.sum(self.variance*dL_dK*np.abs(X),1)[:,None]
-    # else:
-    # return np.sum(np.where(np.logical_and(np.abs(X)<np.abs(X2.T), np.sign(X)==np.sign(X2)), self.variance*dL_dK,0.),1)[:,None]
+    def gradients_X(self, dL_dK, X, X2=None):
+        return brownian_ops.brownian_gradients_X(dL_dK, X, X2, self.variance.values)
+
+    def gradients_X_diag(self, dL_dKdiag, X):
+        return brownian_ops.brownian_gradients_X_diag(dL_dKdiag, X, self.variance.values)

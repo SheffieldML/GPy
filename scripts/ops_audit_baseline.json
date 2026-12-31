@@ -16,6 +16,7 @@
     "GPy/kern/src/stationary_cov_ops.py",
     "GPy/kern/src/stationary_ops.py",
     "GPy/kern/src/stationary_variant_ops.py",
+    "GPy/kern/src/wiener_velocity_ops.py",
     "GPy/likelihoods/bernoulli_ops.py",
     "GPy/likelihoods/gaussian_ops.py",
     "GPy/likelihoods/poisson_ops.py",

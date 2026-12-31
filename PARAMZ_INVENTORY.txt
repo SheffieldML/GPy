@@ -218,7 +218,7 @@ GPy/kern/src/multioutput_kern.py  Cache_this  (class, import)  1
 GPy/kern/src/multioutput_kern.py  Cache_this  (class, name)  4
 GPy/kern/src/periodic.py  Param  (class, import)  1
 GPy/kern/src/periodic.py  Param  (class, name)  9
-GPy/kern/src/periodic.py  parameters_changed  (notification, definition)  5
+GPy/kern/src/periodic.py  parameters_changed  (notification, definition)  4
 GPy/kern/src/poly.py  Param  (class, import)  1
 GPy/kern/src/poly.py  Param  (class, name)  3
 GPy/kern/src/prod.py  Cache_this  (class, import)  1

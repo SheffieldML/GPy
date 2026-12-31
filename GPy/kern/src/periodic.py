@@ -84,16 +84,83 @@ class Periodic(Kern):
         Gint = np.dot(r1, r2.T) / 2 * np.where(np.isnan(Gint1), Gint2, Gint1)
         return Gint
 
+    @silence_errors
+    def _int_x_computation(self, r1, omega1, phi1, r2, omega2, phi2):
+        """The integral over ``x`` of ``x r1 cos(omega1 x + phi1) r2 cos(omega2 x + phi2)``."""
+
+        def end(x):
+            total = (omega1 + omega2.T) * x + phi1 + phi2.T
+            difference = (omega1 - omega2.T) * x + phi1 - phi2.T
+            plus = 1.0 / (omega1 + omega2.T)
+            minus = 1.0 / (omega1 - omega2.T)
+            sum_part = x * plus * np.sin(total) + plus**2 * np.cos(total)
+            different = x * minus * np.sin(difference) + minus**2 * np.cos(difference)
+            return sum_part + np.where(omega1 == omega2.T, x**2 / 2 * np.cos(phi1 - phi2.T), different)
+
+        return np.dot(r1, r2.T) / 2 * (end(self.upper) - end(self.lower))
+
+    def _gram_gradients(self):
+        """The derivatives of ``Gram_matrix`` with respect to the lengthscale and the period."""
+        raise NotImplementedError
+
+    def _basis(self, X):
+        """The basis functions, shape ``(n, n_basis)``."""
+        return self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X)
+
+    def _dbasis_dX(self, X):
+        return self._cos(
+            self.basis_alpha[None, :] * self.basis_omega[None, :],
+            self.basis_omega[None, :],
+            self.basis_phi[None, :] + np.pi / 2,
+        )(X)
+
+    def _dbasis_dperiod(self, X):
+        # The basis functions depend on the period through ``X / period``.
+        return -X / self.period * self._dbasis_dX(X)
+
     def K(self, X, X2=None):
-        FX = self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X)
-        if X2 is None:
-            FX2 = FX
-        else:
-            FX2 = self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X2)
+        FX = self._basis(X)
+        FX2 = FX if X2 is None else self._basis(X2)
         return mdot(FX, self.Gi, FX2.T)
 
     def Kdiag(self, X):
-        return np.diag(self.K(X))
+        FX = self._basis(X)
+        return np.sum(np.dot(FX, self.Gi) * FX, axis=1)
+
+    def _set_gradients(self, X, X2, left, right):
+        """
+        ``left`` is the gradient for the basis functions of ``X``, and ``right`` that for those of ``X2``.
+        """
+        FX = self._basis(X)
+        dG_dlen, dG_dper = self._gram_gradients()
+        # The covariance is FX Gi FX2', and dGi = -Gi dG Gi.
+        dL_dG = -np.dot(np.dot(FX, self.Gi).T, left)
+        self.variance.gradient = np.sum(left * FX) / self.variance
+        self.lengthscale.gradient = np.sum(dL_dG * dG_dlen)
+        self.period.gradient = (
+            np.sum(dL_dG * dG_dper) + np.sum(left * self._dbasis_dperiod(X)) + np.sum(right * self._dbasis_dperiod(X2))
+        )
+
+    def update_gradients_full(self, dL_dK, X, X2=None):
+        if X2 is None:
+            X2 = X
+        left = np.dot(dL_dK, np.dot(self._basis(X2), self.Gi))
+        right = np.dot(dL_dK.T, np.dot(self._basis(X), self.Gi))
+        self._set_gradients(X, X2, left, right)
+
+    def update_gradients_diag(self, dL_dKdiag, X):
+        left = dL_dKdiag[:, None] * np.dot(self._basis(X), self.Gi)
+        self._set_gradients(X, X, left, left)
+
+    def gradients_X(self, dL_dK, X, X2=None):
+        if X2 is None:
+            dL_dK, X2 = dL_dK + dL_dK.T, X
+        left = np.dot(dL_dK, np.dot(self._basis(X2), self.Gi))
+        return np.sum(left * self._dbasis_dX(X), axis=1)[:, None]
+
+    def gradients_X_diag(self, dL_dKdiag, X):
+        left = dL_dKdiag[:, None] * np.dot(self._basis(X), self.Gi)
+        return 2.0 * np.sum(left * self._dbasis_dX(X), axis=1)[:, None]
 
 
 class PeriodicExponential(Periodic):
@@ -147,13 +214,7 @@ class PeriodicExponential(Periodic):
         return self.lengthscale / (2 * self.variance) * Gint + 1.0 / self.variance * np.dot(Flower, Flower.T)
 
     @silence_errors
-    def update_gradients_full(self, dL_dK, X, X2=None):
-        """derivative of the covariance matrix with respect to the parameters (shape is N x num_inducing x num_params)"""
-        if X2 is None:
-            X2 = X
-        FX = self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X)
-        FX2 = self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X2)
-
+    def _gram_gradients(self):
         La = np.column_stack((self.a[0] * np.ones((self.n_basis, 1)), self.a[1] * self.basis_omega))
         Lo = np.column_stack((self.basis_omega, self.basis_omega))
         Lp = np.column_stack((self.basis_phi, self.basis_phi + np.pi / 2))
@@ -162,75 +223,25 @@ class PeriodicExponential(Periodic):
 
         Flower = np.array(self._cos(self.basis_alpha, self.basis_omega, self.basis_phi)(self.lower))[:, None]
 
-        # dK_dvar
-        dK_dvar = 1.0 / self.variance * mdot(FX, self.Gi, FX2.T)
-
-        # dK_dlen
         da_dlen = [-1.0 / self.lengthscale**2, 0.0]
         dLa_dlen = np.column_stack((da_dlen[0] * np.ones((self.n_basis, 1)), da_dlen[1] * self.basis_omega))
         r1, omega1, phi1 = self._cos_factorization(dLa_dlen, Lo, Lp)
         dGint_dlen = self._int_computation(r1, omega1, phi1, r, omega, phi)
         dGint_dlen = dGint_dlen + dGint_dlen.T
         dG_dlen = 1.0 / 2 * Gint + self.lengthscale / 2 * dGint_dlen
-        dK_dlen = -mdot(FX, self.Gi, dG_dlen / self.variance, self.Gi, FX2.T)
-
-        # dK_dper
-        dFX_dper = self._cos(
-            -self.basis_alpha[None, :] * self.basis_omega[None, :] / self.period * X,
-            self.basis_omega[None, :],
-            self.basis_phi[None, :] + np.pi / 2,
-        )(X)
-        dFX2_dper = self._cos(
-            -self.basis_alpha[None, :] * self.basis_omega[None, :] / self.period * X2,
-            self.basis_omega[None, :],
-            self.basis_phi[None, :] + np.pi / 2,
-        )(X2)
-
         dLa_dper = np.column_stack(
             (-self.a[0] * self.basis_omega / self.period, -self.a[1] * self.basis_omega**2 / self.period)
         )
         dLp_dper = np.column_stack((self.basis_phi + np.pi / 2, self.basis_phi + np.pi))
         r1, omega1, phi1 = self._cos_factorization(dLa_dper, Lo, dLp_dper)
 
-        IPPprim1 = self.upper * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.upper + phi + phi1.T - np.pi / 2)
-            + 1.0 / (omega - omega1.T) * np.cos((omega - omega1.T) * self.upper + phi - phi1.T - np.pi / 2)
-        )
-        IPPprim1 -= self.lower * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.lower + phi + phi1.T - np.pi / 2)
-            + 1.0 / (omega - omega1.T) * np.cos((omega - omega1.T) * self.lower + phi - phi1.T - np.pi / 2)
-        )
-        # SIMPLIFY!!!       IPPprim1 = (self.upper - self.lower)*np.cos((omega+omega1.T)*self.upper+phi+phi1.T-np.pi/2)  +  1./(omega-omega1.T)*np.cos((omega-omega1.T)*self.upper+phi-phi1.T-np.pi/2))
-        IPPprim2 = self.upper * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.upper + phi + phi1.T - np.pi / 2)
-            + self.upper * np.cos(phi - phi1.T)
-        )
-        IPPprim2 -= self.lower * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.lower + phi + phi1.T - np.pi / 2)
-            + self.lower * np.cos(phi - phi1.T)
-        )
-        IPPprim = np.where(np.logical_or(np.isnan(IPPprim1), np.isinf(IPPprim1)), IPPprim2, IPPprim1)
-
-        IPPint1 = 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.upper + phi + phi1.T - np.pi
-        ) + 1.0 / (omega - omega1.T) ** 2 * np.cos((omega - omega1.T) * self.upper + phi - phi1.T - np.pi)
-        IPPint1 -= 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.lower + phi + phi1.T - np.pi
-        ) + 1.0 / (omega - omega1.T) ** 2 * np.cos((omega - omega1.T) * self.lower + phi - phi1.T - np.pi)
-        IPPint2 = 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.upper + phi + phi1.T - np.pi
-        ) + 1.0 / 2 * self.upper**2 * np.cos(phi - phi1.T)
-        IPPint2 -= 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.lower + phi + phi1.T - np.pi
-        ) + 1.0 / 2 * self.lower**2 * np.cos(phi - phi1.T)
-        # IPPint2[0,0] = (self.upper**2 - self.lower**2)*np.cos(phi[0,0])*np.cos(phi1[0,0])
-        IPPint = np.where(np.isnan(IPPint1), IPPint2, IPPint1)
-
         dLa_dper2 = np.column_stack(-self.a[1] * self.basis_omega / self.period)
         dLp_dper2 = np.column_stack(self.basis_phi + np.pi / 2)
         r2, omega2, phi2 = dLa_dper2.T, Lo[:, 0:1], dLp_dper2.T
 
-        dGint_dper = np.dot(r, r1.T) / 2 * (IPPprim - IPPint) + self._int_computation(r2, omega2, phi2, r, omega, phi)
+        dGint_dper = self._int_x_computation(r, omega, phi, r1, omega1, phi1) + self._int_computation(
+            r2, omega2, phi2, r, omega, phi
+        )
         dGint_dper = dGint_dper + dGint_dper.T
 
         dFlower_dper = np.array(
@@ -250,13 +261,7 @@ class PeriodicExponential(Periodic):
             )
         )
 
-        dK_dper = (
-            mdot(dFX_dper, self.Gi, FX2.T) - mdot(FX, self.Gi, dG_dper, self.Gi, FX2.T) + mdot(FX, self.Gi, dFX2_dper.T)
-        )
-
-        self.variance.gradient = np.sum(dK_dvar * dL_dK)
-        self.lengthscale.gradient = np.sum(dK_dlen * dL_dK)
-        self.period.gradient = np.sum(dK_dper * dL_dK)
+        return dG_dlen / self.variance, dG_dper
 
 
 class PeriodicMatern32(Periodic):
@@ -330,13 +335,7 @@ class PeriodicMatern32(Periodic):
         )
 
     @silence_errors
-    def update_gradients_full(self, dL_dK, X, X2):
-        """derivative of the covariance matrix with respect to the parameters (shape is num_data x num_inducing x num_params)"""
-        if X2 is None:
-            X2 = X
-        FX = self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X)
-        FX2 = self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X2)
-
+    def _gram_gradients(self):
         La = np.column_stack(
             (self.a[0] * np.ones((self.n_basis, 1)), self.a[1] * self.basis_omega, self.a[2] * self.basis_omega**2)
         )
@@ -350,10 +349,6 @@ class PeriodicMatern32(Periodic):
             self._cos(self.basis_alpha * self.basis_omega, self.basis_omega, self.basis_phi + np.pi / 2)(self.lower)
         )[:, None]
 
-        # dK_dvar
-        dK_dvar = 1.0 / self.variance * mdot(FX, self.Gi, FX2.T)
-
-        # dK_dlen
         da_dlen = [-6 / self.lengthscale**3, -2 * np.sqrt(3) / self.lengthscale**2, 0.0]
         db_dlen = [0.0, 2 * self.lengthscale / 3.0]
         dLa_dlen = np.column_stack(
@@ -368,20 +363,6 @@ class PeriodicMatern32(Periodic):
             + db_dlen[0] * np.dot(Flower, Flower.T)
             + db_dlen[1] * np.dot(F1lower, F1lower.T)
         )
-        dK_dlen = -mdot(FX, self.Gi, dG_dlen / self.variance, self.Gi, FX2.T)
-
-        # dK_dper
-        dFX_dper = self._cos(
-            -self.basis_alpha[None, :] * self.basis_omega[None, :] / self.period * X,
-            self.basis_omega[None, :],
-            self.basis_phi[None, :] + np.pi / 2,
-        )(X)
-        dFX2_dper = self._cos(
-            -self.basis_alpha[None, :] * self.basis_omega[None, :] / self.period * X2,
-            self.basis_omega[None, :],
-            self.basis_phi[None, :] + np.pi / 2,
-        )(X2)
-
         dLa_dper = np.column_stack(
             (
                 -self.a[0] * self.basis_omega / self.period,
@@ -392,45 +373,15 @@ class PeriodicMatern32(Periodic):
         dLp_dper = np.column_stack((self.basis_phi + np.pi / 2, self.basis_phi + np.pi, self.basis_phi + np.pi * 3 / 2))
         r1, omega1, phi1 = self._cos_factorization(dLa_dper, Lo, dLp_dper)
 
-        IPPprim1 = self.upper * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.upper + phi + phi1.T - np.pi / 2)
-            + 1.0 / (omega - omega1.T) * np.cos((omega - omega1.T) * self.upper + phi - phi1.T - np.pi / 2)
-        )
-        IPPprim1 -= self.lower * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.lower + phi + phi1.T - np.pi / 2)
-            + 1.0 / (omega - omega1.T) * np.cos((omega - omega1.T) * self.lower + phi - phi1.T - np.pi / 2)
-        )
-        IPPprim2 = self.upper * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.upper + phi + phi1.T - np.pi / 2)
-            + self.upper * np.cos(phi - phi1.T)
-        )
-        IPPprim2 -= self.lower * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.lower + phi + phi1.T - np.pi / 2)
-            + self.lower * np.cos(phi - phi1.T)
-        )
-        IPPprim = np.where(np.isnan(IPPprim1), IPPprim2, IPPprim1)
-
-        IPPint1 = 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.upper + phi + phi1.T - np.pi
-        ) + 1.0 / (omega - omega1.T) ** 2 * np.cos((omega - omega1.T) * self.upper + phi - phi1.T - np.pi)
-        IPPint1 -= 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.lower + phi + phi1.T - np.pi
-        ) + 1.0 / (omega - omega1.T) ** 2 * np.cos((omega - omega1.T) * self.lower + phi - phi1.T - np.pi)
-        IPPint2 = 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.upper + phi + phi1.T - np.pi
-        ) + 1.0 / 2 * self.upper**2 * np.cos(phi - phi1.T)
-        IPPint2 -= 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.lower + phi + phi1.T - np.pi
-        ) + 1.0 / 2 * self.lower**2 * np.cos(phi - phi1.T)
-        IPPint = np.where(np.isnan(IPPint1), IPPint2, IPPint1)
-
         dLa_dper2 = np.column_stack(
             (-self.a[1] * self.basis_omega / self.period, -2 * self.a[2] * self.basis_omega**2 / self.period)
         )
         dLp_dper2 = np.column_stack((self.basis_phi + np.pi / 2, self.basis_phi + np.pi))
         r2, omega2, phi2 = self._cos_factorization(dLa_dper2, Lo[:, 0:2], dLp_dper2)
 
-        dGint_dper = np.dot(r, r1.T) / 2 * (IPPprim - IPPint) + self._int_computation(r2, omega2, phi2, r, omega, phi)
+        dGint_dper = self._int_x_computation(r, omega, phi, r1, omega1, phi1) + self._int_computation(
+            r2, omega2, phi2, r, omega, phi
+        )
         dGint_dper = dGint_dper + dGint_dper.T
 
         dFlower_dper = np.array(
@@ -461,13 +412,7 @@ class PeriodicMatern32(Periodic):
             )
         )
 
-        dK_dper = (
-            mdot(dFX_dper, self.Gi, FX2.T) - mdot(FX, self.Gi, dG_dper, self.Gi, FX2.T) + mdot(FX, self.Gi, dFX2_dper.T)
-        )
-
-        self.variance.gradient = np.sum(dK_dvar * dL_dK)
-        self.lengthscale.gradient = np.sum(dK_dlen * dL_dK)
-        self.period.gradient = np.sum(dK_dper * dL_dK)
+        return dG_dlen / self.variance, dG_dper
 
 
 class PeriodicMatern52(Periodic):
@@ -565,12 +510,7 @@ class PeriodicMatern52(Periodic):
         return 3 * self.lengthscale**5 / (400 * np.sqrt(5) * self.variance) * Gint + 1.0 / self.variance * lower_terms
 
     @silence_errors
-    def update_gradients_full(self, dL_dK, X, X2=None):
-        if X2 is None:
-            X2 = X
-        FX = self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X)
-        FX2 = self._cos(self.basis_alpha[None, :], self.basis_omega[None, :], self.basis_phi[None, :])(X2)
-
+    def _gram_gradients(self):
         La = np.column_stack(
             (
                 self.a[0] * np.ones((self.n_basis, 1)),
@@ -594,10 +534,6 @@ class PeriodicMatern52(Periodic):
             self._cos(self.basis_alpha * self.basis_omega**2, self.basis_omega, self.basis_phi + np.pi)(self.lower)
         )[:, None]
 
-        # dK_dvar
-        dK_dvar = 1.0 / self.variance * mdot(FX, self.Gi, FX2.T)
-
-        # dK_dlen
         da_dlen = [
             -3 * self.a[0] / self.lengthscale,
             -2 * self.a[1] / self.lengthscale,
@@ -634,20 +570,6 @@ class PeriodicMatern52(Periodic):
             + 3 * self.lengthscale**5 / (400 * np.sqrt(5)) * dGint_dlen
             + dlower_terms_dlen
         )
-        dK_dlen = -mdot(FX, self.Gi, dG_dlen / self.variance, self.Gi, FX2.T)
-
-        # dK_dper
-        dFX_dper = self._cos(
-            -self.basis_alpha[None, :] * self.basis_omega[None, :] / self.period * X,
-            self.basis_omega[None, :],
-            self.basis_phi[None, :] + np.pi / 2,
-        )(X)
-        dFX2_dper = self._cos(
-            -self.basis_alpha[None, :] * self.basis_omega[None, :] / self.period * X2,
-            self.basis_omega[None, :],
-            self.basis_phi[None, :] + np.pi / 2,
-        )(X2)
-
         dLa_dper = np.column_stack(
             (
                 -self.a[0] * self.basis_omega / self.period,
@@ -661,38 +583,6 @@ class PeriodicMatern52(Periodic):
         )
         r1, omega1, phi1 = self._cos_factorization(dLa_dper, Lo, dLp_dper)
 
-        IPPprim1 = self.upper * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.upper + phi + phi1.T - np.pi / 2)
-            + 1.0 / (omega - omega1.T) * np.cos((omega - omega1.T) * self.upper + phi - phi1.T - np.pi / 2)
-        )
-        IPPprim1 -= self.lower * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.lower + phi + phi1.T - np.pi / 2)
-            + 1.0 / (omega - omega1.T) * np.cos((omega - omega1.T) * self.lower + phi - phi1.T - np.pi / 2)
-        )
-        IPPprim2 = self.upper * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.upper + phi + phi1.T - np.pi / 2)
-            + self.upper * np.cos(phi - phi1.T)
-        )
-        IPPprim2 -= self.lower * (
-            1.0 / (omega + omega1.T) * np.cos((omega + omega1.T) * self.lower + phi + phi1.T - np.pi / 2)
-            + self.lower * np.cos(phi - phi1.T)
-        )
-        IPPprim = np.where(np.isnan(IPPprim1), IPPprim2, IPPprim1)
-
-        IPPint1 = 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.upper + phi + phi1.T - np.pi
-        ) + 1.0 / (omega - omega1.T) ** 2 * np.cos((omega - omega1.T) * self.upper + phi - phi1.T - np.pi)
-        IPPint1 -= 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.lower + phi + phi1.T - np.pi
-        ) + 1.0 / (omega - omega1.T) ** 2 * np.cos((omega - omega1.T) * self.lower + phi - phi1.T - np.pi)
-        IPPint2 = 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.upper + phi + phi1.T - np.pi
-        ) + 1.0 / 2 * self.upper**2 * np.cos(phi - phi1.T)
-        IPPint2 -= 1.0 / (omega + omega1.T) ** 2 * np.cos(
-            (omega + omega1.T) * self.lower + phi + phi1.T - np.pi
-        ) + 1.0 / 2 * self.lower**2 * np.cos(phi - phi1.T)
-        IPPint = np.where(np.isnan(IPPint1), IPPint2, IPPint1)
-
         dLa_dper2 = np.column_stack(
             (
                 -self.a[1] * self.basis_omega / self.period,
@@ -705,7 +595,9 @@ class PeriodicMatern52(Periodic):
         )
         r2, omega2, phi2 = self._cos_factorization(dLa_dper2, Lo[:, 0:2], dLp_dper2)
 
-        dGint_dper = np.dot(r, r1.T) / 2 * (IPPprim - IPPint) + self._int_computation(r2, omega2, phi2, r, omega, phi)
+        dGint_dper = self._int_x_computation(r, omega, phi, r1, omega1, phi1) + self._int_computation(
+            r2, omega2, phi2, r, omega, phi
+        )
         dGint_dper = dGint_dper + dGint_dper.T
 
         dFlower_dper = np.array(
@@ -736,33 +628,57 @@ class PeriodicMatern52(Periodic):
             )(self.lower)
         )[:, None]
 
-        dlower_terms_dper = self.b[0] * (np.dot(dFlower_dper, Flower.T) + np.dot(Flower.T, dFlower_dper))
-        dlower_terms_dper += self.b[1] * (
-            np.dot(dF2lower_dper, F2lower.T) + np.dot(F2lower, dF2lower_dper.T)
-        ) - 4 * self.b[1] / self.period * np.dot(F2lower, F2lower.T)
-        dlower_terms_dper += self.b[2] * (
-            np.dot(dF1lower_dper, F1lower.T) + np.dot(F1lower, dF1lower_dper.T)
-        ) - 2 * self.b[2] / self.period * np.dot(F1lower, F1lower.T)
-        dlower_terms_dper += self.b[3] * (
-            np.dot(dF2lower_dper, Flower.T) + np.dot(F2lower, dFlower_dper.T)
-        ) - 2 * self.b[3] / self.period * np.dot(F2lower, Flower.T)
-        dlower_terms_dper += self.b[4] * (
-            np.dot(dFlower_dper, F2lower.T) + np.dot(Flower, dF2lower_dper.T)
-        ) - 2 * self.b[4] / self.period * np.dot(Flower, F2lower.T)
-
-        dG_dper = (
-            1.0 / self.variance * (3 * self.lengthscale**5 / (400 * np.sqrt(5)) * dGint_dper + 0.5 * dlower_terms_dper)
+        dlower_terms_dper = (
+            self.b[0] * np.dot(dFlower_dper, Flower.T)
+            + self.b[1] * np.dot(dF2lower_dper, F2lower.T)
+            + self.b[2] * np.dot(dF1lower_dper, F1lower.T)
+            + self.b[3] * (np.dot(dF2lower_dper, Flower.T) + np.dot(F2lower, dFlower_dper.T))
         )
-        dK_dper = (
-            mdot(dFX_dper, self.Gi, FX2.T) - mdot(FX, self.Gi, dG_dper, self.Gi, FX2.T) + mdot(FX, self.Gi, dFX2_dper.T)
-        )
+        dlower_terms_dper = dlower_terms_dper + dlower_terms_dper.T
 
-        self.variance.gradient = np.sum(dK_dvar * dL_dK)
-        self.lengthscale.gradient = np.sum(dK_dlen * dL_dK)
-        self.period.gradient = np.sum(dK_dper * dL_dK)
+        dG_dper = 1.0 / self.variance * (3 * self.lengthscale**5 / (400 * np.sqrt(5)) * dGint_dper + dlower_terms_dper)
+        return dG_dlen / self.variance, dG_dper
 
 
-class AperiodicMatern32(Kern):
+class Aperiodic(Kern):
+    """What is left of a Matérn kernel, ``whole_kern``, without its periodic part, ``per_kern``."""
+
+    def parameters_changed(self):
+        self.whole_kern.variance = self.variance * 1.0
+        self.per_kern.variance = self.variance * 1.0
+        self.whole_kern.lengthscale = self.lengthscale * 1.0
+        self.per_kern.lengthscale = self.lengthscale * 1.0
+        self.per_kern.period = self.period * 1.0
+
+    def K(self, X, X2=None):
+        return self.whole_kern.K(X, X2) - self.per_kern.K(X, X2)
+
+    def Kdiag(self, X):
+        return self.whole_kern.Kdiag(X) - self.per_kern.Kdiag(X)
+
+    def update_gradients_full(self, dL_dK, X, X2=None):
+        self.whole_kern.update_gradients_full(dL_dK, X, X2)
+        self.per_kern.update_gradients_full(-dL_dK, X, X2)
+        self._add_gradients()
+
+    def _add_gradients(self):
+        self.variance.gradient = self.whole_kern.variance.gradient + self.per_kern.variance.gradient
+        self.lengthscale.gradient = self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
+        self.period.gradient = self.per_kern.period.gradient
+
+    def update_gradients_diag(self, dL_dKdiag, X):
+        self.whole_kern.update_gradients_diag(dL_dKdiag, X)
+        self.per_kern.update_gradients_diag(-dL_dKdiag, X)
+        self._add_gradients()
+
+    def gradients_X(self, dL_dK, X, X2=None):
+        return self.whole_kern.gradients_X(dL_dK, X, X2) - self.per_kern.gradients_X(dL_dK, X, X2)
+
+    def gradients_X_diag(self, dL_dKdiag, X):
+        return self.whole_kern.gradients_X_diag(dL_dKdiag, X) - self.per_kern.gradients_X_diag(dL_dKdiag, X)
+
+
+class AperiodicMatern32(Aperiodic):
     """
     Aperiodic complement of :class:`PeriodicMatern32` in a Matérn 3/2 RKHS:
     ``k_a = k - k_p``. Only defined for ``input_dim=1``.
@@ -795,7 +711,7 @@ class AperiodicMatern32(Kern):
             n_freq,
             lower,
             upper,
-            active_dims,
+            None,  # the inputs are already sliced
             name="dummy_periodic_Matern32",
         )
         from .stationary import Matern32
@@ -823,28 +739,8 @@ class AperiodicMatern32(Kern):
         input_dict.pop("useGPU", None)
         return kernel_class(**input_dict)
 
-    def parameters_changed(self):
-        self.whole_kern.variance = self.variance * 1.0
-        self.per_kern.variance = self.variance * 1.0
-        self.whole_kern.lengthscale = self.lengthscale * 1.0
-        self.per_kern.lengthscale = self.lengthscale * 1.0
-        self.per_kern.period = self.period * 1.0
 
-    def K(self, X, X2=None):
-        return self.whole_kern.K(X, X2) - self.per_kern.K(X, X2)
-
-    def Kdiag(self, X):
-        return self.whole_kern.Kdiag(X) - self.per_kern.Kdiag(X)
-
-    def update_gradients_full(self, dL_dK, X, X2=None):
-        self.whole_kern.update_gradients_full(dL_dK, X, X2)
-        self.per_kern.update_gradients_full(-dL_dK, X, X2)
-        self.variance.gradient = self.whole_kern.variance.gradient + self.per_kern.variance.gradient
-        self.lengthscale.gradient = self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
-        self.period.gradient = self.per_kern.period.gradient
-
-
-class AperiodicMatern52(Kern):
+class AperiodicMatern52(Aperiodic):
     """
     Aperiodic complement of :class:`PeriodicMatern52` in a Matérn 5/2 RKHS:
     ``k_a = k - k_p``. Only defined for ``input_dim=1``.
@@ -877,7 +773,7 @@ class AperiodicMatern52(Kern):
             n_freq,
             lower,
             upper,
-            active_dims,
+            None,  # the inputs are already sliced
             name="dummy_periodic_Matern52",
         )
         from .stationary import Matern52
@@ -904,23 +800,3 @@ class AperiodicMatern52(Kern):
     def _build_from_input_dict(kernel_class, input_dict):
         input_dict.pop("useGPU", None)
         return kernel_class(**input_dict)
-
-    def parameters_changed(self):
-        self.whole_kern.variance = self.variance * 1.0
-        self.per_kern.variance = self.variance * 1.0
-        self.whole_kern.lengthscale = self.lengthscale * 1.0
-        self.per_kern.lengthscale = self.lengthscale * 1.0
-        self.per_kern.period = self.period * 1.0
-
-    def K(self, X, X2=None):
-        return self.whole_kern.K(X, X2) - self.per_kern.K(X, X2)
-
-    def Kdiag(self, X):
-        return self.whole_kern.Kdiag(X) - self.per_kern.Kdiag(X)
-
-    def update_gradients_full(self, dL_dK, X, X2=None):
-        self.whole_kern.update_gradients_full(dL_dK, X, X2)
-        self.per_kern.update_gradients_full(-dL_dK, X, X2)
-        self.variance.gradient = self.whole_kern.variance.gradient + self.per_kern.variance.gradient
-        self.lengthscale.gradient = self.whole_kern.lengthscale.gradient + self.per_kern.lengthscale.gradient
-        self.period.gradient = self.per_kern.period.gradient

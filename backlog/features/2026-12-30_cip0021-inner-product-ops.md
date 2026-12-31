@@ -1,10 +1,10 @@
 ---
 id: "2026-12-30_cip0021-inner-product-ops"
 title: "Shared functions for the inner-product kernels (CIP-0021 Phase 2)"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-30"
-last_updated: "2026-12-30"
+last_updated: "2026-12-31"
 category: "features"
 related_cips: ["0021"]
 owner: "Neil Lawrence"
@@ -26,7 +26,7 @@ Add `GPy/kern/src/inner_product_ops.py`, and make the `Linear`, `Poly` and `MLP`
 - [x] Covariances and gradients agree with values saved before the change, to a relative 1e-12
 - [x] The shared functions agree with finite differences and JAX autodiff
 - [x] No measurable loss of speed
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 

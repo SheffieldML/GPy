@@ -63,18 +63,6 @@ class Linear(InnerProduct):
         input_dict.pop("useGPU", None)
         return Linear(**input_dict)
 
-    def _k(self, s, p, q):
-        return s
-
-    def _k_diag(self, p):
-        return p
-
-    def _contract(self, dL_dK, X, X2):
-        return dL_dK, None, None
-
-    def _contract_diag(self, dL_dKdiag, p):
-        return dL_dKdiag
-
     def gradients_XX(self, dL_dK, X, X2=None):
         """
         Given the derivative of the objective K(dL_dK), compute the second derivative of K wrt X and X2:

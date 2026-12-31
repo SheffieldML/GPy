@@ -66,18 +66,6 @@ class TruncLinear(InnerProduct):
     def _features_to_weights(self, dw):
         return dw[: self.input_dim] + dw[self.input_dim :] if self.ARD else dw
 
-    def _k(self, s, p, q):
-        return s
-
-    def _k_diag(self, p):
-        return p
-
-    def _contract(self, dL_dK, X, X2):
-        return dL_dK, None, None
-
-    def _contract_diag(self, dL_dKdiag, p):
-        return dL_dKdiag
-
     def _set_delta_gradient(self, *dX):
         # K depends on delta only through X - delta and X2 - delta.
         ddelta = -sum(g.sum(axis=0) for g in dX)

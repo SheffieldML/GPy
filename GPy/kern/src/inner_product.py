@@ -23,7 +23,7 @@ class InnerProduct(Kern):
     - ``_variance_name``: a factor that multiplies the covariance, or ``None``
     - ``_bias_name``: a constant added to ``s``, and to ``p`` and ``q`` if they are used, or ``None``
 
-    It sets ``_uses_norms`` if it uses ``p`` and ``q``, and defines:
+    It sets ``_uses_norms`` if it uses ``p`` and ``q``. Unless it is a linear kernel, ``K = s``, it defines:
 
     - ``_k(s, p, q)`` and ``_k_diag(p)``: the covariance, and its diagonal
     - ``_dk(s, p, q)``: whatever ``_contract`` needs that does not depend on ``dL_dK``
@@ -41,20 +41,22 @@ class InnerProduct(Kern):
     _uses_norms = False
     ARD = False
 
+    # The defaults are those of a linear kernel, K = s.
+
     def _k(self, s, p, q):
-        raise NotImplementedError
+        return s
 
     def _k_diag(self, p):
-        raise NotImplementedError
+        return p
 
     def _dk(self, s, p, q):
         raise NotImplementedError
 
     def _contract(self, dL_dK, X, X2):
-        raise NotImplementedError
+        return dL_dK, None, None
 
     def _contract_diag(self, dL_dKdiag, p):
-        raise NotImplementedError
+        return dL_dKdiag
 
     # An optional map applied to the inputs before the inner product.
 

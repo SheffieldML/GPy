@@ -143,7 +143,7 @@ class Kern_check_d2Kdiag_dXdX(Kern_check_model):
     def log_likelihood(self):
         l = 0.0
         for i in range(self.X.shape[0]):
-            l += self.kernel.gradients_X(self.dL_dK[[i], [i]], self.Xc[[i]], self.X[[i]]).sum()
+            l += self.kernel.gradients_X(self.dL_dK[[i]][:, [i]], self.Xc[[i]], self.X[[i]]).sum()
         return l
 
     def parameters_changed(self):

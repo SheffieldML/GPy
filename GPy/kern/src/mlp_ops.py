@@ -45,6 +45,16 @@ def mlp_dk_ds(s, p, q, variance, bias_variance, backend: Backend = NUMPY):
     return scale / xp.sqrt((p + b + 1.0)[:, None] * (q + b + 1.0)[None, :] - xp.square(s + b))
 
 
+def mlp_second_derivatives(s, p, q, variance, bias_variance, backend: Backend = NUMPY):
+    """The derivatives that ``inner_product_ops.second_gradients_X`` needs. ``s``, ``p`` and ``q`` broadcast."""
+    xp = backend.xp
+    b = as_f64(backend, bias_variance)
+    s, p, q = s + b, p + b + 1.0, q + b + 1.0
+    ds = as_f64(backend, variance) * FOUR_OVER_TAU / xp.sqrt(p * q - xp.square(s))
+    cubed = ds / (p * q - xp.square(s))
+    return ds, s * cubed, -0.5 * p * cubed, -0.5 * q * cubed, 0.25 * s * cubed
+
+
 def mlp_contract(dL_dK, dk_ds, s, p, q, bias_variance, backend: Backend = NUMPY):
     """``C``, ``a`` and ``d`` of ``inner_product_ops``, given ``mlp_dk_ds``."""
     xp = backend.xp

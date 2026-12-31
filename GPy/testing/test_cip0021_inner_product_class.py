@@ -14,6 +14,8 @@ KERNELS = {
     "Poly": lambda **kw: GPy.kern.Poly(3, variance=1.2, scale=0.8, bias=0.5, order=3, **kw),
     "MLP": lambda **kw: GPy.kern.MLP(3, variance=1.3, weight_variance=0.7, bias_variance=0.6, **kw),
     "MLP_ARD": lambda **kw: GPy.kern.MLP(3, weight_variance=np.array([0.5, 0.8, 1.1]), ARD=True, **kw),
+    "ReLU": lambda **kw: GPy.kern.ReLU(3, variance=1.3, weight_variance=0.7, bias_variance=0.6, **kw),
+    "ReLU_ARD": lambda **kw: GPy.kern.ReLU(3, weight_variance=np.array([0.5, 0.8, 1.1]), ARD=True, **kw),
     "TruncLinear": lambda **kw: GPy.kern.TruncLinear(3, variances=0.7, delta=0.2, **kw),
     "TruncLinear_ARD": lambda **kw: GPy.kern.TruncLinear(
         3, variances=[0.5, 0.8, 1.1], delta=[0.1, -0.2, 0.3], ARD=True, **kw

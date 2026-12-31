@@ -8,7 +8,7 @@ group        symbol                      api    export     layer  internal      
 class        Cache_this                   no         5         2        93         5     105
 class        Cacher                       no         0         4        18         7      29
 class        ObsAr                       yes         1        11        12        41      65
-class        Param                       yes         3        33       208        28     272
+class        Param                       yes         3        33       212        28     276
 class        Parameterized               yes         3        11        14         8      36
 class        ParametersChangedMeta        no         0         4         2         0       6
 class        Pickleable                  yes         2        12         0         3      17
@@ -24,13 +24,13 @@ notification notify_observers             no         0        18         0      
 notification parameters_changed           no         0         4        59        16      79
 notification remove_observer              no         0         5         0         0       5
 vendor       paramz                      yes         0         1         2        18      21
-total                                               14       176       414       137     741
+total                                               14       176       418       137     745
 
 [public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)
 ObsAr  <- API_INVENTORY.txt:8  class GPy.ObsAr(*a, **kw)
 Param  <- API_INVENTORY.txt:9  class GPy.Param(name, input_array, default_constraint=None, *a, **kw)
 Parameterized  <- API_INVENTORY.txt:10  class GPy.Parameterized(name=None, parameters=[])
-Pickleable  <- API_INVENTORY.txt:389  GPy.core.Parameterized.pickle(self, f, protocol=-1)  # defined on Pickleable
+Pickleable  <- API_INVENTORY.txt:393  GPy.core.Parameterized.pickle(self, f, protocol=-1)  # defined on Pickleable
 paramz  <- override  the vendored package name; reached through the public classes
 paramz_load  <- override  called by GPy.load ([GPy] in API_INVENTORY.txt)
 
@@ -228,7 +228,7 @@ GPy/core/parameterization/variational.py:224  _parent_index_  (index, attribute)
 GPy/core/parameterization/variational.py:225  _parent_index_  (index, attribute)
 GPy/core/parameterization/variational.py:226  _parent_index_  (index, attribute)
 
-[internal] 414 uses
+[internal] 418 uses
 GPy/core/gp.py:13  ObsAr  (class, import)
 GPy/core/gp.py:14  Param  (class, import)
 GPy/core/gp.py:24  ObsAr  (class, name)
@@ -467,6 +467,10 @@ GPy/kern/src/rbf.py:297  Cache_this  (class, name)
 GPy/kern/src/rbf.py:307  Cache_this  (class, name)
 GPy/kern/src/rbf.py:358  parameters_changed  (notification, definition)
 GPy/kern/src/rbf.py:361  parameters_changed  (notification, attribute)
+GPy/kern/src/relu.py:8  Param  (class, import)
+GPy/kern/src/relu.py:60  Param  (class, name)
+GPy/kern/src/relu.py:61  Param  (class, name)
+GPy/kern/src/relu.py:62  Param  (class, name)
 GPy/kern/src/spline.py:5  Param  (class, import)
 GPy/kern/src/spline.py:22  Param  (class, name)
 GPy/kern/src/spline.py:23  Param  (class, name)

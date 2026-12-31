@@ -29,6 +29,7 @@ class InnerProduct(Kern):
     - ``_dk(s, p, q)``: whatever ``_contract`` needs that does not depend on ``dL_dK``
     - ``_contract(dL_dK, X, X2)``: ``C``, ``a`` and ``d`` of ``inner_product_ops``
     - ``_contract_diag(dL_dKdiag, p)``: ``c`` of ``inner_product_ops``
+    - ``_d2k(s, p, q)``: for ``gradients_XX``; optional
 
     The products, the covariance and ``_dk`` are cached, as they depend only on the inputs
     and the kernel parameters. Nothing that depends on ``dL_dK`` may be cached: it can
@@ -57,6 +58,13 @@ class InnerProduct(Kern):
 
     def _contract_diag(self, dL_dKdiag, p):
         return dL_dKdiag
+
+    def _d2k(self, s, p, q):
+        """``ds``, ``dss``, ``dsq``, ``dps`` and ``dpq`` of ``inner_product_ops.second_gradients_X``.
+
+        ``p`` and ``q`` broadcast with ``s``. Only for a kernel without a map of its inputs.
+        """
+        raise NotImplementedError("the second derivatives for the inputs are not implemented for this kernel")
 
     # An optional map applied to the inputs before the inner product.
 
@@ -141,3 +149,15 @@ class InnerProduct(Kern):
     def gradients_X_diag(self, dL_dKdiag, X):
         c = self._contract_diag(dL_dKdiag, self._norms(X))
         return self._features_to_X(inner_product_ops.gradients_X_diag(c, self._features(X), self._feature_weights()), X)
+
+    def gradients_XX(self, dL_dK, X, X2=None):
+        s, p, q = self._products(X, X2)
+        if self._uses_norms:
+            p, q = p[:, None], q[None, :]
+        dK = inner_product_ops.second_gradients_X(*self._d2k(s, p, q), X, X2, self._feature_weights())
+        return np.asarray(dL_dK)[:, :, None, None] * dK
+
+    def gradients_XX_diag(self, dL_dKdiag, X):
+        p = self._norms(X)
+        dK = inner_product_ops.second_gradients_X_diag(*self._d2k(p, p, p), X, self._feature_weights())
+        return np.reshape(dL_dKdiag, (-1, 1, 1)) * dK

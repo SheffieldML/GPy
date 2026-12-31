@@ -83,3 +83,44 @@ def gradients_weights_diag(c, X, ARD=False, backend: Backend = NUMPY):
 def gradients_X_diag(c, X, weights, backend: Backend = NUMPY):
     """Gradient of ``sum(dL_dKdiag * Kdiag)`` for ``X``; ``c`` as in ``gradients_weights_diag``."""
     return 2.0 * c[:, None] * as_f64(backend, X) * as_f64(backend, weights)
+
+
+def second_gradients_X(ds, dss, dsq, dps, dpq, X, X2, weights, backend: Backend = NUMPY):
+    """The derivative of ``K`` for each dimension of ``X`` and then of ``X2``, shape ``(n, m, input_dim, input_dim)``.
+
+    The arguments are the derivatives of ``K`` with respect to ``s``, and to the pairs ``s, s``, ``s, q``, ``p, s``
+    and ``p, q``, each of shape ``(n, m)`` or a scalar. The last three are ``None`` if ``K`` does not use ``p`` and
+    ``q``.
+    """
+    xp = backend.xp
+    X = as_f64(backend, X)
+    X2 = X if X2 is None else as_f64(backend, X2)
+    w = as_f64(backend, weights) * xp.ones(X.shape[1])
+    x = (X * w)[:, None, :, None]
+    y = (X2 * w)[None, :, None, :]
+    x_of_X2 = (X * w)[:, None, None, :]
+    y_of_X = (X2 * w)[None, :, :, None]
+
+    def each(c):
+        return c * xp.ones((1, 1)) if xp.ndim(c) == 0 else c
+
+    # ds/dX = W X2, dp/dX = 2 W X, ds/dX2 = W X and dq/dX2 = 2 W X2
+    dK = each(ds)[:, :, None, None] * xp.diag(w) + each(dss)[:, :, None, None] * y_of_X * x_of_X2
+    if dsq is not None:
+        dK = dK + 2.0 * each(dsq)[:, :, None, None] * y_of_X * y
+        dK = dK + 2.0 * each(dps)[:, :, None, None] * x * x_of_X2
+        dK = dK + 4.0 * each(dpq)[:, :, None, None] * x * y
+    return dK
+
+
+def second_gradients_X_diag(ds, dss, dsq, dps, dpq, X, weights, backend: Backend = NUMPY):
+    """``second_gradients_X`` where the two inputs are equal, shape ``(n, input_dim, input_dim)``.
+
+    The derivatives of ``K`` have shape ``(n,)``.
+    """
+    xp = backend.xp
+    X = as_f64(backend, X)
+    w = as_f64(backend, weights) * xp.ones(X.shape[1])
+    Xw = X * w
+    c = dss if dsq is None else dss + 2.0 * dsq + 2.0 * dps + 4.0 * dpq
+    return ds[:, None, None] * xp.diag(w) + c[:, None, None] * Xw[:, :, None] * Xw[:, None, :]

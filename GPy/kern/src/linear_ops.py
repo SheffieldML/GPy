@@ -50,6 +50,13 @@ def poly_dk_ds(s, variance, bias, order, backend: Backend = NUMPY):
     return (s + as_scalar(backend, bias)) ** (order - 1.0) * (as_scalar(backend, variance) * order)
 
 
+def poly_d2k_ds2(s, variance, bias, order, backend: Backend = NUMPY):
+    """Second derivative of the covariance with respect to the scaled dot product ``s``."""
+    if order == 1:
+        return backend.xp.zeros_like(s)
+    return (s + as_scalar(backend, bias)) ** (order - 2.0) * (as_scalar(backend, variance) * order * (order - 1.0))
+
+
 def poly_K(X, variance, scale, bias, order, X2=None, backend: Backend = NUMPY):
     """Polynomial Gram matrix, shape ``(n, m)``."""
     s = inner_product_ops.inner_product(X, X2, scale, backend=backend)

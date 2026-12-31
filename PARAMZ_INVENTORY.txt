@@ -251,7 +251,7 @@ GPy/kern/src/static.py  Cache_this  (class, name)  1
 GPy/kern/src/static.py  Param  (class, import)  1
 GPy/kern/src/static.py  Param  (class, name)  2
 GPy/kern/src/stationary.py  Cache_this  (class, import)  1
-GPy/kern/src/stationary.py  Cache_this  (class, name)  6
+GPy/kern/src/stationary.py  Cache_this  (class, name)  5
 GPy/kern/src/stationary.py  Param  (class, import)  1
 GPy/kern/src/stationary.py  Param  (class, name)  4
 GPy/kern/src/trunclinear.py  Param  (class, import)  1

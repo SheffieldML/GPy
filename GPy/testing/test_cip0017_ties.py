@@ -36,7 +36,9 @@ def _gp(seed=0):
 
 def _sparse(seed=1):
     X, Y = _data(seed, n=40)
-    m = GPy.models.SparseGPRegression(X, Y, num_inducing=6)
+    # By default the inducing inputs are random rows of X. Some choices make K(Z, Z) badly conditioned, and then
+    # rounding in the objective is larger than the tolerance of the finite differences.
+    m = GPy.models.SparseGPRegression(X, Y, Z=X[:6].copy())
     m.kern.variance.constrain_positive()
     m.likelihood.variance.constrain_positive()
     return m

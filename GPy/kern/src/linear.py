@@ -3,15 +3,14 @@
 
 
 import numpy as np
+from .inner_product import InnerProduct
 from .kern import Kern
-from . import linear_ops
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
-from GPy.core.parameterization.caching import Cache_this
 from .psi_comp import PSICOMP_Linear
 
 
-class Linear(Kern):
+class Linear(InnerProduct):
     """
     Linear kernel
 
@@ -64,25 +63,17 @@ class Linear(Kern):
         input_dict.pop("useGPU", None)
         return Linear(**input_dict)
 
-    @Cache_this(limit=3)
-    def K(self, X, X2=None):
-        return linear_ops.linear_K(X, self.variances.values, X2=X2, ARD=self.ARD)
+    def _k(self, s, p, q):
+        return s
 
-    def Kdiag(self, X):
-        return linear_ops.linear_kdiag(X, self.variances.values)
+    def _k_diag(self, p):
+        return p
 
-    def update_gradients_full(self, dL_dK, X, X2=None):
-        self.variances.gradient = linear_ops.linear_gradients_params(dL_dK, X, X2, self.variances.values, ARD=self.ARD)
+    def _contract(self, dL_dK, X, X2):
+        return dL_dK, None, None
 
-    def update_gradients_diag(self, dL_dKdiag, X):
-        tmp = dL_dKdiag[:, None] * X**2
-        if self.ARD:
-            self.variances.gradient = tmp.sum(0)
-        else:
-            self.variances.gradient = np.atleast_1d(tmp.sum())
-
-    def gradients_X(self, dL_dK, X, X2=None):
-        return linear_ops.linear_gradients_X(dL_dK, X, X2, self.variances.values)
+    def _contract_diag(self, dL_dKdiag, p):
+        return dL_dKdiag
 
     def gradients_XX(self, dL_dK, X, X2=None):
         """
@@ -98,9 +89,6 @@ class Linear(Kern):
             X2 = X
         dL_dK = np.broadcast_to(dL_dK, (X.shape[0], X2.shape[0]))
         return dL_dK[:, :, None, None] * np.diag(self.variances.values * np.ones(X.shape[1]))
-
-    def gradients_X_diag(self, dL_dKdiag, X):
-        return 2.0 * self.variances * dL_dKdiag[:, None] * X
 
     def gradients_XX_diag(self, dL_dKdiag, X):
         dL_dKdiag = np.broadcast_to(np.ravel(dL_dKdiag), X.shape[0])

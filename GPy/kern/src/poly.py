@@ -1,16 +1,20 @@
 # Copyright (c) 2014, James Hensman
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
-from .kern import Kern
+from .inner_product import InnerProduct
 from . import linear_ops
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 
 
-class Poly(Kern):
+class Poly(InnerProduct):
     """
     Polynomial kernel
     """
+
+    _weights_name = "scale"
+    _variance_name = "variance"
+    _bias_name = "bias"
 
     def __init__(self, input_dim, variance=1.0, scale=1.0, bias=1.0, order=3.0, active_dims=None, name="poly"):
         super(Poly, self).__init__(input_dim, active_dims, name)
@@ -22,34 +26,17 @@ class Poly(Kern):
         assert order >= 1, "The order of the polynomial has to be at least 1."
         self.order = order
 
-    def K(self, X, X2=None):
-        return linear_ops.poly_K(X, self.variance.values, self.scale.values, self.bias.values, self.order, X2=X2)
+    def _k(self, s, p, q):
+        return linear_ops.poly_k(s, self.variance.values, self.bias.values, self.order)
 
-    def Kdiag(self, X):
-        return linear_ops.poly_kdiag(X, self.variance.values, self.scale.values, self.bias.values, self.order)
+    def _k_diag(self, p):
+        return linear_ops.poly_k(p, self.variance.values, self.bias.values, self.order)
 
-    def update_gradients_full(self, dL_dK, X, X2=None):
-        d_variance, d_scale, d_bias = linear_ops.poly_gradients_params(
-            dL_dK, X, X2, self.variance.values, self.scale.values, self.bias.values, self.order
-        )
-        self.scale.gradient = d_scale
-        self.bias.gradient = d_bias
-        self.variance.gradient = d_variance
+    def _dk(self, s, p, q):
+        return linear_ops.poly_dk_ds(s, self.variance.values, self.bias.values, self.order)
 
-    def update_gradients_diag(self, dL_dKdiag, X):
-        d_variance, d_scale, d_bias = linear_ops.poly_gradients_params_diag(
-            dL_dKdiag, X, self.variance.values, self.scale.values, self.bias.values, self.order
-        )
-        self.variance.gradient = d_variance
-        self.scale.gradient = d_scale
-        self.bias.gradient = d_bias
+    def _contract(self, dL_dK, X, X2):
+        return dL_dK * self._partials(X, X2), None, None
 
-    def gradients_X(self, dL_dK, X, X2=None):
-        return linear_ops.poly_gradients_X(
-            dL_dK, X, X2, self.variance.values, self.scale.values, self.bias.values, self.order
-        )
-
-    def gradients_X_diag(self, dL_dKdiag, X):
-        return linear_ops.poly_gradients_X_diag(
-            dL_dKdiag, X, self.variance.values, self.scale.values, self.bias.values, self.order
-        )
+    def _contract_diag(self, dL_dKdiag, p):
+        return dL_dKdiag * linear_ops.poly_dk_ds(p, self.variance.values, self.bias.values, self.order)

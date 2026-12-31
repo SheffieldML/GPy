@@ -174,3 +174,12 @@ class LinearFull(Kern):
     def gradients_X_diag(self, dL_dKdiag, X):
         P = np.dot(self.W, self.W.T) + np.diag(self.kappa)
         return 2.0 * np.einsum("jk,i,ij->ik", P, dL_dKdiag, X)
+
+    def gradients_XX(self, dL_dK, X, X2=None):
+        M = X.shape[0] if X2 is None else X2.shape[0]
+        P = np.dot(self.W, self.W.T) + np.diag(self.kappa)
+        return np.broadcast_to(dL_dK, (X.shape[0], M))[:, :, None, None] * P
+
+    def gradients_XX_diag(self, dL_dKdiag, X):
+        P = np.dot(self.W, self.W.T) + np.diag(self.kappa)
+        return np.broadcast_to(np.ravel(dL_dKdiag), X.shape[0])[:, None, None] * P

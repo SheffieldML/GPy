@@ -587,6 +587,23 @@ class StdPeriodic(Kern):
         g3 = self.dK3_dlengthscaledXdX2(X, X2, dimX, dimX2)
         return [g1, g2, g3]
 
+    def gradients_XX(self, dL_dK, X, X2=None):
+        if X2 is None:
+            X2 = X
+        Q = X.shape[1]
+        dK = np.empty((X.shape[0], X2.shape[0], Q, Q))
+        for q, q2 in np.ndindex(Q, Q):
+            # The inputs are already sliced
+            dK[:, :, q, q2] = self._clean_dK2_dXdX2(X, X2, q, q2)
+        return np.asarray(dL_dK)[:, :, None, None] * dK
+
+    def gradients_XX_diag(self, dL_dKdiag, X):
+        Q = X.shape[1]
+        dK = np.empty((X.shape[0], Q, Q))
+        for q, q2 in np.ndindex(Q, Q):
+            dK[:, q, q2] = self._clean_dK2_dXdX2diag(X, q, q2)
+        return np.reshape(dL_dKdiag, (-1, 1, 1)) * dK
+
     def gradients_X(self, dL_dK, X, X2=None):
         return standard_periodic_ops.gradients_X(
             dL_dK, X, X2, self.variance.values, self.period.values, self.lengthscale.values

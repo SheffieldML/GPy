@@ -435,6 +435,49 @@ class Prod(CombinationKernel):
                 target += p.gradients_X_diag(k / p.Kdiag(X), X)
         return target
 
+    def _dK_dX_of_part(self, part, X, X2):
+        """The derivative of the covariance of ``part`` for each dimension of ``X``, shape ``(n, m, input_dim)``."""
+        one = np.ones((X.shape[0], 1))
+        return np.stack([part.gradients_X(one, X, X2[[m]]) for m in range(X2.shape[0])], axis=1)
+
+    def _second_gradients(self, K, dK, dK2, second):
+        """
+        The product rule for one derivative in each input. The parts have covariances ``K``, derivatives ``dK`` for
+        the first input and ``dK2`` for the second, and ``second(i, k)`` is ``k`` times the second derivative of
+        part ``i``.
+        """
+
+        def product_without(*parts):
+            return reduce(np.multiply, [k for i, k in enumerate(K) if i not in parts], np.ones(K[0].shape))
+
+        target = 0.0
+        for i in range(len(K)):
+            target = target + second(i, product_without(i))
+            for j in range(len(K)):
+                if i != j:
+                    first = product_without(i, j)[..., None] * dK[i]
+                    target = target + first[..., :, None] * dK2[j][..., None, :]
+        return target
+
+    def gradients_XX(self, dL_dK, X, X2=None):
+        K = [p.K(X, X2) for p in self.parts]
+        other = X if X2 is None else X2
+        dK = [self._dK_dX_of_part(p, X, other) for p in self.parts]
+        # The covariance is symmetric, so the derivative for its second input is that for the first, transposed.
+        dK2 = [d if X2 is None else self._dK_dX_of_part(p, X2, X) for p, d in zip(self.parts, dK, strict=True)]
+        dK2 = [d.transpose(1, 0, 2) for d in dK2]
+        return np.asarray(dL_dK)[:, :, None, None] * self._second_gradients(
+            K, dK, dK2, lambda i, k: self.parts[i].gradients_XX(k, X, X2)
+        )
+
+    def gradients_XX_diag(self, dL_dKdiag, X):
+        K = [p.Kdiag(X) for p in self.parts]
+        # Both inputs of the diagonal move together, and contribute the same by symmetry.
+        dK = [0.5 * p.gradients_X_diag(np.ones(X.shape[0]), X) for p in self.parts]
+        return np.reshape(dL_dKdiag, (-1, 1, 1)) * self._second_gradients(
+            K, dK, dK, lambda i, k: self.parts[i].gradients_XX_diag(k, X)
+        )
+
     def input_sensitivity(self, summarize=True):
         if summarize:
             i_s = np.ones(self.input_dim)

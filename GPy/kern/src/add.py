@@ -104,7 +104,7 @@ class Add(CombinationKernel):
         [target.__iadd__(p.gradients_X_diag(dL_dKdiag, X)) for p in self.parts]
         return target
 
-    def gradients_XX(self, dL_dK, X, X2):
+    def gradients_XX(self, dL_dK, X, X2=None):
         if X2 is None:
             target = np.zeros((X.shape[0], X.shape[0], X.shape[1], X.shape[1]))
         else:

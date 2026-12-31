@@ -60,6 +60,9 @@ class MLP(InnerProduct):
     def _dk(self, s, p, q):
         return mlp_ops.mlp_dk_ds(s, p, q, self.variance.values, self.bias_variance.values)
 
+    def _d2k(self, s, p, q):
+        return mlp_ops.mlp_second_derivatives(s, p, q, self.variance.values, self.bias_variance.values)
+
     def _contract(self, dL_dK, X, X2):
         return mlp_ops.mlp_contract(dL_dK, self._partials(X, X2), *self._products(X, X2), self.bias_variance.values)
 

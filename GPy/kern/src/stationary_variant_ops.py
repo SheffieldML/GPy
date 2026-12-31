@@ -30,6 +30,11 @@ def cosine_dk_dr(r, variance, backend: Backend = NUMPY):
     return -as_scalar(backend, variance) * xp.sin(as_f64(backend, r))
 
 
+def cosine_dk2_drdr(r, variance, backend: Backend = NUMPY):
+    """Second derivative of the cosine covariance wrt ``r``: ``-variance * cos(r)``."""
+    return -cosine_k_of_r(r, variance, backend=backend)
+
+
 def sinc_k_of_r(r, variance, backend: Backend = NUMPY):
     """Sinc covariance: ``variance * sinc(2 r)`` with ``sinc(x) = sin(pi x) / (pi x)``."""
     xp = backend.xp
@@ -52,6 +57,22 @@ def sinc_dk_dr(r, variance, backend: Backend = NUMPY):
     return xp.where(mask, exact, small)
 
 
+def sinc_dk2_drdr(r, variance, backend: Backend = NUMPY):
+    """Second derivative of the sinc covariance wrt ``r``.
+
+    The exact expression loses its digits near ``r = 0``, so a series is used there.
+    """
+    xp = backend.xp
+    u = _TWO_PI * as_f64(backend, r)
+    u2 = xp.square(u)
+    mask = xp.abs(u) >= 0.1
+    safe_u = xp.where(mask, u, 1.0)
+    sin_u = xp.sin(safe_u) / safe_u
+    exact = 2.0 * (sin_u - xp.cos(safe_u)) / xp.square(safe_u) - sin_u
+    series = -1.0 / 3.0 + u2 * (1.0 / 10.0 - u2 * (1.0 / 168.0 - u2 / 6480.0))
+    return as_scalar(backend, variance) * _TWO_PI**2 * xp.where(mask, exact, series)
+
+
 def expquadcos_k_of_r(r, variance, period, backend: Backend = NUMPY):
     """Spectral mixture kernel: ``variance * exp(-2 pi^2 r^2) * cos(2 pi r / period)``."""
     xp = backend.xp
@@ -69,6 +90,16 @@ def expquadcos_dk_dr(r, variance, period, backend: Backend = NUMPY):
     per = as_scalar(backend, period)
     k = expquadcos_k_of_r(r, var, per, backend=backend)
     return -4.0 * np.pi**2 * r * k - var * _TWO_PI / per * xp.exp(-2.0 * np.pi**2 * r**2) * xp.sin(_TWO_PI * r / per)
+
+
+def expquadcos_dk2_drdr(r, variance, period, backend: Backend = NUMPY):
+    """Second derivative of the spectral mixture kernel wrt ``r``."""
+    xp = backend.xp
+    r = as_f64(backend, r)
+    a = _TWO_PI**2
+    w = _TWO_PI / as_scalar(backend, period)
+    terms = (xp.square(a * r) - a - w**2) * xp.cos(w * r) + 2.0 * a * w * r * xp.sin(w * r)
+    return as_scalar(backend, variance) * xp.exp(-0.5 * a * xp.square(r)) * terms
 
 
 def expquadcos_dk_dperiod(r, variance, period, backend: Backend = NUMPY):
@@ -97,6 +128,15 @@ def ratquad_dk_dr(r, variance, power, backend: Backend = NUMPY):
     return -var * alpha * r * xp.exp(-(alpha + 1.0) * xp.log1p(r2 / 2.0))
 
 
+def ratquad_dk2_drdr(r, variance, power, backend: Backend = NUMPY):
+    """Second derivative of the rational quadratic kernel wrt ``r``."""
+    xp = backend.xp
+    r2 = xp.square(as_f64(backend, r))
+    alpha = as_scalar(backend, power)
+    decay = xp.exp(-(alpha + 1.0) * xp.log1p(r2 / 2.0))
+    return as_scalar(backend, variance) * alpha * decay * ((alpha + 1.0) * r2 / (1.0 + r2 / 2.0) - 1.0)
+
+
 def ratquad_dk_dpower(r, variance, power, backend: Backend = NUMPY):
     """Derivative of the rational quadratic kernel wrt ``power`` (elementwise)."""
     xp = backend.xp
@@ -115,3 +155,8 @@ def expquad_k_of_r(r, variance, backend: Backend = NUMPY):
 def expquad_dk_dr(r, variance, backend: Backend = NUMPY):
     """Derivative of the exponentiated quadratic with respect to ``r``: ``-r * k(r)``."""
     return -as_f64(backend, r) * expquad_k_of_r(r, variance, backend)
+
+
+def expquad_dk2_drdr(r, variance, backend: Backend = NUMPY):
+    """Second derivative of the exponentiated quadratic with respect to ``r``."""
+    return (backend.xp.square(as_f64(backend, r)) - 1.0) * expquad_k_of_r(r, variance, backend)

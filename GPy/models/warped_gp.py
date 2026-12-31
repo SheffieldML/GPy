@@ -134,6 +134,11 @@ class WarpedGP(GP):
         # mean, var = self.likelihood.predictive_values(mu, var)
 
         mean, var = super(WarpedGP, self).predict(Xnew, kern=kern, full_cov=False, likelihood=likelihood)
+        if self.normalizer is not None:
+            # The warping is applied to the normalized Y, so the latent
+            # moments have to be used as they are
+            mean = self.normalizer.normalize(mean)
+            var = var / self.normalizer.inverse_variance(np.ones(self.output_dim))
 
         if self.predict_in_warped_space:
             std = np.sqrt(var)
@@ -142,6 +147,9 @@ class WarpedGP(GP):
             else:
                 wmean = self._get_warped_mean(mean, std, pred_init=pred_init, deg_gauss_hermite=deg_gauss_hermite).T
             wvar = self._get_warped_variance(mean, std, pred_init=pred_init, deg_gauss_hermite=deg_gauss_hermite).T
+            if self.normalizer is not None:
+                wmean = self.normalizer.inverse_mean(wmean)
+                wvar = self.normalizer.inverse_variance(wvar)
         else:
             wmean = mean
             wvar = var
@@ -161,8 +169,10 @@ class WarpedGP(GP):
         qs = super(WarpedGP, self).predict_quantiles(
             X, quantiles, Y_metadata=Y_metadata, likelihood=likelihood, kern=kern
         )
+        if self.normalizer is not None:
+            qs = [self.normalizer.normalize(q) for q in qs]
         if self.predict_in_warped_space:
-            return [self.warping_function.f_inv(q) for q in qs]
+            return [self._unwarp(q) for q in qs]
         return qs
         # m, v = self._raw_predict(X,  full_cov=False)
         # if self.normalizer is not None:
@@ -173,6 +183,31 @@ class WarpedGP(GP):
         # new_a = self.warping_function.f_inv(a)
         # new_b = self.warping_function.f_inv(b)
         # return [new_a, new_b]
+
+    def _unwarp(self, z):
+        """
+        Map latent values, outputs on the last axis, to the scale of Y.
+        """
+        y = self.warping_function.f_inv(z.reshape(-1, self.output_dim)).reshape(z.shape)
+        if self.normalizer is not None:
+            y = self.normalizer.inverse_mean(y)
+        return y
+
+    def posterior_samples(self, X, size=10, Y_metadata=None, likelihood=None, rng=None, **predict_kwargs):
+        """
+        Samples the posterior GP at the points X, on the same scale as
+        :py:meth:`predict`. See :py:meth:`~GPy.core.gp.GP.posterior_samples`.
+        """
+        samples = super(WarpedGP, self).posterior_samples(
+            X, size, Y_metadata=Y_metadata, likelihood=likelihood, rng=rng, **predict_kwargs
+        )
+        # (N x D x size): move the outputs to the last axis
+        samples = np.moveaxis(samples, 1, -1)
+        if self.normalizer is not None:
+            samples = self.normalizer.normalize(samples)
+        if self.predict_in_warped_space:
+            samples = self._unwarp(samples)
+        return np.moveaxis(samples, -1, 1)
 
     def log_predictive_density(self, x_test, y_test, Y_metadata=None):
         """
@@ -189,9 +224,14 @@ class WarpedGP(GP):
         :param Y_metadata: metadata associated with the test points
         """
         mu_star, var_star = self._raw_predict(x_test)
+        if self.normalizer is not None:
+            y_test = self.normalizer.normalize(y_test)
         fy = self.warping_function.f(y_test)
         ll_lpd = self.likelihood.log_predictive_density(fy, mu_star, var_star, Y_metadata=Y_metadata)
-        return ll_lpd + np.log(self.warping_function.fgrad_y(y_test))
+        lpd = ll_lpd + np.log(self.warping_function.fgrad_y(y_test))
+        if self.normalizer is not None:
+            lpd = lpd + self._normalizer_log_jacobian()
+        return lpd
 
 
 if __name__ == "__main__":

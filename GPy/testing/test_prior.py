@@ -114,6 +114,10 @@ class TestPrior:
             m.rbf.set_prior(gaussian)
 
     def test_uniform(self):
+        # The gradients here are large, and can nearly cancel in the direction that checkgrad draws. Rounding in the
+        # objective then exceeds the tolerance for the default step, in about one random draw out of 17.
+        np.random.seed(0)
+        step = 1e-5
         xmin, xmax = 1, 2.5 * np.pi
         b, C, _SNR = 1, 0, 0.1
         X = np.linspace(xmin, xmax, 500)
@@ -124,23 +128,23 @@ class TestPrior:
         uniform = GPy.priors.Uniform(0, 2)
         m.rbf.set_prior(uniform)
         m.randomize()
-        assert m.checkgrad()
+        assert m.checkgrad(step=step)
 
         m.Z.set_prior(uniform)
         m.randomize()
-        assert m.checkgrad()
+        assert m.checkgrad(step=step)
 
         m.Z.unconstrain()
         uniform = GPy.priors.Uniform(-1, 10)
         m.Z.set_prior(uniform)
         m.randomize()
-        assert m.checkgrad()
+        assert m.checkgrad(step=step)
 
         m.Z.constrain_negative()
         uniform = GPy.priors.Uniform(-1, 0)
         m.Z.set_prior(uniform)
         m.randomize()
-        assert m.checkgrad()
+        assert m.checkgrad(step=step)
 
     def test_uniform_lnpdf_support(self):
         """Uniform.lnpdf is log-density on the interval and -inf outside (#639)."""

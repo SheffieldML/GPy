@@ -9,12 +9,16 @@ test fails when it is stale::
 
     python scripts/paramz_inventory.py --write     # regenerate the snapshot
     python scripts/paramz_inventory.py --check     # fail on an unrecorded diff
-    python scripts/paramz_inventory.py             # print to stdout
+    python scripts/paramz_inventory.py             # print totals and line numbers
 
 Scope. Python files under ``GPy/`` and ``scripts/``, excluding the vendored
 ``_paramz`` package itself. Each use is an attribute access, a name, an import
 or a definition of one of the symbols in ``GROUPS``, found with the ``ast``
 module, so strings and comments do not count.
+
+The snapshot has the number of uses of each symbol in each file. It leaves out line
+numbers and totals, which change when unrelated code moves and are wrong after a
+merge of two branches that both changed them.
 
 Each use gets a category (first matching rule wins):
 
@@ -28,8 +32,8 @@ Each use gets a category (first matching rule wins):
 Separately, a symbol is ``api`` (public) if ``API_INVENTORY.txt`` names it, or
 if ``REACHABILITY_OVERRIDES`` gives a reason. The inventory excludes underscore
 names by its own rule, so an underscore symbol is only public through an
-override. The snapshot lists the public subset with the inventory line that
-justifies each entry, so reviewers can check the classification against the API.
+override. The snapshot lists the public subset with the inventory entry that
+justifies each one, so reviewers can check the classification against the API.
 """
 
 from __future__ import annotations
@@ -162,16 +166,44 @@ def collect(root: pathlib.Path = ROOT):
     return rows, evidence
 
 
+def _public_subset(evidence, cite_lines: bool):
+    out = ["[public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)"]
+    for symbol in sorted(evidence):
+        number, text = evidence[symbol]
+        where = "override" if not number else f"API_INVENTORY.txt:{number}" if cite_lines else "API_INVENTORY.txt"
+        out.append(f"{symbol}  <- {where}  {text}")
+    return out
+
+
 def build(root: pathlib.Path = ROOT) -> str:
+    """The snapshot: the number of uses of each symbol in each file.
+
+    It has no line numbers and no totals. Moving code then leaves it unchanged, and
+    merging two branches that each have a current snapshot gives a current one.
+    """
     rows, evidence = collect(root)
     out = [
         "# GPy paramz-backed parameter layer inventory (CIP-0017 Phase 0). Generated; do not edit.",
         "# Regenerate with: python scripts/paramz_inventory.py --write",
         "# The rules for each category are in the docstring of scripts/paramz_inventory.py.",
         "# Recorded uses outside the vendored _paramz package, counted from the AST.",
+        "# For line numbers and totals, run the script without an option.",
         "",
-        "[counts by symbol] (api: yes if the symbol is public; see [public subset])",
+        *_public_subset(evidence, cite_lines=False),
     ]
+    counts = collections.Counter((cat, relative, symbol, kind, group) for cat, relative, _, symbol, kind, group in rows)
+    for category in CATEGORY_ORDER:
+        out += ["", f"[{category}]"]
+        for key in sorted(k for k in counts if k[0] == category):
+            _cat, relative, symbol, kind, group = key
+            out.append(f"{relative}  {symbol}  ({group}, {kind})  {counts[key]}")
+    return "\n".join(out) + "\n"
+
+
+def report(root: pathlib.Path = ROOT) -> str:
+    """Totals by symbol, and the line number of every use. Printed, not checked in."""
+    rows, evidence = collect(root)
+    out = ["[counts by symbol] (api: yes if the symbol is public; see [public subset])"]
     totals = collections.Counter()
     by_symbol = collections.defaultdict(collections.Counter)
     for category, _relative, _line, symbol, _kind, group in rows:
@@ -186,12 +218,7 @@ def build(root: pathlib.Path = ROOT) -> str:
         out.append(row + f"{sum(counts.values()):>8}")
     out.append(f"{'total':<44}" + "".join(f"{totals[c]:>10}" for c in CATEGORY_ORDER) + f"{sum(totals.values()):>8}")
 
-    out += ["", "[public subset] (symbols named in API_INVENTORY.txt, or overridden with a reason)"]
-    for symbol in sorted(evidence):
-        number, text = evidence[symbol]
-        where = f"API_INVENTORY.txt:{number}" if number else "override"
-        out.append(f"{symbol}  <- {where}  {text}")
-
+    out += ["", *_public_subset(evidence, cite_lines=True)]
     for category in CATEGORY_ORDER:
         selected = [row for row in rows if row[0] == category]
         out += ["", f"[{category}] {len(selected)} uses"]
@@ -221,7 +248,7 @@ def main(argv=None) -> int:
         sys.stdout.write("\n".join(diff) + "\n")
         print("PARAMZ_INVENTORY.txt is stale; run scripts/paramz_inventory.py --write", file=sys.stderr)
         return 1
-    sys.stdout.write(current)
+    sys.stdout.write(report())
     return 0
 
 

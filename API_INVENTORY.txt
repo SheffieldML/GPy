@@ -173,6 +173,10 @@ class GPy.kern.RatQuad(input_dim, variance=1.0, lengthscale=None, power=2.0, ARD
   param variance: +ve
   param lengthscale: +ve
   param power: +ve
+class GPy.kern.ReLU(input_dim, variance=1.0, weight_variance=1.0, bias_variance=1.0, ARD=False, active_dims=None, name='relu')
+  param variance: +ve
+  param weight_variance: +ve
+  param bias_variance: +ve
 class GPy.kern.Sinc(input_dim, variance=1.0, lengthscale=None, ARD=False, active_dims=None, name='Sinc')
   param variance: +ve
   param lengthscale: +ve

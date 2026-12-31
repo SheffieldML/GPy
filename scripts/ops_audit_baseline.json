@@ -9,6 +9,7 @@
     "GPy/kern/src/linear_ops.py",
     "GPy/kern/src/mlp_ops.py",
     "GPy/kern/src/rbf_ops.py",
+    "GPy/kern/src/relu_ops.py",
     "GPy/kern/src/spline_ops.py",
     "GPy/kern/src/standard_periodic_ops.py",
     "GPy/kern/src/static_ops.py",

@@ -21,7 +21,7 @@ GPy/core/__init__.py  Param  (class, name)  1
 GPy/core/__init__.py  Parameterized  (class, import)  1
 GPy/core/__init__.py  Parameterized  (class, name)  1
 GPy/kern/src/psi_comp/__init__.py  Cache_this  (class, import)  1
-GPy/kern/src/psi_comp/__init__.py  Cache_this  (class, name)  4
+GPy/kern/src/psi_comp/__init__.py  Cache_this  (class, name)  3
 GPy/kern/src/psi_comp/__init__.py  Pickleable  (class, import)  1
 GPy/kern/src/psi_comp/__init__.py  Pickleable  (class, name)  1
 
@@ -224,7 +224,7 @@ GPy/kern/src/poly.py  Param  (class, name)  3
 GPy/kern/src/prod.py  Cache_this  (class, import)  1
 GPy/kern/src/prod.py  Cache_this  (class, name)  10
 GPy/kern/src/psi_comp/gaussherm.py  Cache_this  (class, import)  1
-GPy/kern/src/psi_comp/gaussherm.py  Cache_this  (class, name)  3
+GPy/kern/src/psi_comp/gaussherm.py  Cache_this  (class, name)  2
 GPy/kern/src/psi_comp/gaussherm.py  ObsAr  (class, import)  1
 GPy/kern/src/psi_comp/gaussherm.py  ObsAr  (class, name)  1
 GPy/kern/src/psi_comp/gaussherm.py  Param  (class, import)  1
@@ -232,9 +232,9 @@ GPy/kern/src/psi_comp/gaussherm.py  Param  (class, name)  1
 GPy/kern/src/psi_comp/rbf_psi_comp.py  Cacher  (class, import)  1
 GPy/kern/src/psi_comp/rbf_psi_comp.py  Cacher  (class, name)  2
 GPy/kern/src/psi_comp/rbf_psi_gpucomp.py  Cache_this  (class, import)  1
-GPy/kern/src/psi_comp/rbf_psi_gpucomp.py  Cache_this  (class, name)  2
+GPy/kern/src/psi_comp/rbf_psi_gpucomp.py  Cache_this  (class, name)  1
 GPy/kern/src/psi_comp/ssrbf_psi_gpucomp.py  Cache_this  (class, import)  1
-GPy/kern/src/psi_comp/ssrbf_psi_gpucomp.py  Cache_this  (class, name)  2
+GPy/kern/src/psi_comp/ssrbf_psi_gpucomp.py  Cache_this  (class, name)  1
 GPy/kern/src/rbf.py  Cache_this  (class, import)  1
 GPy/kern/src/rbf.py  Cache_this  (class, name)  18
 GPy/kern/src/rbf.py  Param  (class, import)  1

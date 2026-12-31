@@ -97,3 +97,6 @@ class GridRBF(GridKern):
 
     def dK_dr(self, r):
         return -r * self.K_of_r(r)
+
+    def dK2_drdr(self, r):
+        return (r**2 - 1.0) * self.K_of_r(r)

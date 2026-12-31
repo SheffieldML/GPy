@@ -99,10 +99,9 @@ class Stationary(Kern):
     def dK2_drdr(self, r):
         raise NotImplementedError("implement second derivative of covariance wrt r to use this method")
 
-    @Cache_this(limit=3, ignore_args=())
     def dK2_drdr_diag(self):
-        "Second order derivative of K in r_{i,i}. The diagonal entries are always zero, so we do not give it here."
-        raise NotImplementedError("implement second derivative of covariance wrt r_diag to use this method")
+        """Second order derivative of K in r at r = 0. It exists if the derivative there is zero."""
+        return self.dK2_drdr(np.zeros(1)).item()
 
     @Cache_this(limit=3, ignore_args=())
     def K(self, X, X2=None):
@@ -282,11 +281,12 @@ class Stationary(Kern):
         tmp2 = dL_drdr * invdist2
         l2 = np.ones(X.shape[1]) * self.lengthscale**2  # np.multiply(np.ones(X.shape[1]) ,self.lengthscale**2)
 
+        # Where two inputs are equal, dK_dr / r tends to the second derivative at zero.
+        equal = invdist == 0.0
+        if np.any(equal):
+            tmp1[equal] = self.dK2_drdr_diag()
         if X2 is None:
             X2 = X
-            tmp1 -= np.eye(X.shape[0]) * self.variance
-        else:
-            tmp1[invdist2 == 0.0] -= self.variance
 
         # grad = np.empty((X.shape[0], X2.shape[0], X2.shape[1], X.shape[1]), dtype=np.float64)
         dist = X[:, None, :] - X2[None, :, :]
@@ -395,6 +395,17 @@ class Exponential(Stationary):
 
         return stationary_cov_ops.exponential_dk_dr(r, self.variance)
 
+    def dK2_drdr(self, r):
+        from . import stationary_cov_ops
+
+        return stationary_cov_ops.exponential_dk2_drdr(r, self.variance)
+
+    def dK2_drdr_diag(self):
+        raise NotImplementedError(
+            "The second derivative of this covariance is infinite where the two inputs are equal: "
+            "its functions have no derivative. Matern32 is the roughest Matern kernel that has one."
+        )
+
     def to_dict(self):
         """
         Convert the object into a json serializable dictionary.
@@ -468,6 +479,17 @@ class OU(Stationary):
 
         return stationary_cov_ops.exponential_dk_dr(r, self.variance)
 
+    def dK2_drdr(self, r):
+        from . import stationary_cov_ops
+
+        return stationary_cov_ops.exponential_dk2_drdr(r, self.variance)
+
+    def dK2_drdr_diag(self):
+        raise NotImplementedError(
+            "The second derivative of this covariance is infinite where the two inputs are equal: "
+            "its functions have no derivative. Matern32 is the roughest Matern kernel that has one."
+        )
+
 
 class Matern32(Stationary):
     """
@@ -509,6 +531,11 @@ class Matern32(Stationary):
         from . import stationary_cov_ops
 
         return stationary_cov_ops.matern32_dk_dr(r, self.variance)
+
+    def dK2_drdr(self, r):
+        from . import stationary_cov_ops
+
+        return stationary_cov_ops.matern32_dk2_drdr(r, self.variance)
 
     def Gram_matrix(self, F, F1, F2, lower, upper):
         """
@@ -616,6 +643,11 @@ class Matern52(Stationary):
 
         return stationary_cov_ops.matern52_dk_dr(r, self.variance)
 
+    def dK2_drdr(self, r):
+        from . import stationary_cov_ops
+
+        return stationary_cov_ops.matern52_dk2_drdr(r, self.variance)
+
     def Gram_matrix(self, F, F1, F2, F3, lower, upper):
         """
         Return the Gram matrix of the vector of functions F with respect to the RKHS norm. The use of this function is limited to input_dim=1.
@@ -706,6 +738,9 @@ class ExpQuad(Stationary):
     def dK_dr(self, r):
         return stationary_variant_ops.expquad_dk_dr(r, self.variance.values)
 
+    def dK2_drdr(self, r):
+        return stationary_variant_ops.expquad_dk2_drdr(r, self.variance.values)
+
 
 class Cosine(Stationary):
     """
@@ -725,6 +760,9 @@ class Cosine(Stationary):
 
     def dK_dr(self, r):
         return stationary_variant_ops.cosine_dk_dr(r, self.variance.values)
+
+    def dK2_drdr(self, r):
+        return stationary_variant_ops.cosine_dk2_drdr(r, self.variance.values)
 
 
 class ExpQuadCosine(Stationary):
@@ -749,6 +787,9 @@ class ExpQuadCosine(Stationary):
 
     def dK_dr(self, r):
         return stationary_variant_ops.expquadcos_dk_dr(r, self.variance.values, self.period.values)
+
+    def dK2_drdr(self, r):
+        return stationary_variant_ops.expquadcos_dk2_drdr(r, self.variance.values, self.period.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
         super(ExpQuadCosine, self).update_gradients_full(dL_dK, X, X2)
@@ -779,6 +820,9 @@ class Sinc(Stationary):
 
     def dK_dr(self, r):
         return stationary_variant_ops.sinc_dk_dr(r, self.variance.values)
+
+    def dK2_drdr(self, r):
+        return stationary_variant_ops.sinc_dk2_drdr(r, self.variance.values)
 
 
 class RatQuad(Stationary):
@@ -822,6 +866,9 @@ class RatQuad(Stationary):
 
     def dK_dr(self, r):
         return stationary_variant_ops.ratquad_dk_dr(r, self.variance.values, self.power.values)
+
+    def dK2_drdr(self, r):
+        return stationary_variant_ops.ratquad_dk2_drdr(r, self.variance.values, self.power.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
         super(RatQuad, self).update_gradients_full(dL_dK, X, X2)

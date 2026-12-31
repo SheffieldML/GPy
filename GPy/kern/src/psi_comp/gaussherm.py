@@ -60,8 +60,10 @@ class PSICOMP_GH(PSICOMP):
                 psi2 += self.weights[i] * tdot(Kfu.T)
         return psi0, psi1, psi2
 
-    @Cache_this(limit=3, ignore_args=(0, 2, 3, 4))
     def psiDerivativecomputations(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, qX):
+        return self._cached_derivatives(self._psiDer_compute, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, qX)
+
+    def _psiDer_compute(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, qX):
         mu, S = qX.mean.values, qX.variance.values
         if self.cache_K:
             Xs = self.comp_K(Z, qX)

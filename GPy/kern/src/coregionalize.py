@@ -152,6 +152,14 @@ class Coregionalize(Kern):
     def gradients_X_diag(self, dL_dKdiag, X):
         return np.zeros(X.shape)
 
+    # The input is an index, so there is nothing to differentiate.
+
+    def gradients_XX(self, dL_dK, X, X2=None):
+        return np.zeros((X.shape[0], X.shape[0] if X2 is None else X2.shape[0], X.shape[1], X.shape[1]))
+
+    def gradients_XX_diag(self, dL_dKdiag, X):
+        return np.zeros((X.shape[0], X.shape[1], X.shape[1]))
+
     def to_dict(self):
         """
         Convert the object into a json serializable dictionary.

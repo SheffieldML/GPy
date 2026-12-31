@@ -18,6 +18,7 @@ from GPy.kern.src import (
     mlp_ops,
     relu_ops,
     spline_ops,
+    stationary_cov_ops,
     stationary_variant_ops,
     static_ops,
     wiener_velocity_ops,
@@ -262,6 +263,61 @@ def test_jax_stationary_variant_primitives_match_numpy():
     _jit_matches_numpy(
         lambda be, rr, v, a: stationary_variant_ops.ratquad_dk_dpower(rr, v, a, backend=be), (r, 0.9, 1.6)
     )
+
+
+@pytest.mark.parametrize(
+    "ops,name,args",
+    [
+        (stationary_cov_ops, "exponential", ()),
+        (stationary_cov_ops, "matern32", ()),
+        (stationary_cov_ops, "matern52", ()),
+        (stationary_variant_ops, "cosine", ()),
+        (stationary_variant_ops, "expquad", ()),
+        (stationary_variant_ops, "sinc", ()),
+        (stationary_variant_ops, "expquadcos", (1.7,)),
+        (stationary_variant_ops, "ratquad", (1.6,)),
+    ],
+)
+def test_jax_second_derivatives_for_distance_match_autodiff(ops, name, args):
+    """CIP-0018 Phase 3: ``dk2_drdr`` equals ``jax.grad`` of ``dk_dr``."""
+    jax, jnp, backend = jax_backend()
+    r = np.array([1e-3, 0.01, 0.1, 0.4, 0.9, 2.3])
+    second = getattr(ops, f"{name}_dk2_drdr")
+    first = getattr(ops, f"{name}_dk_dr")
+    _jit_matches_numpy(lambda be, rr: second(rr, 1.3, *args, backend=be), (r,))
+    auto = jax.grad(lambda rr: jnp.sum(first(rr, 1.3, *args, backend=backend)))(jnp.asarray(r))
+    np.testing.assert_allclose(auto, second(r, 1.3, *args), rtol=1e-8, atol=1e-10)
+
+
+@pytest.mark.parametrize("name", ["mlp", "poly"])
+def test_jax_inner_product_second_gradients_match_autodiff(name):
+    """CIP-0018 Phase 3: the derivative for both inputs equals ``jax.jacobian`` of the gradient."""
+    jax, jnp, backend = jax_backend()
+    X, X2, _, _ = _data(2)
+    w = np.array([0.8, 1.3])
+
+    def K(X, X2):
+        if name == "mlp":
+            return mlp_ops.mlp_K(X, 1.1, w, 0.4, X2=X2, backend=backend)
+        s = inner_product_ops.inner_product(X, X2, w, backend=backend)
+        return linear_ops.poly_k(s, 1.1, 6.0, 3, backend=backend)
+
+    def second(be, X, X2):
+        s = inner_product_ops.inner_product(X, X2, w, backend=be)
+        if name == "mlp":
+            p = inner_product_ops.squared_norm(X, w, backend=be)[:, None]
+            q = inner_product_ops.squared_norm(X2, w, backend=be)[None, :]
+            d2k = mlp_ops.mlp_second_derivatives(s, p, q, 1.1, 0.4, backend=be)
+        else:
+            args = (1.1, 6.0, 3)
+            d2k = (linear_ops.poly_dk_ds(s, *args, backend=be), linear_ops.poly_d2k_ds2(s, *args, backend=be))
+            d2k += (None, None, None)
+        return inner_product_ops.second_gradients_X(*d2k, X, X2, w, backend=be)
+
+    _jit_matches_numpy(second, (X, X2), rtol=1e-10)
+    one = jax.jacfwd(jax.grad(lambda x, y: K(x[None, :], y[None, :])[0, 0]), argnums=1)
+    auto = jax.vmap(jax.vmap(one, (None, 0)), (0, None))(jnp.asarray(X), jnp.asarray(X2))
+    np.testing.assert_allclose(auto, second(NUMPY, X, X2), rtol=1e-9, atol=1e-10)
 
 
 @pytest.mark.parametrize("ARD", [False, True])

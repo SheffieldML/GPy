@@ -59,6 +59,27 @@ def test_check_reports_a_stale_snapshot(tmp_path, monkeypatch, capsys):
     assert inv.main(["--check"]) == 0
 
 
+def _small_repository(root, code):
+    (root / "GPy").mkdir(parents=True)
+    (root / "scripts").mkdir()
+    (root / "API_INVENTORY.txt").write_text("class GPy.Param(name)\n", encoding="utf-8")
+    (root / "GPy" / "a.py").write_text(code, encoding="utf-8")
+    return root
+
+
+def test_snapshot_changes_with_uses_but_not_with_line_numbers(tmp_path):
+    inv = _load()
+    code = "x = Param('x')\n"
+    base = _small_repository(tmp_path / "base", code)
+    moved = _small_repository(tmp_path / "moved", "import os\n\n\n" + code)
+    added = _small_repository(tmp_path / "added", code + "y = Param('y')\n")
+    # An entry added to the API inventory above the one that is cited.
+    (moved / "API_INVENTORY.txt").write_text("class GPy.Other\nclass GPy.Param(name)\n", encoding="utf-8")
+    assert inv.build(moved) == inv.build(base)
+    assert inv.build(added) != inv.build(base)
+    assert inv.report(moved) != inv.report(base)
+
+
 def test_checked_in_snapshot_is_current():
     inv = _load()
     assert inv.SNAPSHOT.exists(), "run: python scripts/paramz_inventory.py --write"

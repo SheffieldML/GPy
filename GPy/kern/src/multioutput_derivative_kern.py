@@ -1,21 +1,28 @@
 # Copyright (c) 2018, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
+import numpy as np
 from .kern import Kern
 from .multioutput_kern import MultioutputKern, ZeroKern
 from functools import partial
 
 
 class KernWrapper(Kern):
-    def __init__(self, fk, fdk, fug, fg, base_kern):
+    """
+    The covariance between two different outputs, from functions for the covariance (``fk``), its derivative for one
+    dimension of the first input (``fdk``), and the gradients of the parameters (``fug``).
+    """
+
+    def __init__(self, fk, fdk, fug, base_kern):
         self.fk = fk
         self.fdk = fdk
         self.fug = fug
-        self.fg = fg
         self.base_kern = base_kern
         super(KernWrapper, self).__init__(
             base_kern.active_dims.size, base_kern.active_dims, name="KernWrapper", useGPU=False
         )
+        # ``base_kern`` selects its own dimensions, so all of them are passed on.
+        self._all_dims_active = np.arange(base_kern._all_dims_active.max() + 1)
 
     def K(self, X, X2=None):
         return self.fk(X, X2=X2)
@@ -27,7 +34,8 @@ class KernWrapper(Kern):
         return self.fug(dL_dK, X, X2=X2)
 
     def gradients_X(self, dL_dK, X, X2=None):
-        return self.fg(dL_dK, X, X2=X2)
+        # Off the diagonal of the covariance, so X2 is always given.
+        return np.column_stack([np.sum(dL_dK * self.fdk(X, X2, q), axis=1) for q in range(X.shape[1])])
 
     @property
     def gradient(self):
@@ -85,7 +93,6 @@ class MultioutputDerivativeKern(MultioutputKern):
                         kernels[i].dK_dX_wrap,
                         kernels[i].dK2_dXdX_wrap,
                         kernels[i].update_gradients_dK_dX,
-                        kernels[i].gradients_X,
                         kernels[j],
                     )
                     unique = False
@@ -96,7 +103,6 @@ class MultioutputDerivativeKern(MultioutputKern):
                         kernels[j].dK_dX2_wrap,
                         kernels[j].dK2_dXdX2_wrap,
                         kernels[j].update_gradients_dK_dX2,
-                        kernels[j].gradients_X2,
                         kernels[i],
                     )
                 elif (
@@ -108,7 +114,6 @@ class MultioutputDerivativeKern(MultioutputKern):
                         partial(kernels[i].K, dimX2=kernels[j].dimension),
                         partial(kernels[i].dK_dX, dimX2=kernels[j].dimension),
                         partial(kernels[i].update_gradients_full, dimX2=kernels[j].dimension),
-                        None,
                         kernels[i].base_kern,
                     )
                     if i > j:

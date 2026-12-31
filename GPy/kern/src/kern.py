@@ -229,7 +229,8 @@ class Kern(Parameterized):
         raise NotImplementedError
 
     def reset_gradients(self):
-        raise NotImplementedError
+        """Set the gradients of all parameters to zero."""
+        self.gradient = np.zeros(self.size)
 
     def update_gradients_expectations(self, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
         """

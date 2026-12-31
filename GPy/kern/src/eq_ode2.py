@@ -4,13 +4,13 @@
 import numpy as np
 from ...util.rng import as_rng
 from ...util.gaussian_special import wofz
-from .kern import Kern
+from .eq_ode_gradients import EQODEInputGradients
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 from GPy.core.parameterization.caching import Cache_this
 
 
-class EQ_ODE2(Kern):
+class EQ_ODE2(EQODEInputGradients):
     """
     Latent Force Model (LFM) kernel for second-order differential equations (Driven Input Single Input Motif - DISIM).
 
@@ -652,57 +652,15 @@ class EQ_ODE2(Kern):
         out[t1_arr == 0.0, :] = 0.0
         return out
 
-    def gradients_X(self, dL_dK, X, X2=None):
-        if hasattr(X, "values"):
-            X = X.values
-        index = np.int_(np.round(X[:, 1])).reshape(-1)
-        is_lat1 = index >= self.output_dim
-        gX = np.zeros(X.shape)
-
-        if X2 is None:
-            if np.all(is_lat1):
-                gX[:, 0] = 2.0 * (dL_dK * self._gkuu_X(X, index - self.output_dim)).sum(0)
-                return gX
-            if not np.any(is_lat1):
-                t_all = X[:, 0]
-                uniq = np.unique(index)
-                pos = {int(d): np.where(index == d)[0] for d in uniq}
-                G_sym = dL_dK + dL_dK.T
-                for d1 in uniq:
-                    d1 = int(d1)
-                    i1 = pos[d1]
-                    for d2 in uniq:
-                        d2 = int(d2)
-                        i2 = pos[d2]
-                        dK_dt1 = self._kff_dt1(t_all[i1], d1, t_all[i2], d2)
-                        gX[i1, 0] += (G_sym[np.ix_(i1, i2)] * dK_dt1).sum(axis=1)
-                return gX
-            raise NotImplementedError("gradients_X for mixed output/latent X with X2=None is not implemented")
-        else:
-            if hasattr(X2, "values"):
-                X2 = X2.values
-            index2 = np.int_(np.round(X2[:, 1])).reshape(-1)
-            is_lat2 = index2 >= self.output_dim
-            if np.all(is_lat1) and not np.any(is_lat2):  # gradient of Kuf(Z, X) wrt Z
-                gX[:, 0] = (dL_dK * self._gkfu_z(X2, index2, X, index - self.output_dim).T).sum(1)
-                return gX
-            if not np.any(is_lat1) and not np.any(is_lat2):  # gradient of Kff(X, X2) wrt X
-                t1_all = X[:, 0]
-                t2_all = X2[:, 0]
-                uniq1 = np.unique(index)
-                uniq2 = np.unique(index2)
-                pos1 = {int(d): np.where(index == d)[0] for d in uniq1}
-                pos2 = {int(d): np.where(index2 == d)[0] for d in uniq2}
-                for d1 in uniq1:
-                    d1 = int(d1)
-                    i1 = pos1[d1]
-                    for d2 in uniq2:
-                        d2 = int(d2)
-                        i2 = pos2[d2]
-                        dK_dt1 = self._kff_dt1(t1_all[i1], d1, t2_all[i2], d2)
-                        gX[i1, 0] += (dL_dK[np.ix_(i1, i2)] * dK_dt1).sum(axis=1)
-                return gX
-            raise NotImplementedError
+    def _impulse_response(self, t, index):
+        alpha = 0.5 * self.C.values[index]
+        disc = self.B.values[index] - alpha**2
+        w = np.sqrt(np.abs(disc))
+        # Oscillating, and then overdamped. Both are t exp(-alpha t) at critical damping.
+        under = np.exp(-alpha * t) * t * np.sinc(w * t / np.pi)
+        slow = np.exp(-(alpha - w) * t)
+        over = np.where(w > 0.0, -slow * np.expm1(-2.0 * w * t) / np.where(w > 0.0, 2.0 * w, 1.0), slow * t)
+        return np.where(disc > 0.0, under, over)
 
     # ---------------------------------------#
     #             Helper functions          #
@@ -940,38 +898,6 @@ class EQ_ODE2(Kern):
         # Complete the lower triangular
         glq[indc, indr] = glq[indr, indc]
         return glq
-
-    # Be careful this derivative should be transpose it
-    def _gkuu_X(self, X, index):  # Diagonal terms are always zero
-        t = X[:, 0].reshape(
-            X.shape[0],
-        )
-        index = index.reshape(
-            index.size,
-        )
-        lq = self.lengthscale.values.reshape(
-            self.rank,
-        )
-        lq2 = lq * lq
-        # Covariance matrix initialization
-        gt = np.zeros((t.size, t.size))
-        # Upper triangular indices
-        indtri1, indtri2 = np.triu_indices(t.size, 1)  # Offset of 1 from the diagonal
-        # Block Diagonal indices among Upper Triangular indices
-        ind = np.where(index[indtri1] == index[indtri2])
-        indr = indtri1[ind]
-        indc = indtri2[ind]
-        r = t[indr] - t[indc]
-        r2 = r * r
-        r2_lq2 = r2 / (-lq2[index[indr]])
-        # Calculation of  covariance function
-        er2_lq2 = np.exp(r2_lq2)
-        # Gradient wrt t
-        c = 2.0 * r / lq2[index[indr]]
-        gt[indr, indc] = er2_lq2 * c
-        # Complete the lower triangular
-        gt[indc, indr] = -gt[indr, indc]
-        return gt
 
     # Gradients for Diagonal Kff
     def _gkdiag(self, X, index, _B_override=None):

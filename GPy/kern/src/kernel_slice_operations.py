@@ -187,7 +187,7 @@ def _slice_dK_dXdiag(f):
     def wrap(self, X, dim, *a, **kw):
         with _Slice_wrap(self, X, None) as s:
             d = s.k._project_dim(dim)
-            ret = np.zeros(X.shape[0]) if d is None else f(self, s.X, dim, *a, **kw)
+            ret = np.zeros(X.shape[0]) if d is None else f(self, s.X, d, *a, **kw)
         return ret
 
     return wrap

@@ -48,6 +48,7 @@ from .src.ODE_UYC import ODE_UYC
 from .src.ODE_st import ODE_st
 from .src.ODE_t import ODE_t
 from .src.poly import Poly
+from .src.relu import ReLU
 from .src.eq_ode2 import EQ_ODE2
 from .src.integral import Integral
 from .src.integral_limits import Integral_Limits

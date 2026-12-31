@@ -16,6 +16,7 @@ from GPy.kern.src import (
     inner_product_ops,
     linear_ops,
     mlp_ops,
+    relu_ops,
     spline_ops,
     stationary_variant_ops,
     static_ops,
@@ -389,6 +390,40 @@ def test_jax_mlp_gradients_match_autodiff(ARD, X2_given):
     np.testing.assert_allclose(np.asarray(grads[3]), dX, rtol=1e-10, atol=1e-10)
     if X2_given:
         np.testing.assert_allclose(np.asarray(grads[4]), dX2, rtol=1e-10, atol=1e-10)
+
+
+def _relu_K(X, X2, v, w, b, backend):
+    s = inner_product_ops.inner_product(X, X2, w, backend=backend)
+    p = inner_product_ops.squared_norm(X, w, backend=backend)
+    q = p if X2 is None else inner_product_ops.squared_norm(X2, w, backend=backend)
+    return relu_ops.relu_k(s, p, q, v, b, backend=backend)
+
+
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_relu_K_and_kdiag_match_numpy(X2_given):
+    X, X2, _, _ = _data(2)
+    v, w, b = np.array([1.1]), np.array([0.8, 1.3]), np.array([0.4])
+    XX2 = X2 if X2_given else None
+    _jit_matches_numpy(lambda be, XX, XX2_, vv: _relu_K(XX, XX2_, vv, w, b, be), (X, XX2, v))
+    _jit_matches_numpy(lambda be, p, vv: relu_ops.relu_k_diag(p, vv, b, backend=be), (np.square(X[:, 0]), v))
+
+
+def test_jax_relu_gradients_match_autodiff():
+    """Two sets of inputs: autodiff of the square root is not finite where they are equal."""
+    jax, jnp, backend = jax_backend()
+    X, X2, _, dL = _data(2)
+    k = GPy.kern.ReLU(2, variance=1.1, weight_variance=[0.8, 1.3], bias_variance=0.4, ARD=True)
+    k.update_gradients_full(dL, X, X2)
+    dX, dX2 = k.gradients_X(dL, X, X2), k.gradients_X(dL.T, X2, X)
+
+    def loss(v, w, b, XX, XX2):
+        return jnp.sum(jnp.asarray(dL) * _relu_K(XX, XX2, v, w, b, backend))
+
+    args = [jnp.asarray(a) for a in (np.array([1.1]), np.array([0.8, 1.3]), np.array([0.4]), X, X2)]
+    dv, dw, db, jX, jX2 = map(np.asarray, jax.grad(loss, argnums=(0, 1, 2, 3, 4))(*args))
+    np.testing.assert_allclose(np.concatenate([dv, dw, db]), k.gradient, rtol=1e-10, atol=1e-10)
+    np.testing.assert_allclose(jX, dX, rtol=1e-10, atol=1e-10)
+    np.testing.assert_allclose(jX2, dX2, rtol=1e-10, atol=1e-10)
 
 
 @pytest.mark.parametrize("X2_given", [False, True])

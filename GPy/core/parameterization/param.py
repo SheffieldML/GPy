@@ -224,6 +224,31 @@ class _ParamBase(Priorizable, ObsAr):
         Pickleable.__setstate__(s, copy.deepcopy(self.__getstate__(), memo))
         return s
 
+    def notify_observers(self, which=None, min_priority=None):
+        """
+        Notify the observers, see :py:meth:`Observable.notify_observers`.
+
+        The observers also copy the new values into the parents. They do not run
+        while updates are off, so the values are copied here instead. Otherwise
+        the old values would come back when updates are switched on.
+        """
+        if not self._update_on:
+            self._sync_to_parents()
+        super().notify_observers(which=which, min_priority=min_priority)
+
+    def _sync_to_parents(self):
+        """Copy the values into every parent, without notifying any observer."""
+        original = self._original_
+        if original is None:  # a bare view, not a parameter of a model
+            return
+        original._changed_while_off_ = True
+        child, parent = original, original._parent_
+        while parent is not None:
+            parent._sync_from_child(child)
+            parent._changed_while_off_ = True
+            parent._optimizer_copy_transformed = False
+            child, parent = parent, parent._parent_
+
     def _setup_observers(self):
         """
         Setup the default observers

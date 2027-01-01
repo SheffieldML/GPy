@@ -79,5 +79,9 @@ class Updateable(Observable):
         """
         if not self.update_model() or (hasattr(self, "_in_init_") and self._in_init_):
             # print "Warning: updates are off, updating the model will do nothing"
+            self._sync_while_updates_off()
             return
         self._trigger_params_changed(trigger_parent)
+
+    def _sync_while_updates_off(self):
+        """Hook for keeping stored values consistent when an update is skipped."""

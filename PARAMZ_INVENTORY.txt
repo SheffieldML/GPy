@@ -79,9 +79,11 @@ GPy/core/parameterization/param.py  _parent_index_  (index, attribute)  1
 GPy/core/parameterization/param.py  _raveled_index  (index, attribute)  4
 GPy/core/parameterization/param.py  _raveled_index  (index, definition)  1
 GPy/core/parameterization/param.py  add_observer  (notification, attribute)  1
-GPy/core/parameterization/parameter_core.py  Param  (class, import)  3
-GPy/core/parameterization/parameter_core.py  Param  (class, name)  3
-GPy/core/parameterization/parameter_core.py  _highest_parent_  (index, attribute)  3
+GPy/core/parameterization/param.py  notify_observers  (notification, attribute)  1
+GPy/core/parameterization/param.py  notify_observers  (notification, definition)  1
+GPy/core/parameterization/parameter_core.py  Param  (class, import)  4
+GPy/core/parameterization/parameter_core.py  Param  (class, name)  4
+GPy/core/parameterization/parameter_core.py  _highest_parent_  (index, attribute)  4
 GPy/core/parameterization/parameter_core.py  _trigger_params_changed  (notification, attribute)  1
 GPy/core/parameterization/parameter_core.py  _trigger_params_changed  (notification, definition)  1
 GPy/core/parameterization/parameter_core.py  add_observer  (notification, attribute)  2
@@ -438,4 +440,5 @@ GPy/testing/test_stage4_paramz_vendor.py  paramz  (vendor, import)  3
 GPy/testing/test_stage4_paramz_vendor.py  paramz  (vendor, name)  1
 GPy/testing/test_tp.py  Param  (class, import)  1
 GPy/testing/test_tp.py  Param  (class, name)  1
+GPy/testing/test_update_model.py  add_observer  (notification, attribute)  2
 GPy/testing/test_variational.py  parameters_changed  (notification, definition)  1

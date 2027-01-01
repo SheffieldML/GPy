@@ -58,6 +58,9 @@ class OptimizationHandlable(Constrainable):
     `..._optimizer_copy_transformed`: make sure the transformations and constraints etc are handled
     """
 
+    # Set when a value changes while updates are off, until the next update.
+    _changed_while_off_ = False
+
     def __init__(self, name, default_constraint=None, *a, **kw):
         super(OptimizationHandlable, self).__init__(name, *a, default_constraint=default_constraint, **kw)
         self._optimizer_copy_ = None
@@ -144,7 +147,11 @@ class OptimizationHandlable(Constrainable):
         If trigger_parent is True, we will tell the parent, otherwise not.
         """
         self._sync_params_to_children()
-        [p._trigger_params_changed(trigger_parent=False) for p in self.parameters if not p.is_fixed]
+        self._changed_while_off_ = False
+        for p in self.parameters:
+            # Fixed parts are skipped, unless they were given new values while updates were off.
+            if not p.is_fixed or p._changed_while_off_:
+                p._trigger_params_changed(trigger_parent=False)
         self.notify_observers(None, None if trigger_parent else -np.inf)
 
     def _size_transformed(self):
@@ -336,6 +343,32 @@ class OptimizationHandlable(Constrainable):
                 values = self.param_array[pslice].reshape(parameter.shape)
                 np.ndarray.__setitem__(parameter, Ellipsis, values)
             offset += parameter.size
+
+    def _sync_while_updates_off(self):
+        """
+        Copy values written to ``param_array`` into the leaves, without an update.
+
+        Without this a leaf keeps its old values until updates are switched on,
+        and changing a part of it would bring the other old values back.
+        """
+        from .param import Param
+
+        values = self.__dict__.get("_param_array_")
+        if (
+            values is None
+            or values.size != self.size
+            or getattr(self, "_in_init_", False)
+            or not getattr(self._highest_parent_, "_model_initialized_", False)
+        ):
+            return  # param_array does not hold the values yet
+
+        offset = 0
+        for leaf in self.flattened_parameters:
+            new = values[offset : offset + leaf.size].reshape(leaf.shape)
+            offset += leaf.size
+            if isinstance(leaf, Param) and not np.array_equal(leaf.values, new):
+                np.ndarray.__setitem__(leaf, Ellipsis, new)
+                leaf._sync_to_parents()
 
     def _sync_from_child(self, child):
         """Copy a changed immediate child's values and gradients into this object."""

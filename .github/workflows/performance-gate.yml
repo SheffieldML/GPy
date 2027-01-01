@@ -3,6 +3,10 @@ name: Performance gate (CIP-001F)
 # Runs benchmarks/cip000E against GPy 1.16.1 built with Cython, on Linux
 # multicore with OpenBLAS and with MKL. In the report, "main" is the 1.16.1
 # baseline and "branch" is the tree under test; ratios are branch / 1.16.1.
+#
+# The "models" job times whole models instead: gp-scuderia pairs GPy 1.16.1
+# from PyPI with this tree, alternating between them on one machine. It fails
+# when a case is slower than MODEL_LIMIT allows, or when that is inconclusive.
 
 on:
   workflow_dispatch:
@@ -103,3 +107,77 @@ jobs:
         with:
           name: performance-gate-${{ matrix.blas }}
           path: results-${{ matrix.blas }}/
+
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # A commit, because paired timing is not in a gp-scuderia release yet.
+      GP_SCUDERIA_REF: a52d78388554235f49f071c8f172487702b40e1e
+      # Ratio to 1.16.1. Record an accepted exception in CIP-000E, then add
+      # --fail-over 'PATTERN=RATIO' to the gate step for its cases.
+      MODEL_LIMIT: "1.10"
+      ROUNDS: "5"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      # Both environments get the same Python, NumPy and SciPy, so that only GPy differs.
+      - name: Create environments
+        run: |
+          scuderia="gp-scuderia @ git+https://github.com/SheffieldML/gp-scuderia@$GP_SCUDERIA_REF"
+          uv sync --no-default-groups
+          uv pip install "$scuderia" threadpoolctl
+          uv pip freeze | grep -E '^(numpy|scipy|threadpoolctl)==' > "$RUNNER_TEMP/same.txt"
+          uv venv --python .venv/bin/python "$RUNNER_TEMP/base"
+          uv pip install --python "$RUNNER_TEMP/base/bin/python" "GPy==1.16.1" -r "$RUNNER_TEMP/same.txt" "$scuderia"
+          cat > "$RUNNER_TEMP/pair.sh" <<'EOF'
+          # pair.sh NAME TITLE SUBJECT [options]: pair 1.16.1 with SUBJECT, and add the table to the summary
+          name=$1; title=$2; subject=$3; shift 3
+          rc=0
+          base/bin/gp-scuderia pair gpy --base base/bin/python --subject "$subject" --data data \
+            --rounds "$ROUNDS" --json "models/$name.json" "$@" > "$name.txt" || rc=$?
+          cat "$name.txt"
+          printf '### %s\n\n```\n%s\n```\n' "$title" "$(cat "$name.txt")" >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+          EOF
+      # Run from outside the tree, so neither environment can import GPy from the working directory.
+      - name: Check what each environment imports
+        run: |
+          tree="$PWD"
+          cd "$RUNNER_TEMP"
+          "$tree/.venv/bin/python" -c "import sys, GPy; print(GPy.__version__, GPy.__file__); assert GPy.__file__.startswith(sys.argv[1] + '/GPy/')" "$tree"
+          base/bin/python - <<'EOF'
+          import pathlib, GPy
+          exts = list(pathlib.Path(GPy.__file__).parent.rglob("*.so"))
+          print(GPy.__version__, GPy.__file__, "compiled extensions:", len(exts))
+          assert GPy.__version__ == "1.16.1" and exts, "the base must be 1.16.1 with Cython"
+          EOF
+      - name: Generate the models
+        working-directory: ${{ runner.temp }}
+        run: base/bin/gp-scuderia benchmarks generate --out data --tier pr
+      # If 1.16.1 is not within the limit of itself, this machine cannot support the gate.
+      - name: Noise control, 1.16.1 against itself
+        working-directory: ${{ runner.temp }}
+        run: |
+          bash pair.sh noise "Noise control: 1.16.1 against itself, one thread" \
+            base/bin/python --threads 1 --fail-over "$MODEL_LIMIT"
+      # One thread: with four, sparse and Laplace timings on these machines vary too much to compare.
+      - name: Gate, this tree against 1.16.1
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          bash pair.sh gate "Gate: this tree against 1.16.1, one thread" \
+            "$GITHUB_WORKSPACE/.venv/bin/python" --threads 1 --fail-over "$MODEL_LIMIT"
+      - name: Exact GPs with all threads (reported only)
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          bash pair.sh exact-all-threads "Exact GPs, all threads (reported, not gated)" \
+            "$GITHUB_WORKSPACE/.venv/bin/python" --threads all --case 'timing_exact__*'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: performance-gate-models
+          path: ${{ runner.temp }}/models

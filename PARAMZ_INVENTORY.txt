@@ -166,12 +166,10 @@ GPy/kern/src/ODE_t.py  Param  (class, name)  5
 GPy/kern/src/add.py  Cache_this  (class, import)  1
 GPy/kern/src/add.py  Cache_this  (class, name)  6
 GPy/kern/src/basis_funcs.py  Cache_this  (class, import)  1
-GPy/kern/src/basis_funcs.py  Cache_this  (class, name)  7
+GPy/kern/src/basis_funcs.py  Cache_this  (class, name)  6
 GPy/kern/src/basis_funcs.py  Param  (class, import)  1
 GPy/kern/src/basis_funcs.py  Param  (class, name)  3
 GPy/kern/src/basis_funcs.py  _highest_parent_  (index, attribute)  2
-GPy/kern/src/basis_funcs.py  parameters_changed  (notification, attribute)  1
-GPy/kern/src/basis_funcs.py  parameters_changed  (notification, definition)  2
 GPy/kern/src/brownian.py  Param  (class, import)  1
 GPy/kern/src/brownian.py  Param  (class, name)  1
 GPy/kern/src/coregionalize.py  Param  (class, import)  1

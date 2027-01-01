@@ -34,7 +34,7 @@ orthogonal factor explicitly, and discards it: inference uses only `L`.
 - [x] `L` is as accurate as the Householder factor, checked against high-precision values, including badly conditioned cases
 - [x] The `numerical_stability/` suite passes unchanged
 - [x] Sparse models within the proposed limit of 1.10 of 1.16.1 on macOS
-- [ ] The same on Linux, in the `models` job of the performance gate
+- [ ] The same on Linux, in the `models` job of the performance gate (DTCVAR passes; FITC is at the limit)
 
 ## Implementation Notes
 
@@ -74,7 +74,16 @@ Time relative to 1.16.1, macOS (Accelerate), one thread:
 | N=4000, M=32, noise 1e-8 | 1.51 | 1.47 |
 | N=2000, M=100, noise 1e-8 | 1.72 | 1.41 |
 
-The last two use the fallback. It starts at a noise variance of roughly 1e-5 times
+Linux, one thread, the performance gate's `models` job. Before is the run on #1471,
+after is run 53165601735:
+
+| Models | Before | After |
+|---|---|---|
+| All 8 sparse timings | 1.16 to 1.31 | 1.02 to 1.12 |
+| DTCVAR (4) | | 1.02 to 1.06 |
+| FITC (4) | | 1.06 to 1.12: two over the limit, one inconclusive |
+
+The last two rows of the macOS table use the fallback. It starts at a noise variance of roughly 1e-5 times
 the signal variance at these sizes. That is where `stable` loses accuracy, so the
 extra time buys something.
 
@@ -92,3 +101,7 @@ same time as in 1.16.1 (ratio 1.007). gp-scuderia changes the noise variance whi
 updates are on. 1.16.1 then left the other gradients stale (fixed by #1445), so it
 skipped work that this release does. With updates off during that change the ratio
 is 1.01.
+
+Tests: `test_fitc_lq_matches_stable_ll` and `test_vardtc_lq_matches_stable_ll`
+compared a cached likelihood with itself, because assigning `inference_method` does
+not recompute the model. They now recompute, and the FITC test checks gradients too.

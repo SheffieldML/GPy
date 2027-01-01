@@ -475,8 +475,12 @@ class PSICOMP_SSRBF_GPU(PSICOMP_RBF):
         else:
             return psi0, psi1_gpu.get(), psi2_gpu.get()
 
-    @Cache_this(limit=3, ignore_args=(0, 2, 3, 4))
     def psiDerivativecomputations(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
+        return self._cached_derivatives(
+            self._psiDer_compute_gpu, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior
+        )
+
+    def _psiDer_compute_gpu(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
         variance, lengthscale = kern.variance, kern.lengthscale
         from ....util.linalg_gpu import sum_axis
 

@@ -1,6 +1,8 @@
 # Copyright (c) 2012, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
+import numpy as np
+
 from GPy.core.parameterization import Pickleable
 from GPy.core.parameterization.caching import Cache_this
 from GPy.core.parameterization import variational
@@ -16,6 +18,31 @@ class PSICOMP(Pickleable):
 
     def _setup_observers(self):
         pass
+
+    @Cache_this(limit=3, ignore_args=(0,))
+    def _derivative_slot(self, kern, Z, qX):
+        """An empty dictionary, replaced when the kernel parameters, ``Z`` or ``qX`` change."""
+        return {}
+
+    def _cached_derivatives(self, compute, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, qX):
+        """
+        ``compute`` with the same arguments, or its last result if they have not changed.
+
+        A model asks for the gradients of the kernel parameters, ``Z`` and ``qX`` in three
+        calls, and one computation gives all of them. ``dL_dpsi0``, ``dL_dpsi1`` and
+        ``dL_dpsi2`` are compared by value. They can change while the kernel and the inputs
+        do not, for example when only the noise variance does, and ``Cache_this`` does not
+        see a change to a plain array in place.
+        """
+        dL = (dL_dpsi0, dL_dpsi1, dL_dpsi2)
+        if not all(isinstance(d, np.ndarray) for d in dL):
+            return compute(kern, *dL, Z, qX)
+        slot = self._derivative_slot(kern, Z, qX)
+        if "dL" not in slot or not all(map(np.array_equal, dL, slot["dL"])):
+            result = compute(kern, *dL, Z, qX)
+            slot["dL"] = tuple(d.copy() for d in dL)
+            slot["result"] = result
+        return slot["result"]
 
 
 from .gaussherm import PSICOMP_GH
@@ -68,11 +95,9 @@ class PSICOMP_RBF(PSICOMP):
     def psiDerivativecomputations(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
         if self.chunk_size is not None:
             return self._psiDer_compute(kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior)
-        return self._psiDer_compute_cached(kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior)
-
-    @Cache_this(limit=3, ignore_args=(0, 2, 3, 4))
-    def _psiDer_compute_cached(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
-        return self._psiDer_compute(kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior)
+        return self._cached_derivatives(
+            self._psiDer_compute, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior
+        )
 
     def _psiDer_compute(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
         variance, lengthscale = kern.variance, kern.lengthscale
@@ -136,11 +161,9 @@ class PSICOMP_Linear(PSICOMP):
     def psiDerivativecomputations(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
         if self.chunk_size is not None:
             return self._psiDer_compute(kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior)
-        return self._psiDer_compute_cached(kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior)
-
-    @Cache_this(limit=3, ignore_args=(0, 2, 3, 4))
-    def _psiDer_compute_cached(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
-        return self._psiDer_compute(kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior)
+        return self._cached_derivatives(
+            self._psiDer_compute, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior
+        )
 
     def _psiDer_compute(self, kern, dL_dpsi0, dL_dpsi1, dL_dpsi2, Z, variational_posterior):
         variances = kern.variances

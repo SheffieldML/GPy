@@ -98,7 +98,6 @@ class MLP(Kern):
         else:
             return (X * self.weight_variance).dot(X2.T) + self.bias_variance
 
-    @Cache_this(limit=3, ignore_args=(1,))
     def _comp_grads(self, dL_dK, X, X2=None):
         var, w, b = self.variance, self.weight_variance, self.bias_variance
         K = self.K(X, X2)
@@ -153,7 +152,6 @@ class MLP(Kern):
             dX2 = common.T.dot(X) * w - ((common * XTX).sum(axis=0) / (X2_prod + 1.0))[:, None] * X2 * w
         return dvar, dw, db, dX, dX2
 
-    @Cache_this(limit=3, ignore_args=(1,))
     def _comp_grads_diag(self, dL_dKdiag, X):
         var, w, b = self.variance, self.weight_variance, self.bias_variance
         K = self.Kdiag(X)

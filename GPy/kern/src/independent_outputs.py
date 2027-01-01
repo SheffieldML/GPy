@@ -112,10 +112,11 @@ class IndependentOutputs(CombinationKernel):
         target = np.zeros(X.shape)
         kerns = itertools.repeat(self.kern) if self.single_kern else self.kern
         if X2 is None:
-            values = np.unique(X[:, self.index_dim])
+            values = range(int(X[:, self.index_dim].max()) + 1)  # an index can be absent from X
             slices = [X[:, self.index_dim] == i for i in values]
             for kern, s in zip(kerns, slices, strict=False):
-                target[s] += kern.gradients_X(dL_dK[s, :][:, s], X[s], None)
+                if s.any():
+                    target[s] += kern.gradients_X(dL_dK[s, :][:, s], X[s], None)
             # slices = index_to_slices(X[:,self.index_dim])
             # [[np.add(target[s], kern.gradients_X(dL_dK[s,s], X[s]), out=target[s])
             #  for s in slices_i] for kern, slices_i in zip(kerns, slices)]
@@ -124,11 +125,12 @@ class IndependentOutputs(CombinationKernel):
             #   np.add(target[ss], kern.gradients_X(dL_dK[ss,s ],X[ss], X[s ]), out=target[ss]))
             #  for s, ss in itertools.combinations(slices_i, 2)] for kern, slices_i in zip(kerns, slices)]
         else:
-            values = np.unique(X[:, self.index_dim])
+            values = range(int(X[:, self.index_dim].max()) + 1)  # an index can be absent from X
             slices = [X[:, self.index_dim] == i for i in values]
             slices2 = [X2[:, self.index_dim] == i for i in values]
             for kern, s, s2 in zip(kerns, slices, slices2, strict=False):
-                target[s] += kern.gradients_X(dL_dK[s, :][:, s2], X[s], X2[s2])
+                if s.any() and s2.any():
+                    target[s] += kern.gradients_X(dL_dK[s, :][:, s2], X[s], X2[s2])
             # TODO: make work with index_to_slices
             # slices = index_to_slices(X[:,self.index_dim])
             # slices2 = index_to_slices(X2[:,self.index_dim])

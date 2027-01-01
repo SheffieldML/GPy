@@ -54,6 +54,19 @@ class TestInferenceXCase:
         _x, mi = m.infer_newX(m.Y, optimize=True)
         np.testing.assert_array_almost_equal(m.X, mi.X, decimal=2)
 
+    def test_inferenceX_BGPLVM_Linear_missing_data(self):
+        rng = np.random.default_rng(42)
+        Y = rng.normal(size=(12, 5))
+        m = GPy.models.BayesianGPLVM(
+            Y, 2, num_inducing=5, kernel=GPy.kern.Linear(2, ARD=True)
+        )
+        Y_nan = Y[2:3].copy()
+        Y_nan[0, 0] = np.nan
+        _x, mi = m.infer_newX(Y_nan, optimize=False)
+        expected = -0.5 * (1.0 / np.fmax(float(mi.likelihood.variance[0]), 1e-6)) * 4
+        np.testing.assert_allclose(mi.dL_dpsi0, np.array([expected]))
+        assert mi.checkgrad()
+
 
 class TestInferenceGPEP:
     def get_data(self):

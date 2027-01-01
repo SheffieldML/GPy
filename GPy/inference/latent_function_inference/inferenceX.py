@@ -143,7 +143,7 @@ class InferenceX(Model):
             else:
                 self.dL_dpsi2 = beta / 2.0 * (output_dim * self.posterior.woodbury_inv - tdot(wv))
             self.dL_dpsi1 = beta * np.dot(self.Y[:, self.valid_dim], wv.T)
-            self.dL_dpsi0 = -beta / 2.0 * np.ones(self.Y.shape[0])
+            self.dL_dpsi0 = -beta / 2.0 * output_dim * np.ones(self.Y.shape[0])
         else:
             self.dL_dpsi2 = (
                 beta * (output_dim * self.posterior.woodbury_inv - tdot(wv)) / 2.0

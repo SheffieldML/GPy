@@ -1,10 +1,10 @@
 ---
 id: "2026-12-30_cip0021-inner-product-class"
 title: "Internal base class for the inner-product kernels (CIP-0021 Phase 3)"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-30"
-last_updated: "2026-12-30"
+last_updated: "2026-12-31"
 category: "features"
 related_cips: ["0021"]
 owner: "Neil Lawrence"
@@ -27,7 +27,7 @@ Add an internal `InnerProduct` class in `GPy/kern/src/inner_product.py`, and mov
 - [x] Gradients follow `dL_dK`, also when it is changed in place
 - [x] `TruncLinear` does not build N×M×Q arrays
 - [x] The class is not exported from `GPy.kern`
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 
@@ -42,3 +42,7 @@ Add an internal `InnerProduct` class in `GPy/kern/src/inner_product.py`, and mov
 ### 2026-12-30
 
 Implemented, with tests in `test_cip0021_inner_product_class.py`.
+
+### 2026-12-31
+
+Merged in #1443.

@@ -30,7 +30,7 @@ Models with uncertain inputs, such as `BayesianGPLVM`, then gave old gradients f
 - [x] The gradient of a `BayesianGPLVM` is right after a change to the noise variance alone
 - [x] The derivatives are still computed once for each evaluation
 - [ ] The GPU classes are tested on a GPU
-- [ ] Merged to `main`
+- [x] Merged to `main` (#1445)
 
 ## Implementation Notes
 

@@ -99,8 +99,8 @@ Cause found and fix written on `cip001F-sparse-speed`. The GPLVM timings that ar
 also over the limit have a different cause, outside GPy: one optimiser step takes the
 same time as in 1.16.1 (ratio 1.007). gp-scuderia changes the noise variance while
 updates are on. 1.16.1 then left the other gradients stale (fixed by #1445), so it
-skipped work that this release does. With updates off during that change the ratio
-is 1.01.
+skipped work that this release does. With the noise given to the constructor instead,
+the GPLVM timings are 1.00 to 1.02 times 1.16.1 on macOS. That change is for gp-scuderia.
 
 Tests: `test_fitc_lq_matches_stable_ll` and `test_vardtc_lq_matches_stable_ll`
 compared a cached likelihood with itself, because assigning `inference_method` does

@@ -1,20 +1,28 @@
 # #Copyright (c) 2012, Max Zwiessele (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 import numpy as np
-from .kern import Kern
+from . import inner_product_ops
+from .inner_product import InnerProduct
 from ...core.parameterization.param import Param
 from GPy.core.parameterization.transformations import Logexp
 from GPy.core.parameterization.caching import Cache_this
-from ...util.linalg import tdot, mdot
+from ...util.linalg import mdot
 from ...util.rng import as_rng
 
 
-class BasisFuncKernel(Kern):
+class BasisFuncKernel(InnerProduct):
+    _weights_name = "variance"
+
     def __init__(self, input_dim, variance=1.0, active_dims=None, ARD=False, name="basis func kernel", rng=None):
         """
         Abstract superclass for kernels with explicit basis functions for use in GPy.
 
         This class does NOT automatically add an offset to the design matrix phi!
+
+        The covariance is a linear kernel on the basis functions, ``phi(X) W phi(X2)'``, where the
+        variance is the diagonal of ``W``. A subclass defines ``_phi``. It also defines ``_dphi_dX`` if
+        gradients for the inputs are wanted, as sparse models need. If you inherit from one of the
+        subclasses and change ``_phi``, change ``_dphi_dX`` to match.
         """
         super(BasisFuncKernel, self).__init__(input_dim, active_dims, name)
         assert self.input_dim == 1, (
@@ -29,10 +37,6 @@ class BasisFuncKernel(Kern):
         self.variance = Param("variance", variance, Logexp())
         self.link_parameter(self.variance)
 
-    def parameters_changed(self):
-        self.alpha = np.sqrt(self.variance)
-        self.beta = 1.0 / self.variance
-
     @Cache_this(limit=3, ignore_args=())
     def phi(self, X):
         return self._phi(X)
@@ -42,29 +46,17 @@ class BasisFuncKernel(Kern):
             "Overwrite this _phi function, which maps the input X into the higher dimensional space and returns the design matrix Phi"
         )
 
-    def K(self, X, X2=None):
-        return self._K(X, X2)
+    def _dphi_dX(self, X):
+        raise NotImplementedError(
+            "Overwrite this _dphi_dX function, which returns the derivative of each column of Phi with respect to X"
+        )
 
-    def Kdiag(self, X, X2=None):
-        return np.diag(self._K(X, X2))
+    def _features(self, X):
+        phi = self.phi(X)
+        return phi if phi.ndim == 2 else phi[:, None]
 
-    def update_gradients_full(self, dL_dK, X, X2=None):
-        if self.ARD:
-            phi1 = self.phi(X)
-            if X2 is None or X is X2:
-                self.variance.gradient = np.einsum("ij,iq,jq->q", dL_dK, phi1, phi1)
-            else:
-                phi2 = self.phi(X2)
-                self.variance.gradient = np.einsum("ij,iq,jq->q", dL_dK, phi1, phi2)
-        else:
-            self.variance.gradient = np.einsum("ij,ij", dL_dK, self._K(X, X2)) * self.beta
-
-    def update_gradients_diag(self, dL_dKdiag, X):
-        if self.ARD:
-            phi1 = self.phi(X)
-            self.variance.gradient = np.einsum("i,iq,iq->q", dL_dKdiag, phi1, phi1)
-        else:
-            self.variance.gradient = np.einsum("i,i", dL_dKdiag, self.Kdiag(X)) * self.beta
+    def _features_to_X(self, dF, X):
+        return np.sum(dF * self._dphi_dX(X), axis=1, keepdims=True)
 
     def concatenate_offset(self, X):
         """
@@ -99,21 +91,6 @@ class BasisFuncKernel(Kern):
             np.eye(phi_alpha.shape[1]) * self.variance - mdot(phi_alpha.T, posterior.woodbury_inv, phi_alpha)
         )
 
-    @Cache_this(limit=3, ignore_args=())
-    def _K(self, X, X2):
-        if X2 is None or X is X2:
-            phi = self.phi(X) * self.alpha
-            if phi.ndim != 2:
-                phi = phi[:, None]
-            return tdot(phi)
-        else:
-            phi1 = self.phi(X) * self.alpha
-            phi2 = self.phi(X2) * self.alpha
-            if phi1.ndim != 2:
-                phi1 = phi1[:, None]
-                phi2 = phi2[:, None]
-            return phi1.dot(phi2.T)
-
 
 class PolynomialBasisFuncKernel(BasisFuncKernel):
     def __init__(self, input_dim, degree, variance=1.0, active_dims=None, ARD=True, name="polynomial_basis", rng=None):
@@ -135,6 +112,9 @@ class PolynomialBasisFuncKernel(BasisFuncKernel):
         for i in range(self.degree + 1):
             phi[:, [i]] = X**i
         return phi
+
+    def _dphi_dX(self, X):
+        return np.hstack([i * X ** max(i - 1, 0) for i in range(self.degree + 1)])
 
 
 class LinearSlopeBasisFuncKernel(BasisFuncKernel):
@@ -161,6 +141,9 @@ class LinearSlopeBasisFuncKernel(BasisFuncKernel):
         phi = np.where(phi > self.stop, self.stop, phi)
         return phi - (self.stop + self.start) / 2.0  # /(.5*(self.stop-self.start)))-1.
 
+    def _dphi_dX(self, X):
+        return np.where((self.start < X) & (self.stop > X), 1.0, 0.0)
+
 
 class ChangePointBasisFuncKernel(BasisFuncKernel):
     """
@@ -177,6 +160,10 @@ class ChangePointBasisFuncKernel(BasisFuncKernel):
     @Cache_this(limit=3, ignore_args=())
     def _phi(self, X):
         return np.where((self.changepoint > X), -1, 1)
+
+    def _dphi_dX(self, X):
+        # Zero except at the steps, where it is not defined.
+        return np.zeros((X.shape[0], 1))
 
 
 class DomainKernel(LinearSlopeBasisFuncKernel):
@@ -195,6 +182,10 @@ class DomainKernel(LinearSlopeBasisFuncKernel):
     def _phi(self, X):
         phi = np.where((self.start < X) * (self.stop > X), 1, 0)
         return phi  # ((phi-self.start)/(self.stop-self.start))-.5
+
+    def _dphi_dX(self, X):
+        # Zero except at the steps, where it is not defined.
+        return np.zeros((X.shape[0], 1))
 
 
 class LogisticBasisFuncKernel(BasisFuncKernel):
@@ -232,34 +223,26 @@ class LogisticBasisFuncKernel(BasisFuncKernel):
         phi = 1 / (1 + np.exp(-((X - self.centers) * self.slope)))
         return np.where(np.isnan(phi), 0, phi)  # ((phi-self.start)/(self.stop-self.start))-.5
 
-    def parameters_changed(self):
-        BasisFuncKernel.parameters_changed(self)
+    def _dphi_dX(self, X):
+        phi = self._features(X)
+        return phi * (1.0 - phi) * self.slope.values
+
+    def _slope_gradient(self, dF, X):
+        """The gradient for the slope, given that for ``phi(X)``."""
+        phi = self._features(X)
+        dslope = np.sum(dF * phi * (1.0 - phi) * (X - self.centers), axis=0)
+        return dslope if self.ARD_slope else np.sum(dslope)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
         super(LogisticBasisFuncKernel, self).update_gradients_full(dL_dK, X, X2)
-        if X2 is None or X is X2:
-            phi1 = self.phi(X)
-            if phi1.ndim != 2:
-                phi1 = phi1[:, None]
-            dphi1_dl = (phi1**2) * (np.exp(-((X - self.centers) * self.slope)) * (X - self.centers))
-            if self.ARD_slope:
-                self.slope.gradient = self.variance * 2 * np.einsum("ij,iq,jq->q", dL_dK, phi1, dphi1_dl)
-            else:
-                self.slope.gradient = np.sum(self.variance * 2 * (dL_dK * phi1.dot(dphi1_dl.T)).sum())
-        else:
-            phi1 = self.phi(X)
-            phi2 = self.phi(X2)
-            if phi1.ndim != 2:
-                phi1 = phi1[:, None]
-                phi2 = phi2[:, None]
-            dphi1_dl = (phi1**2) * (np.exp(-((X - self.centers) * self.slope)) * (X - self.centers))
-            dphi2_dl = (phi2**2) * (np.exp(-((X2 - self.centers) * self.slope)) * (X2 - self.centers))
-            if self.ARD_slope:
-                self.slope.gradient = self.variance * (
-                    np.einsum("ij,iq,jq->q", dL_dK, phi1, dphi2_dl) + np.einsum("ij,iq,jq->q", dL_dK, dphi1_dl, phi2)
-                )
-            else:
-                self.slope.gradient = np.sum(
-                    self.variance * ((dL_dK * phi1.dot(dphi2_dl.T)).sum() + (dL_dK * dphi1_dl.dot(phi2.T)).sum())
-                )
-        self.slope.gradient = np.where(np.isnan(self.slope.gradient), 0, self.slope.gradient)
+        F, F2 = self._feature_pair(X, X2)
+        w = self._feature_weights()
+        dslope = self._slope_gradient(inner_product_ops.gradients_X(dL_dK, F, F2, w), X)
+        if X2 is not None:
+            dslope = dslope + self._slope_gradient(inner_product_ops.gradients_X(dL_dK.T, F2, F, w), X2)
+        self.slope.gradient = dslope
+
+    def update_gradients_diag(self, dL_dKdiag, X):
+        super(LogisticBasisFuncKernel, self).update_gradients_diag(dL_dKdiag, X)
+        dF = inner_product_ops.gradients_X_diag(dL_dKdiag, self._features(X), self._feature_weights())
+        self.slope.gradient = self._slope_gradient(dF, X)

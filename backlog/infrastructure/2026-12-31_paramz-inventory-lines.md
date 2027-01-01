@@ -1,7 +1,7 @@
 ---
 id: "2026-12-31_paramz-inventory-lines"
 title: "Take line numbers and totals out of the paramz inventory"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-31"
 last_updated: "2026-12-31"
@@ -26,7 +26,7 @@ tags:
 - [x] The snapshot changes when a file gains or loses a use, and not when code moves
 - [x] Merging two branches with current snapshots gives a current one, unless Git reports a conflict
 - [x] Line numbers and totals can still be printed
-- [ ] Merged to `main`
+- [x] Merged to `main` (#1447)
 
 ## Implementation Notes
 

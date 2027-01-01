@@ -2,6 +2,7 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
 from paramz import Parameterized
+from .param import UnconstrainMixin
 from .priorizable import Priorizable
 
 import logging
@@ -9,7 +10,7 @@ import logging
 logger = logging.getLogger("parameters changed meta")
 
 
-class Parameterized(Parameterized, Priorizable):
+class Parameterized(UnconstrainMixin, Parameterized, Priorizable):
     """
     Parameterized class
 

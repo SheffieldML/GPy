@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_warped-gp-new-data"
 title: "WarpedGP gives wrong results after set_XY, and lacks the warping in other methods"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -37,7 +37,7 @@ Found while reviewing #1452. None of these is caused by that change.
 - [x] `log_predictive_density_sampling` agrees with `log_predictive_density`
 - [x] `posterior_samples_f` has the moments that `predict_noiseless` gives
 - [x] Models pickled before the change still load
-- [ ] Merged to `main`, after #1452
+- [x] Merged to `main`, after #1452
 
 ## Implementation Notes
 

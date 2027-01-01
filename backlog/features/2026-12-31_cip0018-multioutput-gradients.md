@@ -1,10 +1,10 @@
 ---
 id: "2026-12-31_cip0018-multioutput-gradients"
 title: "Input and diagonal gradients for the multi-output, derivative and ODE kernels (CIP-0018 Phase 2)"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-31"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 category: "features"
 related_cips: ["0018"]
 owner: "Neil Lawrence"
@@ -27,7 +27,7 @@ tags:
 - [x] The ODE kernels agree for outputs that oscillate, are overdamped, and are critically damped
 - [x] `checkgrad` passes for sparse models with `VarDTC` and `FITC`
 - [x] Covariances and gradients that were right before the change have the same values
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 

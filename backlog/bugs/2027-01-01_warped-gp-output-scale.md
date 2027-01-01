@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_warped-gp-output-scale"
 title: "WarpedGP returns outputs on the wrong scale"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -33,7 +33,7 @@ In an example with true values of about 732 and 682, the samples had means of 4.
 - [x] With a normalizer, the outputs equal those of a model of the standardized `Y`, mapped back to the scale of `Y`
 - [x] `log_predictive_density` integrates to one over `y`, with and without a normalizer
 - [x] `CHANGELOG.md` records the change in behaviour
-- [ ] #1452 is merged to `main`
+- [x] #1452 is merged to `main`
 
 ## Implementation Notes
 
@@ -45,4 +45,4 @@ The changelog line is on the branch of 2027-01-01_warped-gp-new-data, which foll
 
 ### 2027-01-01
 
-Reviewed #1452. Both of its tests fail on the old code, and the full test suite passes.
+Reviewed #1452. Both of its tests fail on the old code, and the full test suite passes. Merged.

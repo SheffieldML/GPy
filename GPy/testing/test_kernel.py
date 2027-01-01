@@ -108,7 +108,7 @@ class Kern_check_dKdiag_dX(Kern_check_dK_dX):
 
 
 class Kern_check_d2K_dXdX(Kern_check_model):
-    """This class allows gradient checks for the secondderivative of a kernel with respect to X."""
+    """This class allows gradient checks for the second derivative of a kernel with respect to both of its inputs."""
 
     def __init__(self, kernel=None, dL_dK=None, X=None, X2=None):
         super(Kern_check_d2K_dXdX, self).__init__(kernel=kernel, dL_dK=dL_dK, X=X, X2=X2)
@@ -118,21 +118,21 @@ class Kern_check_d2K_dXdX(Kern_check_model):
 
     def log_likelihood(self):
         if self.X2 is None:
-            return self.kernel.gradients_X(self.dL_dK, self.X, self.Xc).sum()
-        return self.kernel.gradients_X(self.dL_dK, self.X, self.X2).sum()
+            return self.kernel.gradients_X(self.dL_dK.T, self.Xc, self.X).sum()
+        return self.kernel.gradients_X(self.dL_dK.T, self.X2, self.X).sum()
 
     def parameters_changed(self):
         # if self.kernel.name == 'rbf':
         #    import ipdb;ipdb.set_trace()
         if self.X2 is None:
-            grads = -self.kernel.gradients_XX(self.dL_dK, self.X).sum(1).sum(1)
+            grads = self.kernel.gradients_XX(self.dL_dK.T, self.X).sum(0).sum(1)
         else:
-            grads = -self.kernel.gradients_XX(self.dL_dK.T, self.X2, self.X).sum(0).sum(1)
+            grads = self.kernel.gradients_XX(self.dL_dK.T, self.X2, self.X).sum(0).sum(1)
         self.X.gradient[:] = grads
 
 
 class Kern_check_d2Kdiag_dXdX(Kern_check_model):
-    """This class allows gradient checks for the second derivative of a kernel with respect to X."""
+    """This class allows gradient checks for the diagonal of the second derivative of a kernel."""
 
     def __init__(self, kernel=None, dL_dK=None, X=None):
         super(Kern_check_d2Kdiag_dXdX, self).__init__(kernel=kernel, dL_dK=dL_dK, X=X)
@@ -143,11 +143,11 @@ class Kern_check_d2Kdiag_dXdX(Kern_check_model):
     def log_likelihood(self):
         l = 0.0
         for i in range(self.X.shape[0]):
-            l += self.kernel.gradients_X(self.dL_dK[[i], [i]], self.X[[i]], self.Xc[[i]]).sum()
+            l += self.kernel.gradients_X(self.dL_dK[[i], [i]], self.Xc[[i]], self.X[[i]]).sum()
         return l
 
     def parameters_changed(self):
-        grads = -self.kernel.gradients_XX_diag(self.dL_dK.diagonal(), self.X)
+        grads = self.kernel.gradients_XX_diag(self.dL_dK.diagonal(), self.X)
         self.X.gradient[:] = grads.sum(-1)
 
 

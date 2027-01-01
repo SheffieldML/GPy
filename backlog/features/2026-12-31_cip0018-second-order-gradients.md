@@ -1,10 +1,10 @@
 ---
 id: "2026-12-31_cip0018-second-order-gradients"
 title: "Second-order input gradients (CIP-0018 Phase 3)"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-31"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 category: "features"
 related_cips: ["0018"]
 owner: "Neil Lawrence"
@@ -27,7 +27,7 @@ tags:
 - [x] The functions in the `*_ops.py` modules agree with JAX autodiff
 - [x] `predict_jacobian` agrees with finite differences of the posterior for every kernel in the phase
 - [x] Values for `RBF` are the same as before, apart from the fix below
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 

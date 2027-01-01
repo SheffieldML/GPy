@@ -37,6 +37,17 @@ def index_to_slices(index):
     return ret
 
 
+def index_to_groups(index):
+    """
+    The positions of each integer in the index, in the same order as :func:`index_to_slices`.
+
+    >>> index_to_groups(np.asarray([0, 0, 1, 1, 0]))
+    [array([0, 1, 4]), array([2, 3])]
+    """
+    empty = [np.empty(0, dtype=int)]
+    return [np.concatenate(empty + [np.arange(s.start, s.stop) for s in slices]) for slices in index_to_slices(index)]
+
+
 def get_slices(input_list):
     len(input_list)
     _s = [0] + [_x.shape[0] for _x in input_list]

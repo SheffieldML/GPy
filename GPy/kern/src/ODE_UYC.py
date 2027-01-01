@@ -1,14 +1,14 @@
 # Copyright (c) 2013, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
-from .kern import Kern
+from .ode_gradients import DrivenODEGradients
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 import numpy as np
 from ...util.multioutput import index_to_slices
 
 
-class ODE_UYC(Kern):
+class ODE_UYC(DrivenODEGradients):
     def __init__(
         self,
         input_dim,
@@ -156,13 +156,13 @@ class ODE_UYC(Kern):
         dVdly = 0.5 / np.sqrt(ly) * np.sqrt(2 * Vy)
         dVdVy = 0.5 / np.sqrt(Vy) * np.sqrt(2 * ly)
 
-        rd = rdist.shape[0]
-        dktheta1 = np.zeros([rd, rd])
-        dktheta2 = np.zeros([rd, rd])
-        dkUdvar = np.zeros([rd, rd])
-        dkYdvar = np.zeros([rd, rd])
+        rd = rdist.shape
+        dktheta1 = np.zeros(rd)
+        dktheta2 = np.zeros(rd)
+        dkUdvar = np.zeros(rd)
+        dkYdvar = np.zeros(rd)
 
-        dkdubias = np.zeros([rd, rd])
+        dkdubias = np.zeros(rd)
 
         # dk dtheta for UU
         UUdtheta1 = lambda dist: np.exp(-lu * dist) * dist + (-dist) * np.exp(-lu * dist) * (1 + lu * dist)
@@ -429,3 +429,6 @@ class ODE_UYC(Kern):
         self.lengthscale_Y.gradient = np.sum(dktheta2 * (-(self.lengthscale_Y ** (-2))) * dL_dK)  # ly
 
         self.ubias.gradient = np.sum(dkdubias * dL_dK)
+
+    def _variance_gradients(self):
+        return [*super(ODE_UYC, self)._variance_gradients(), (self.ubias, (1.0, 0.0))]

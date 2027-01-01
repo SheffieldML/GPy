@@ -193,8 +193,6 @@ GPy/kern/src/inner_product.py  Cache_this  (class, import)  1
 GPy/kern/src/inner_product.py  Cache_this  (class, name)  3
 GPy/kern/src/integral.py  Param  (class, import)  1
 GPy/kern/src/integral.py  Param  (class, name)  2
-GPy/kern/src/integral_limits.py  Param  (class, import)  1
-GPy/kern/src/integral_limits.py  Param  (class, name)  2
 GPy/kern/src/kern.py  Cache_this  (class, import)  1
 GPy/kern/src/kern.py  Cache_this  (class, name)  1
 GPy/kern/src/kern.py  Parameterized  (class, import)  1
@@ -210,8 +208,6 @@ GPy/kern/src/linear.py  Param  (class, import)  1
 GPy/kern/src/linear.py  Param  (class, name)  3
 GPy/kern/src/mlp.py  Param  (class, import)  1
 GPy/kern/src/mlp.py  Param  (class, name)  3
-GPy/kern/src/multidimensional_integral_limits.py  Param  (class, import)  1
-GPy/kern/src/multidimensional_integral_limits.py  Param  (class, name)  2
 GPy/kern/src/multioutput_kern.py  Cache_this  (class, import)  1
 GPy/kern/src/multioutput_kern.py  Cache_this  (class, name)  4
 GPy/kern/src/periodic.py  Param  (class, import)  1

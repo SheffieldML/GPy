@@ -1,13 +1,13 @@
 # Copyright (c) 2012, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
-from .kern import Kern
+from .ode_gradients import ODEGradients, gaussian_derivatives
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 import numpy as np
 from ...util.multioutput import index_to_slices
 
 
-class ODE_st(Kern):
+class ODE_st(ODEGradients):
     """
     kernel resultiong from a first order ODE with OU driving GP
 
@@ -176,7 +176,6 @@ class ODE_st(Kern):
         X, slices = X[:, :-1], index_to_slices(X[:, -1])
         if X2 is None:
             X2, slices2 = X, slices
-            np.zeros((X.shape[0], X.shape[0]))
         else:
             X2, slices2 = X2[:, :-1], index_to_slices(X2[:, -1])
 
@@ -195,15 +194,15 @@ class ODE_st(Kern):
         # rdist = [tdist,xdist]
         ttdist = X[:, 0][:, None] - X2[:, 0][None, :]
 
-        rd = tdist.shape[0]
+        rd = tdist.shape
 
-        dka = np.zeros([rd, rd])
-        dkb = np.zeros([rd, rd])
-        dkc = np.zeros([rd, rd])
-        dkYdvart = np.zeros([rd, rd])
-        dkYdvarx = np.zeros([rd, rd])
-        dkYdlent = np.zeros([rd, rd])
-        dkYdlenx = np.zeros([rd, rd])
+        dka = np.zeros(rd)
+        dkb = np.zeros(rd)
+        dkc = np.zeros(rd)
+        dkYdvart = np.zeros(rd)
+        dkYdvarx = np.zeros(rd)
+        dkYdlent = np.zeros(rd)
+        dkYdlenx = np.zeros(rd)
 
         kyy = lambda tdist, xdist: np.exp(-lyt * (tdist) - lyx * (xdist))
         # k1 = lambda tdist: (lyt - lyt**2 * (tdist) )
@@ -354,3 +353,39 @@ class ODE_st(Kern):
         )  # ly np.sum(dktheta2*(-self.lengthscale_Y**(-2)) * dL_dK)
 
         self.lengthscale_Yx.gradient = np.sum(dkYdlenx * (-0.5 * self.lengthscale_Yx ** (-2)) * dL_dK)
+
+    def _dK_dX(self, X, X2):
+        index, index2 = X[:, -1:].astype(int), X2[:, -1].astype(int)
+        a, b, c = self.a.values, self.b.values, self.c.values
+        t = gaussian_derivatives(X[:, :1] - X2[:, :1].T, 0.5 / self.lengthscale_Yt.values, 3)
+        x = gaussian_derivatives(X[:, 1:2] - X2[:, 1:2].T, 0.5 / self.lengthscale_Yx.values, 5)
+
+        def derivative(i, j):
+            """
+            The derivative of order i in time and j in space. The second output is -a d^2y/dx^2 + b dy/dt + c y, and
+            a derivative for the time of X2 has the opposite sign.
+            """
+            even = -a * t[i] * x[j + 2] + c * t[i] * x[j]
+            odd = b * t[i + 1] * x[j]
+            both = a**2 * t[i] * x[j + 4] - b**2 * t[i + 2] * x[j] - 2 * a * c * t[i] * x[j + 2] + c**2 * t[i] * x[j]
+            return np.where(
+                index == 0, np.where(index2 == 0, t[i] * x[j], even - odd), np.where(index2 == 0, even + odd, both)
+            )
+
+        dK = np.stack([derivative(1, 0), derivative(0, 1)], axis=2)
+        return self.variance_Yt.values * self.variance_Yx.values * dK
+
+    def _variance_gradients(self):
+        a, b, c = self.a.values, self.b.values, self.c.values
+        vt, vx = self.variance_Yt.values, self.variance_Yx.values
+        lt, lx = self.lengthscale_Yt.values, self.lengthscale_Yx.values
+        response = b**2 / lt + 2 * a * c / lx + 3 * a**2 / lx**2 + c**2
+        return [
+            (self.a, (0.0, vt * vx * (2 * c / lx + 6 * a / lx**2))),
+            (self.b, (0.0, vt * vx * 2 * b / lt)),
+            (self.c, (0.0, vt * vx * (2 * a / lx + 2 * c))),
+            (self.variance_Yt, (vx, vx * response)),
+            (self.variance_Yx, (vt, vt * response)),
+            (self.lengthscale_Yt, (0.0, -vt * vx * b**2 / lt**2)),
+            (self.lengthscale_Yx, (0.0, -vt * vx * (2 * a * c / lx**2 + 6 * a**2 / lx**3))),
+        ]

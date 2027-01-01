@@ -18,6 +18,8 @@ class DiffKern(Kern):
 
     def __init__(self, base_kern, dimension):
         super(DiffKern, self).__init__(base_kern.active_dims.size, base_kern.active_dims, name="DiffKern")
+        # ``base_kern`` selects its own dimensions, so all of them are passed on.
+        self._all_dims_active = np.arange(base_kern._all_dims_active.max() + 1)
         self.base_kern = base_kern
         self.dimension = dimension
 
@@ -74,6 +76,8 @@ class DiffKern(Kern):
         self.base_kern.gradient = gradient
 
     def update_gradients_full(self, dL_dK, X, X2=None, dimX2=None):
+        if X2 is None:
+            X2 = X
         if dimX2 is None:
             dimX2 = self.dimension
         gradients = self.base_kern.dgradients2_dXdX2(X, X2, self.dimension, dimX2)
@@ -95,11 +99,23 @@ class DiffKern(Kern):
         gradients = self.base_kern.dgradients_dX2(X, X2, self.dimension)
         self.base_kern.update_gradients_direct(*[self._convert_gradients(dL_dK, gradient) for gradient in gradients])
 
-    def gradients_X(self, dL_dK, X, X2):
-        tmp = self.base_kern.gradients_XX(dL_dK, X, X2)[:, :, :, self.dimension]
-        return np.sum(tmp, axis=1)
+    def gradients_X(self, dL_dK, X, X2=None):
+        if X2 is None:
+            dL_dK, X2 = dL_dK + dL_dK.T, X
+        d = self.dimension
+        return np.column_stack(
+            [np.sum(dL_dK * self.base_kern.dK3_dXdXdX2(X, X2, q, d, d), axis=1) for q in range(X.shape[1])]
+        )
+
+    def gradients_X_diag(self, dL_dKdiag, X):
+        # Both inputs of the covariance move, and contribute the same by symmetry.
+        d = self.dimension
+        return np.column_stack(
+            [2.0 * dL_dKdiag * self.base_kern.dK3_dXdXdX2diag(X, q, d, d) for q in range(X.shape[1])]
+        )
 
     def gradients_X2(self, dL_dK, X, X2):
+        """For the covariance between ``base_kern`` and this kernel, not that of this kernel with itself."""
         tmp = self.base_kern.gradients_XX(dL_dK, X, X2)[:, :, self.dimension, :]
         return np.sum(tmp, axis=1)
 

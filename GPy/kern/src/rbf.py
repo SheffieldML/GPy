@@ -61,7 +61,7 @@ class RBF(Stationary):
         input_dict["class"] = "GPy.kern.RBF"
         input_dict["inv_l"] = self.use_invLengthscale
         if input_dict["inv_l"]:
-            input_dict["lengthscale"] = np.sqrt(1 / float(self.inv_l))
+            input_dict["lengthscale"] = np.sqrt(1 / self.inv_l.values).tolist()
         return input_dict
 
     def K_of_r(self, r):

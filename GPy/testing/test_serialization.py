@@ -7,6 +7,7 @@ Created on 20 April 2017
 import gzip
 import json
 import numpy as np
+import pytest
 import GPy
 import os
 import tempfile
@@ -72,6 +73,32 @@ class TestSerialization:
         assert coreg_r.rank == 2
         np.testing.assert_allclose(coreg.W, coreg_r.W)
         np.testing.assert_allclose(coreg.kappa, coreg_r.kappa)
+
+    def test_serialize_deserialize_brownian_and_inverse_lengthscale(self):
+        X = np.linspace(0.1, 2.0, 10).reshape(-1, 2)
+        for k in (
+            GPy.kern.Brownian(variance=2.5),
+            GPy.kern.RBF(1, variance=1.5, lengthscale=0.7, inv_l=True),
+            GPy.kern.RBF(2, lengthscale=[0.7, 2.0], ARD=True, inv_l=True),
+        ):
+            k_r = GPy.kern.Kern.from_dict(json.loads(json.dumps(k.to_dict())))
+            assert type(k_r) is type(k)
+            assert k_r.parameter_names() == k.parameter_names()
+            np.testing.assert_allclose(k[:], k_r[:])
+            np.testing.assert_allclose(k.K(X), k_r.K(X))
+
+    def test_deserialize_brownian_without_variance_raises(self):
+        """Files saved by GPy 1.16 and earlier do not contain the variance of a Brownian kernel."""
+        brownian = GPy.kern.Brownian(variance=2.5)
+        for k in (brownian, brownian.copy() + GPy.kern.RBF(1), brownian.copy() * GPy.kern.RBF(1)):
+            saved = json.loads(json.dumps(k.to_dict()))
+            entry = saved if k is brownian else next(p for p in saved["parts"].values() if "Brownian" in p["class"])
+            del entry["variance"]
+            with pytest.raises(ValueError, match="did not record its variance"):
+                GPy.kern.Kern.from_dict(saved)
+            # The fix that the message suggests
+            entry["variance"] = [2.5]
+            np.testing.assert_allclose(GPy.kern.Kern.from_dict(saved)[:], k[:])
 
     def test_serialize_deserialize_mappings(self):
         m1 = GPy.mappings.Identity(3, 2)

@@ -422,7 +422,7 @@ GPy/testing/test_model.py  add_observer  (notification, attribute)  1
 GPy/testing/test_prior.py  Param  (class, attribute)  2
 GPy/testing/test_rv_transformation.py  Param  (class, attribute)  1
 GPy/testing/test_sparse_kuu_jitter.py  parameters_changed  (notification, attribute)  1
-GPy/testing/test_sparse_linalg.py  parameters_changed  (notification, attribute)  1
+GPy/testing/test_sparse_linalg.py  parameters_changed  (notification, attribute)  3
 GPy/testing/test_stage3_caching_obsar.py  Cache_this  (class, import)  1
 GPy/testing/test_stage3_caching_obsar.py  Cache_this  (class, name)  2
 GPy/testing/test_stage3_caching_obsar.py  Cacher  (class, import)  1

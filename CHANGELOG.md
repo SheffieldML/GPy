@@ -3,6 +3,19 @@
 ## Unreleased (1.16.x)
 
 * fix: `TruncLinear_inf.gradients_X` and `gradients_X_diag` were copies of the `TruncLinear` methods and raised `AttributeError` (the kernel has no `delta`). They now return the gradients of the kernel itself, so it can be used where input gradients are needed, e.g. in sparse models (#1419)
+* fix: `WarpedGP` outputs are on the scale of `Y`. `predict`, `predict_quantiles` and `log_predictive_density` were wrong with `normalizer=True`, and `posterior_samples` and `posterior_samples_f` returned latent values. `log_predictive_density_sampling` now includes the warping, and `predict_noiseless` works. **Results change.** For latent values, set `predict_in_warped_space = False`; they are no longer rescaled with the normalizer (#1452, #1454)
+* fix: `WarpedGP.set_XY`, `set_X` and `set_Y` no longer warp the data twice, overwrite the array given, or fail for a different number of points (#1454)
+* fix: the Laplace approximation is right for likelihoods that are not log-concave, such as `StudentT` with outliers. Negative curvature was clipped, so the gradients were wrong. **Fitted parameters can change.** If the approximation is not defined at the mode, the log marginal likelihood is now `-inf`, with a warning. Log-concave likelihoods are not affected
+* fix: `unconstrain`, `unconstrain_positive`, `unconstrain_negative` and `unconstrain_bounded` update the vector of the optimiser. `optimize` started from the wrong parameters after them, and could fail
+* fix: `Linear.gradients_XX` and `gradients_XX_diag` returned zeros. The variances from `predict_jacobian` were too small, even negative, which also affected `predict_magnification`. **Results change** for models with a `Linear` kernel, including sums that contain one (#1423)
+* fix: `gradients_XX` of `RBF` with `X2=None` was wrong for different rows of `X` with the same values
+* fix: models with a `Brownian` or `RBF(inv_l=True)` kernel can be saved and loaded. Files with a `Brownian` kernel saved by GPy 1.16.1 or earlier do not contain its variance, so loading them raises a `ValueError` that explains how to add it (#1434, #1437)
+* fix: the kernel gradients of models with uncertain inputs, such as `BayesianGPLVM`, and of models with an `MLP` kernel were out of date after a change to the noise variance alone (#1439, #1445)
+* fix: `ODE_UY` ignored its `variance_U` and `lengthscale_U` arguments. The default `ODE_UY(2)` now starts with `variance_U=3.0`, as its signature says, instead of 1.0 (#1438)
+* fix: `IndependentOutputs.gradients_X` used the wrong kernels of a list if an index was not in the data
+* fix: `TruncLinear` gave a covariance of nan if `variances` was given without `delta`, which is now zero by default
+* fix: `GPy.util.mocap.load_text_data` removes markers with a missing value in Y or Z, not only in X (#1426)
+* fix: `GPy.util.datasets.drosophila_knirps` works on Python 3 and current pandas
 
 ## v1.16.1 (2026-12-18)
 

@@ -15,6 +15,9 @@ These can change numbers or messages in existing code.
 * **`optimize(messages=True)` is no longer one row behind.** Each row shows the evaluation that just returned; the first gradient is no longer `nan`.
 * **Constraint fixes.** `NegativeExponent` had a sign error in its gradient and inverse transform and a NaN log-Jacobian, so optimisation of models using it changes. `set_prior` keeps a compatible transform (`Exponent` followed by a positive prior stays `Exponent`, where 1.16 reset it to `Logexp`).
 * **Compiled extensions are gone.** The five Cython modules are removed and GPy is a pure-Python wheel. Numerical behaviour is unchanged. The `[cython]` setting in `defaults.cfg` is ignored.
+* **`WarpedGP` outputs are on the scale of `Y`.** `predict`, `predict_quantiles` and `log_predictive_density` were wrong with `normalizer=True`, and change. `posterior_samples` returned latent values, and now applies the inverse warping like `predict` does. With `predict_in_warped_space = False` the outputs are the latent values, no longer rescaled with the normalizer (#1452)
+* **`WarpedGP.posterior_samples_f` is on the scale of `Y` too.** It returned latent values; for those, set `predict_in_warped_space = False`. `log_predictive_density_sampling` now includes the warping, and `predict_noiseless` works.
+* **`WarpedGP` takes new data correctly.** `set_XY`, `set_X` and `set_Y` no longer warp the data twice, overwrite the array given, or fail for a different number of points.
 * **Python 3.11.5 or later is required.**
 * **Loading a saved model no longer evaluates the class name.** `Model.load_model` and `from_dict` accept only `GPy.*` classes (security fix, already released as 1.16.1).
 * **`import GPy` no longer silences `DeprecationWarning`.** `python -W default` and `PYTHONWARNINGS` now take effect for the whole process.

@@ -738,6 +738,12 @@ class GP(Model):
 
         r = None if rng is None else as_rng(rng)
         fsim = self.posterior_samples_f(X, size, rng=r, **predict_kwargs)
+        return self._add_likelihood_to_samples(fsim, Y_metadata, likelihood, r)
+
+    def _add_likelihood_to_samples(self, fsim, Y_metadata=None, likelihood=None, r=None):
+        """
+        Samples of the outputs, given samples of the function from :py:meth:`GP.posterior_samples_f`.
+        """
         if likelihood is None:
             likelihood = self.likelihood
         if self.normalizer is not None:

@@ -2,6 +2,7 @@
 
 ## Unreleased (1.16.x)
 
+* fix: the `Hierarchical` kernel added its blocks to the cached covariance of its first kernel, so the parameter gradients were wrong and a second call to `K` gave different values. It also left out covariances if the rows of a group were not next to each other; the order of the data no longer matters. **Results of fitted models can change**
 * fix: `TruncLinear_inf.gradients_X` and `gradients_X_diag` were copies of the `TruncLinear` methods and raised `AttributeError` (the kernel has no `delta`). They now return the gradients of the kernel itself, so it can be used where input gradients are needed, e.g. in sparse models (#1419)
 
 ## v1.16.1 (2026-12-18)

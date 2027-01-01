@@ -8,6 +8,12 @@ import itertools
 from ...util.multioutput import index_to_slices
 
 
+def _index_to_groups(index):
+    """The positions of each integer in the index, in the same order as ``index_to_slices``."""
+    empty = [np.empty(0, dtype=int)]
+    return [np.concatenate(empty + [np.arange(s.start, s.stop) for s in slices]) for slices in index_to_slices(index)]
+
+
 class IndependentOutputs(CombinationKernel):
     """
     A kernel which can represent several independent functions.  this kernel
@@ -199,23 +205,18 @@ class Hierarchical(CombinationKernel):
             kernels=kernels, extra_dims=range(input_max, input_max + len(kernels) - 1), name=name
         )
 
+    def _levels(self, X, X2=None):
+        """Each kernel after the first, with the rows and the columns of each of its blocks."""
+        for k, i in zip(self.parts[1:], self.extra_dims, strict=True):
+            groups = _index_to_groups(X[:, i])
+            groups2 = groups if X2 is None else _index_to_groups(X2[:, i])
+            yield k, [(s, s2) for s, s2 in zip(groups, groups2, strict=False) if s.size and s2.size]
+
     def K(self, X, X2=None):
-        K = self.parts[0].K(X, X2)  # compute 'base' kern everywhere
-        slices = [index_to_slices(X[:, i]) for i in self.extra_dims]
-        if X2 is None:
-            [
-                [[np.add(K[s, s], k.K(X[s], None), K[s, s]) for s in slices_i] for slices_i in slices_k]
-                for k, slices_k in zip(self.parts[1:], slices, strict=False)
-            ]
-        else:
-            slices2 = [index_to_slices(X2[:, i]) for i in self.extra_dims]
-            [
-                [
-                    [np.add(K[s, ss], k.K(X[s], X2[ss]), K[s, ss]) for s, ss in zip(slices_i, slices_j, strict=False)]
-                    for slices_i, slices_j in zip(slices_k1, slices_k2, strict=False)
-                ]
-                for k, slices_k1, slices_k2 in zip(self.parts[1:], slices, slices2, strict=False)
-            ]
+        K = np.array(self.parts[0].K(X, X2))  # compute 'base' kern everywhere. A copy, because the kernel caches it
+        for k, blocks in self._levels(X, X2):
+            for s, s2 in blocks:
+                K[np.ix_(s, s2)] += k.K(X[s], None if X2 is None else X2[s2])
         return K
 
     def Kdiag(self, X):
@@ -225,17 +226,12 @@ class Hierarchical(CombinationKernel):
         raise NotImplementedError
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        slices = [index_to_slices(X[:, i]) for i in self.extra_dims]
-        if X2 is None:
-            self.parts[0].update_gradients_full(dL_dK, X, None)
-            for k, slices_k in zip(self.parts[1:], slices, strict=False):
-                target = np.zeros(k.size)
-
-                def collate_grads(dL, X, X2, target, k=k):
-                    k.update_gradients_full(dL, X, X2)
-                    target += k.gradient
-
-                [[collate_grads(dL_dK[s, s], X[s], None, target) for s in slices_i] for slices_i in slices_k]
-                k.gradient[:] = target
-        else:
+        if X2 is not None:
             raise NotImplementedError
+        self.parts[0].update_gradients_full(dL_dK, X, None)
+        for k, blocks in self._levels(X):
+            target = np.zeros(k.size)
+            for s, _ in blocks:
+                k.update_gradients_full(dL_dK[np.ix_(s, s)], X[s], None)
+                target += k.gradient
+            k.gradient[:] = target

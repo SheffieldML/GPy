@@ -728,6 +728,12 @@ class GP(Model):
         :rtype: np.ndarray (D x N x samples) (if D==1 we flatten out the first dimension)
         """
         fsim = self.posterior_samples_f(X, size, **predict_kwargs)
+        return self._add_likelihood_to_samples(fsim, Y_metadata, likelihood)
+
+    def _add_likelihood_to_samples(self, fsim, Y_metadata=None, likelihood=None):
+        """
+        Samples of the outputs, given samples of the function from :py:meth:`GP.posterior_samples_f`.
+        """
         if likelihood is None:
             likelihood = self.likelihood
         if self.normalizer is not None:

@@ -2,6 +2,8 @@
 
 ## Unreleased (1.16.x)
 
+* fix: a parameter set while updates are off (`m.update_model(False)`) is kept when they are switched back on. The old value came back without a warning, also if `optimize`, `set_XY` or `set_Z` switched updates on. Setting `m[:]` and then a part of one parameter while updates are off keeps both. **Results can change** for code that sets parameters this way
+
 ## v1.16.2 (2027-01-01)
 
 * fix: the `Hierarchical` kernel added its blocks to the cached covariance of its first kernel, so the parameter gradients were wrong and a second call to `K` gave different values. It also left out covariances if the rows of a group were not next to each other; the order of the data no longer matters. **Results of fitted models can change** (#1458)

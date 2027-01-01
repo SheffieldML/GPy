@@ -148,30 +148,64 @@ slower) and SparseGP objective and gradients (about 1.4× slower on both
 builds). Each needs a fix or a recorded exception before rc1. The macOS run
 on AC power is still outstanding.
 
-*Proposed amendment (2026-12-21), pending gp-scuderia CIP-0011.* The hotspot
+*Model-level gate (proposed 2026-12-21, rewritten 2027-01-01).* The hotspot
 benchmarks above time primitives in isolation. They do not show what a user
 sees when fitting a whole model, and nobody outside this repository can rerun
-them. Add a model-level gate through gp-scuderia: on each platform, build two
-environments, each with the same pinned gp-scuderia release. The base has
-GPy 1.16.1 (the last release with Cython). The subject has the `main`
-checkout. Then:
+them. gp-scuderia (its CIP-0011) times whole models in two environments. The
+base has GPy 1.16.1, the last release with Cython. The subject has the
+checkout. Both have the same gp-scuderia, Python, NumPy and SciPy:
 
 ```bash
-gp-scuderia benchmarks generate --out data --tier pr
-base/bin/gp-scuderia    benchmarks time gpy --data data --json base.json
-subject/bin/gp-scuderia benchmarks time gpy --data data --json subject.json
-gp-scuderia pair base.json subject.json --json pair.json --fail-over <tolerance>
+base/bin/gp-scuderia benchmarks generate --out data --tier pr
+base/bin/gp-scuderia pair gpy --base base/bin/python --subject subject/bin/python \
+    --data data --threads 1 --rounds 5 --fail-over 1.10 --json pair.json
 ```
 
-This covers exact, sparse and GPLVM models, timing the log likelihood,
-gradient and prediction. The gate uses the CIP-000E tolerance and the same
-recorded-exception rule as the hotspots. The `pair.json` files are attached to
-the release notes, so anyone can rerun the comparison on their own hardware.
-`benchmarks/cip000E/` stays the gate for individual primitives. If gp-scuderia
-`v0.1.0` is not tagged by the 2027-01-11 scope checkpoint, the model-level
-gate moves to 1.20.x and the hotspot gate alone blocks rc1.
-*Note 2026-12-29:* `v0.1.0` is tagged, but without `pair` or gradient timing
-(gp-scuderia CIP-0011 steps 4 and 5), so the model-level gate cannot run yet.
+It alternates between the two, so that a machine that slows down affects both
+alike. It covers exact, coregionalized, Laplace, sparse and GPLVM models:
+the log likelihood with prediction, or the GPLVM bound, and the gradient of
+the exact, sparse and GPLVM models. It also fails if the two versions compute
+different numbers. The `models` job in
+`.github/workflows/performance-gate.yml` runs it on Linux with the PyPI wheels
+(OpenBLAS). MKL is covered by the hotspots only. macOS is run by hand with the
+same commands, idle and on AC power.
+
+- **Limit: 1.10 (proposed).** CIP-000E gives no number for a tie. On GitHub's
+  Linux machines 1.16.0 paired with itself had medians from 0.98 to 1.01 on
+  one thread. Resampled to five rounds, a limit of 1.10 gave no false alarm
+  and caught every added slowdown of 1.25. That is one run.
+- **One thread.** With four threads the sparse and Laplace timings vary from
+  0.2 to 4 times between rounds, so they cannot be compared. Exact models are
+  also timed with all threads, for information.
+- **Noise control.** The job first pairs 1.16.1 with itself under the same
+  limit. If that fails, the machine is too noisy and the gate says nothing.
+- **Failures.** A slower or an inconclusive case fails the job. It needs a fix,
+  more rounds if inconclusive, or an exception recorded in CIP-000E and added
+  to the job as a `--fail-over 'PATTERN=RATIO'`.
+
+*First result, macOS (2027-01-01).* The job's steps, run on an arm64 Mac on AC
+power with little else running, one thread, five rounds. The noise control
+passes: every 1.16.1 median is within 2% of itself.
+
+| Models | This tree / 1.16.1 |
+|---|---|
+| Exact | 0.89 to 0.99 |
+| Coregionalized | 0.93 and 1.03 |
+| Laplace | 0.99 and 1.05 |
+| GPLVM | 1.07 to 1.10; the gradient at n=400 (1.104) is just over the limit |
+| Sparse (VarDTC and FITC) | **1.34 to 1.53**, all eight timings fail |
+
+The sparse slowdown is the cost of the LQ default. With `sparse_linalg`
+set back to `"stable"` in this tree, the same eight timings are 1.01 to 1.07.
+Coregionalized models do not show the slowdown that the `K` hotspot has at
+larger sizes. Sparse models need a faster LQ path or a recorded exception
+before rc1. The GPLVM result is not explained yet.
+
+The reports are attached to the release notes, so anyone can rerun the
+comparison. `benchmarks/cip000E/` stays the gate for individual primitives.
+Paired timing is on gp-scuderia `main` but not in a release, so the job pins a
+commit. Move it to a release before rc1. Whether this gate blocks rc1 is
+decided at the 2027-01-11 scope checkpoint.
 
 ### Release validation (CIP-001D)
 
@@ -289,9 +323,9 @@ CIP-0021 was added to the scope on 2026-12-30, after this assessment. It needs i
 
 None of the moved CIPs changes a default, so moving them does not affect the
 freeze rule. The model-level performance gate is also covered by the
-checkpoint: gp-scuderia has no `v0.1.0` tag and its CIP-0011 is Proposed, so
-unless that changes by 2027-01-11 the model-level gate moves to 1.20.x and
-the hotspot gate alone blocks rc1.
+checkpoint. When this was written it could not run. It can since 2027-01-01
+(see "Performance gate"), so the decision is whether it blocks rc1 or moves to
+1.20.x and leaves the hotspot gate alone to block rc1.
 
 ### Open bugs
 
@@ -366,6 +400,7 @@ behaviour stay on 1.16.x, which keeps receiving bug fixes from
 - [ ] Paramz module-path warnings and `LFM1` deprecation
 - [ ] Open bugs fixed and backported
 - [ ] Linux performance soak passed
+- [ ] Model-level performance gate passed, or exceptions recorded (workflow written; needs its first GitHub run)
 - [ ] LQ default after CIP-0011 gate
 - [ ] Saved-model fixtures and downstream live run
 - [ ] gp-scuderia parity against 1.16.0 in CI (workflow written; needs its first GitHub run)

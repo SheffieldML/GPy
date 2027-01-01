@@ -1,9 +1,12 @@
 """The paramz-layer inventory script is deterministic, follows its rules and is current (CIP-0017 Phase 0)."""
 
 import importlib.util
-import pathlib
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "paramz_inventory.py"
+from GPy.testing._checkout import REPO, needs_checkout
+
+SCRIPT = REPO / "scripts" / "paramz_inventory.py"
+
+pytestmark = needs_checkout
 
 # Pinned so that a change to the public paramz-backed surface is reviewed, not silent.
 EXPECTED_PUBLIC = {"ObsAr", "Param", "Parameterized", "Pickleable", "paramz", "paramz_load"}

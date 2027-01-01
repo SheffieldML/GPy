@@ -10,17 +10,20 @@ does not return there; the barrier is recorded by ``test_ep_separable_does_not_f
 import importlib.util
 import re
 from functools import partial
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 import GPy
 from GPy.inference.latent_function_inference import EP, Laplace
+from GPy.testing._checkout import IN_CHECKOUT, NOT_IN_CHECKOUT, REPO
 from GPy.testing._jax_support import jax_backend
 from GPy.util.backend import NUMPY
 
-_EXPERIMENT = Path(__file__).resolve().parents[2] / "cip/cip0016/experiments/phase4_laplace_ep.py"
+if not IN_CHECKOUT:
+    pytest.skip(NOT_IN_CHECKOUT, allow_module_level=True)
+
+_EXPERIMENT = REPO / "cip/cip0016/experiments/phase4_laplace_ep.py"
 
 
 def _load_experiment():

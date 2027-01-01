@@ -1,9 +1,12 @@
 """The API inventory script is deterministic and covers the documented rule (CIP-0010)."""
 
 import importlib.util
-import pathlib
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "api_inventory.py"
+from GPy.testing._checkout import REPO, needs_checkout
+
+SCRIPT = REPO / "scripts" / "api_inventory.py"
+
+pytestmark = needs_checkout
 
 
 def _load():

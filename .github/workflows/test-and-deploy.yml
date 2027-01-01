@@ -157,8 +157,31 @@ jobs:
       # Wheels only: the sdist is built once in the `sdist` job below. Every
       # matrix job uploads an sdist with the same filename, and the deploy
       # job's merge-multiple download then overwrites them (corrupt tarball).
-      - name: Build wheel
+      - name: Build wheel (Windows)
+        if: runner.os == 'Windows'
         run: uv build --wheel
+
+      # This Python builds for Apple silicon and Intel, and for old macOS
+      # versions. The one that uv finds can be for this runner's macOS only.
+      - name: Install universal2 Python (macOS)
+        if: runner.os == 'macOS'
+        id: macos-python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      # poetry-core names the wheel after the runner (macosx_26_0_arm64), so
+      # pip did not use it on older or Intel Macs. Name it after the platform
+      # that the extensions are compiled for.
+      - name: Build wheel (macOS)
+        if: runner.os == 'macOS'
+        env:
+          PY: ${{ steps.macos-python.outputs.python-path }}
+        run: |
+          uv build --wheel --python "$PY"
+          PLATFORM=$("$PY" -c "import re, sysconfig; print(re.sub('[-.]', '_', sysconfig.get_platform()))")
+          uvx wheel tags --remove --platform-tag "$PLATFORM" dist/*.whl
+          ls dist/*_universal2.whl
 
       - name: List contents of dist
         run: ls -R dist
@@ -168,6 +191,38 @@ jobs:
         with:
           name: dist-artifacts-${{ matrix.os }}-${{ matrix.python }}
           path: dist
+
+  # Install the macOS wheels on an older macOS than they are built on.
+  test-macos-wheel:
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+        python: ['3.11', '3.12', '3.13', '3.14']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: false
+
+      - name: Download wheel
+        uses: actions/download-artifact@v8
+        with:
+          name: dist-artifacts-macos-latest-${{ matrix.python }}
+          path: dist
+
+      - name: Install and test the wheel
+        env:
+          MPLBACKEND: Agg
+        run: |
+          uv venv
+          uv pip install dist/*.whl pytest matplotlib
+          uv run --no-project python -c "from GPy.kern.src import stationary_cython, coregionalize_cython; from GPy.util import choleskies_cython, linalg_cython; from GPy.models import state_space_cython; print('cython ok')"
+          uv run --no-project pytest --pyargs GPy.testing
 
   sdist:
     if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
@@ -245,7 +300,7 @@ jobs:
 
   deploy:
     runs-on: ubuntu-latest
-    needs: [test, build-linux, build, sdist]
+    needs: [test, build-linux, build, test-macos-wheel, sdist]
     if: github.event_name == 'release'
     # CIP-0008: unused `release` environment; restrict to v* tags via
     # environment deployment policy. Name this environment on the PyPI

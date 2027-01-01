@@ -2,15 +2,15 @@
 
 import contextlib
 import importlib
-import pathlib
 import warnings
 
 import numpy as np
 import pytest
 
+from GPy.testing._checkout import REPO, needs_checkout
 from GPy.util import deprecation
 
-DEPRECATIONS_MD = pathlib.Path(__file__).resolve().parents[2] / "DEPRECATIONS.md"
+DEPRECATIONS_MD = REPO / "DEPRECATIONS.md"
 
 
 def _kern_plot():
@@ -129,6 +129,7 @@ def test_unknown_key_raises():
         deprecation.warn_deprecated("no-such-entry")
 
 
+@needs_checkout
 def test_deprecations_md_matches_registry():
     text = DEPRECATIONS_MD.read_text()
     begin, end = "<!-- BEGIN DEPRECATIONS TABLE -->", "<!-- END DEPRECATIONS TABLE -->"

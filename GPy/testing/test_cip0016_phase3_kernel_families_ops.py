@@ -21,6 +21,7 @@ from GPy.kern.src import (
     stationary_cov_ops,
     stationary_variant_ops,
     static_ops,
+    wiener_velocity_ops,
 )
 from GPy.testing._jax_support import jax_backend
 from GPy.util.backend import NUMPY
@@ -64,8 +65,8 @@ FAMILIES = [
     ),
     ("bias", lambda: GPy.kern.Bias(2, variance=1.7), 2, True),
     ("white", lambda: GPy.kern.White(2, variance=0.6), 2, True),
-    ("brownian", lambda: GPy.kern.Brownian(1, variance=1.3), 1, False),
-    ("spline", lambda: GPy.kern.Spline(1, variance=0.8, c=1.5), 1, False),
+    ("brownian", lambda: GPy.kern.Brownian(1, variance=1.3), 1, True),
+    ("spline", lambda: GPy.kern.Spline(1, variance=0.8, c=1.5), 1, True),
 ]
 FAMILY_IDS = [f[0] for f in FAMILIES]
 
@@ -500,3 +501,71 @@ def test_jax_spline_gradients_match_autodiff(X2_given):
     gv, gc = jax.grad(loss, argnums=(0, 1))(jnp.asarray(v), jnp.asarray(c))
     np.testing.assert_allclose(float(gv), d_v, rtol=1e-10, atol=1e-10)
     np.testing.assert_allclose(float(gc), d_c, rtol=1e-10, atol=1e-10)
+
+
+# (K, Kdiag, parameter gradients, diagonal parameter gradients, gradients_X, gradients_X_diag, parameters)
+ONE_DIMENSIONAL = {
+    "brownian": (
+        lambda X, X2, v, be: brownian_ops.brownian_K(X, v, X2=X2, backend=be),
+        lambda X, v, be: brownian_ops.brownian_kdiag(X, v, backend=be),
+        lambda dL, X, X2, v, be: brownian_ops.brownian_gradient_variance(dL, X, X2, backend=be),
+        lambda dL, X, v, be: brownian_ops.brownian_gradient_variance_diag(dL, X, backend=be),
+        brownian_ops.brownian_gradients_X,
+        brownian_ops.brownian_gradients_X_diag,
+        (1.3,),
+    ),
+    "wiener_velocity": (
+        lambda X, X2, v, be: wiener_velocity_ops.wiener_velocity_K(X, v, X2=X2, backend=be),
+        lambda X, v, be: wiener_velocity_ops.wiener_velocity_kdiag(X, v, backend=be),
+        lambda dL, X, X2, v, be: wiener_velocity_ops.wiener_velocity_gradient_variance(dL, X, X2, backend=be),
+        lambda dL, X, v, be: wiener_velocity_ops.wiener_velocity_gradient_variance_diag(dL, X, backend=be),
+        wiener_velocity_ops.wiener_velocity_gradients_X,
+        wiener_velocity_ops.wiener_velocity_gradients_X_diag,
+        (1.3,),
+    ),
+    "spline": (
+        lambda X, X2, v, c, be: spline_ops.spline_K(X, v, c, X2=X2, backend=be),
+        lambda X, v, c, be: spline_ops.spline_kdiag(X, v, c, backend=be),
+        lambda dL, X, X2, v, c, be: spline_ops.spline_gradients_params(dL, X, X2, v, c, backend=be),
+        lambda dL, X, v, c, be: spline_ops.spline_gradients_params_diag(dL, X, v, c, backend=be),
+        spline_ops.spline_gradients_X,
+        spline_ops.spline_gradients_X_diag,
+        (0.8, 1.5),
+    ),
+}
+
+
+@pytest.mark.parametrize("name", ONE_DIMENSIONAL)
+@pytest.mark.parametrize("X2_given", [False, True])
+def test_jax_one_dimensional_kernel_gradients_match_autodiff(name, X2_given):
+    """CIP-0018 Phase 1: the gradients equal ``jax.grad``, and give the same values under ``jax.jit``."""
+    jax, jnp, backend = jax_backend()
+    K, kdiag, grad_params, grad_params_diag, grad_X, grad_X_diag, params = ONE_DIMENSIONAL[name]
+    X, X2, dL, dL2 = _data(1)
+    XX2 = X2 if X2_given else None
+    dLb = dL2 if X2_given else dL
+    d = np.diag(dL).copy()
+    argnums = tuple(range(len(params) + 1))
+
+    def loss(XX, *p):
+        return jnp.sum(jnp.asarray(dLb) * K(XX, XX2, *p, backend))
+
+    def loss_diag(XX, *p):
+        return jnp.sum(jnp.asarray(d) * kdiag(XX, *p, backend))
+
+    def full(be, XX):
+        return grad_X(dLb, XX, XX2, *params, backend=be)
+
+    def diag(be, XX):
+        return grad_X_diag(d, XX, *params, backend=be)
+
+    _jit_matches_numpy(full, (X,))
+    _jit_matches_numpy(diag, (X,))
+    cases = (
+        (loss, full(NUMPY, X), grad_params(dLb, X, XX2, *params, NUMPY)),
+        (loss_diag, diag(NUMPY, X), grad_params_diag(d, X, *params, NUMPY)),
+    )
+    for fn, for_X, for_params in cases:
+        auto_X, *auto_params = jax.grad(fn, argnums=argnums)(jnp.asarray(X), *params)
+        np.testing.assert_allclose(auto_X, for_X, rtol=1e-10, atol=1e-10)
+        np.testing.assert_allclose(auto_params, np.reshape(for_params, -1), rtol=1e-10, atol=1e-10)

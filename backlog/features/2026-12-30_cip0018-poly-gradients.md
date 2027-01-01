@@ -1,10 +1,10 @@
 ---
 id: "2026-12-30_cip0018-poly-gradients"
 title: "Input and diagonal gradients for the Poly kernel (CIP-0018 Phase 1)"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-30"
-last_updated: "2026-12-30"
+last_updated: "2026-12-31"
 category: "features"
 related_cips: ["0018"]
 owner: "Neil Lawrence"
@@ -26,7 +26,7 @@ tags:
 - [x] The three methods agree with finite differences, for `X2=None` and given
 - [x] The functions in `linear_ops.py` agree with JAX autodiff
 - [x] `checkgrad` passes for VarDTC, FITC, `GPLVM`, and a sum with a product
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 

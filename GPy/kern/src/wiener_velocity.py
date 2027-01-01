@@ -1,6 +1,7 @@
 # Copyright (c) 2012, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
+from . import wiener_velocity_ops
 from .kern import Kern
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
@@ -42,27 +43,19 @@ class WienerVelocity(Kern):
         return WienerVelocity(**input_dict)
 
     def K(self, X, X2=None):
-        if X2 is None:
-            X2 = X
-        return self.variance * np.where(
-            np.sign(X) == np.sign(X2.T),
-            (np.fmin(np.abs(X), np.abs(X2.T)) ** 3) / 3
-            + np.abs(X - X2.T) * (np.fmin(np.abs(X), np.abs(X2.T)) ** 2) / 2,
-            0.0,
-        )
+        return wiener_velocity_ops.wiener_velocity_K(X, self.variance.values, X2=X2)
 
     def Kdiag(self, X):
-        return self.variance * np.divide(np.abs(X.flatten()) ** 3, 3)
+        return wiener_velocity_ops.wiener_velocity_kdiag(X, self.variance.values)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        if X2 is None:
-            X2 = X
-        self.variance.gradient = np.sum(
-            dL_dK
-            * np.where(
-                np.sign(X) == np.sign(X2.T),
-                (np.fmin(np.abs(X), np.abs(X2.T)) ** 3) / 3
-                + np.abs(X - X2.T) * (np.fmin(np.abs(X), np.abs(X2.T)) ** 2) / 2,
-                0.0,
-            )
-        )
+        self.variance.gradient = wiener_velocity_ops.wiener_velocity_gradient_variance(dL_dK, X, X2)
+
+    def update_gradients_diag(self, dL_dKdiag, X):
+        self.variance.gradient = wiener_velocity_ops.wiener_velocity_gradient_variance_diag(dL_dKdiag, X)
+
+    def gradients_X(self, dL_dK, X, X2=None):
+        return wiener_velocity_ops.wiener_velocity_gradients_X(dL_dK, X, X2, self.variance.values)
+
+    def gradients_X_diag(self, dL_dKdiag, X):
+        return wiener_velocity_ops.wiener_velocity_gradients_X_diag(dL_dKdiag, X, self.variance.values)

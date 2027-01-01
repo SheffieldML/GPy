@@ -35,10 +35,12 @@ class Spline(Kern):
         )
 
     def update_gradients_diag(self, dL_dKdiag, X):
-        raise NotImplementedError
+        self.variance.gradient, self.c.gradient = spline_ops.spline_gradients_params_diag(
+            dL_dKdiag, X, self.variance.values, self.c.values
+        )
 
     def gradients_X(self, dL_dK, X, X2=None):
-        raise NotImplementedError
+        return spline_ops.spline_gradients_X(dL_dK, X, X2, self.variance.values, self.c.values)
 
     def gradients_X_diag(self, dL_dKdiag, X):
-        raise NotImplementedError
+        return spline_ops.spline_gradients_X_diag(dL_dKdiag, X, self.variance.values, self.c.values)

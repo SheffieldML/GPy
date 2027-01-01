@@ -2,7 +2,7 @@
 author: Neil Lawrence
 created: "2026-12-21"
 id: "001F"
-last_updated: "2026-12-30"
+last_updated: "2027-01-01"
 status: "Accepted"
 compressed: false
 related_requirements:
@@ -300,7 +300,11 @@ the hotspot gate alone blocks rc1.
 - `2026-11-30_logistic-basis-func-cross-grad-bugs` (Medium): swapped operands
   and a missing variance factor in `update_gradients_full` for `X2 is not None`.
 
-Both are fixed on `main` and backported to `release/1.16`.
+Both are fixed on `main`. Correction of 2027-01-01: neither was backported to
+`release/1.16`, as this section used to say. The `drosophila_knirps` fix is on
+the branch `small-fixes-1.16` for 1.16.2. The `LogisticBasisFuncKernel` fix is
+only on `main`: it affects direct calls with `X2`, and 1.16 has no models that
+need them.
 
 ### Documentation
 

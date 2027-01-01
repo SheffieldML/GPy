@@ -825,6 +825,21 @@ class TestKernelNonContinuous:
         X2 = self.X2[self.X2[:, -1] != 2]
         assert check_kernel_gradient_functions(kern, X=X, X2=X2, verbose=verbose, fixed_X_dims=-1)
 
+    @pytest.mark.parametrize("kernel", [GPy.kern.ODE_UY, GPy.kern.ODE_UYC])
+    def test_ODE_UY_constructor(self, kernel):
+        """Each argument sets its own parameter, so the U block has variance_U and lengthscale_U."""
+        kern = kernel(2, variance_U=2.5, variance_Y=1.2, lengthscale_U=1.4, lengthscale_Y=0.8)
+        assert float(kern.variance_U[0]) == 2.5
+        assert float(kern.variance_Y[0]) == 1.2
+        assert float(kern.lengthscale_U[0]) == 1.4
+        assert float(kern.lengthscale_Y[0]) == 0.8
+        if kernel is GPy.kern.ODE_UY:
+            t = np.linspace(0.0, 2.0, 5)[:, None]
+            X = np.hstack([t, np.zeros_like(t)])
+            matern = GPy.kern.Matern32(1, variance=2.5, lengthscale=1.4)
+            np.testing.assert_allclose(kern.K(X), matern.K(t), rtol=1e-12)
+            np.testing.assert_allclose(kern.Kdiag(X), matern.Kdiag(t), rtol=1e-12)
+
     def test_ODE_UYC(self):
         """CIP-000D K3: ODE_UYC needs equal-length X/X2 for gradient checks."""
         self.setup_method()

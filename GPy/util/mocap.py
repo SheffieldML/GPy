@@ -661,7 +661,7 @@ def load_text_data(dataset, directory, centre=True):
         i
         for i in range(points[0].shape[1])
         if not (
-            np.any(np.isnan(points[0][:, i])) or np.any(np.isnan(points[0][:, i])) or np.any(np.isnan(points[0][:, i]))
+            np.any(np.isnan(points[0][:, i])) or np.any(np.isnan(points[1][:, i])) or np.any(np.isnan(points[2][:, i]))
         )
     ]
 

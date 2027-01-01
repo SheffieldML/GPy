@@ -36,7 +36,7 @@ class TruncLinear(Kern):
         if not ARD:
             if variances is not None:
                 variances = np.asarray(variances)
-                delta = np.asarray(delta)
+                delta = np.zeros(1) if delta is None else np.asarray(delta)
                 assert variances.size == 1, "Only one variance needed for non-ARD kernel"
             else:
                 variances = np.ones(1)
@@ -44,7 +44,7 @@ class TruncLinear(Kern):
         else:
             if variances is not None:
                 variances = np.asarray(variances)
-                delta = np.asarray(delta)
+                delta = np.zeros(self.input_dim) if delta is None else np.asarray(delta)
                 assert variances.size == self.input_dim, "bad number of variances, need one ARD variance per input_dim"
             else:
                 variances = np.ones(self.input_dim)

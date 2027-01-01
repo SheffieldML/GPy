@@ -1,5 +1,6 @@
 # Copyright (c) 2012-2014, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
+from .parameterization.param import UnconstrainMixin
 from .parameterization.priorizable import Priorizable
 from .parameterization import ParamzModel
 import multiprocessing as mp
@@ -11,7 +12,7 @@ def _opt_wrapper(args):
     return model.optimize(**kwargs)
 
 
-class Model(ParamzModel, Priorizable):
+class Model(UnconstrainMixin, ParamzModel, Priorizable):
     def __init__(self, name):
         super(Model, self).__init__(name)  # Parameterized.__init__(self)
 

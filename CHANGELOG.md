@@ -119,6 +119,7 @@ Features that GPy 2 will not carry, or will rename, now emit a visible `FutureWa
 * packaging: do not ship dead Python 2 source (`old_tests`, `kern/src/todo`, `mpi_test__.py`) in the wheel; GPy already requires Python >=3.11 (#1251, #1213)
 * plotting: make the plotly backends work with Plotly 7: marker sizes are numbers instead of strings (`plotly_offline` latent, inducing and error-bar plots raised `ValueError`), and showing a figure with the `'plotly'` / `'plotly_online'` library now raises a clear error pointing at `'plotly_offline'` or `'matplotlib'` instead of failing on the removed `plotly.plotly` Chart Studio API (#1243)
 * packaging: require Python >=3.11 (matches CI; 3.9/3.10 are EOL) so the lockfile can drop unpatched 3.9-only pins (Discussion #1207)
+* fix: `InputWarpedGP` warped the test inputs only in `predict`. `predict_quantiles`, `log_predictive_density`, `posterior_samples`, `posterior_samples_f` and `posterior_covariance_between_points` used them unwarped and gave wrong values, and `predict_noiseless` raised `TypeError`
 
 ## v1.15.0 (2026-10-24)
 * Last release that **declares Python 3.9 and 3.10**. Binary wheels remain 3.11–3.14. The next minor will require Python >=3.11 ([Discussion #1207](https://github.com/SheffieldML/GPy/discussions/1207)).

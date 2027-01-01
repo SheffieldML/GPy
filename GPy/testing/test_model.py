@@ -739,14 +739,16 @@ class TestMisc:
         warp_m = GPy.models.WarpedGP(self.X, Y, warping_function=GPy.util.warping_functions.LogFunction())
         m = GPy.models.GPRegression(self.X, np.log(Y))
 
-        samples = warp_m.posterior_samples(self.X, size=3, rng=1)
-        np.testing.assert_allclose(samples, np.exp(m.posterior_samples(self.X, size=3, rng=1)))
+        def sample(m):
+            np.random.seed(1)
+            return m.posterior_samples(self.X, size=3)
+
+        samples = sample(warp_m)
+        np.testing.assert_allclose(samples, np.exp(sample(m)))
         np.testing.assert_allclose(warp_m.predict_quantiles(self.X), np.exp(m.predict_quantiles(self.X)))
 
         warp_m.predict_in_warped_space = False
-        np.testing.assert_allclose(
-            warp_m.posterior_samples(self.X, size=3, rng=1), m.posterior_samples(self.X, size=3, rng=1)
-        )
+        np.testing.assert_allclose(sample(warp_m), sample(m))
 
     def test_warped_gp_normalizer(self):
         """
@@ -758,8 +760,13 @@ class TestMisc:
         mean, std = Y.mean(0), Y.std(0)
 
         def model(Y, normalizer):
+            np.random.seed(0)
             warping = GPy.util.warping_functions.TanhFunction(2)
-            return GPy.models.WarpedGP(self.X, Y, warping_function=warping, normalizer=normalizer, rng=0)
+            return GPy.models.WarpedGP(self.X, Y, warping_function=warping, normalizer=normalizer)
+
+        def sample(m):
+            np.random.seed(1)
+            return m.posterior_samples(self.X, size=3)
 
         m = model(Y, True)
         ref = model((Y - mean) / std, False)
@@ -769,9 +776,7 @@ class TestMisc:
         np.testing.assert_allclose(mu, ref_mu * std + mean)
         np.testing.assert_allclose(var, ref_var * std**2)
         np.testing.assert_allclose(m.predict_quantiles(self.X), [q * std + mean for q in ref.predict_quantiles(self.X)])
-        np.testing.assert_allclose(
-            m.posterior_samples(self.X, size=3, rng=1), ref.posterior_samples(self.X, size=3, rng=1) * std + mean
-        )
+        np.testing.assert_allclose(sample(m), sample(ref) * std + mean)
         np.testing.assert_allclose(
             m.log_predictive_density(self.X, Y), ref.log_predictive_density(self.X, (Y - mean) / std) - np.log(std)
         )

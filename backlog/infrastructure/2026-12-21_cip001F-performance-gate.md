@@ -4,7 +4,7 @@ title: "CIP-001F — pure-Python performance gate on Linux and macOS vs 1.16.1"
 status: "In Progress"
 priority: "High"
 created: "2026-12-21"
-last_updated: "2026-12-23"
+last_updated: "2027-01-01"
 category: "infrastructure"
 related_cips: ["001F", "000E"]
 owner: "Neil Lawrence"
@@ -32,6 +32,7 @@ Phase 1 hotspot and compares against 1.16.1 with Cython.
 
 - [ ] `benchmarks/cip000E/` run on Linux with OpenBLAS and with MKL, multicore, and on macOS: Cholesky backprop, stationary grads, coregionalize reduce, triang maps, `symmetrify`
 - [ ] Each hotspot within the CIP-000E tolerance of 1.16.1, or an exception recorded in CIP-000E
+- [ ] Whole models within the limit of 1.16.1 through gp-scuderia, on Linux and macOS, or an exception recorded in CIP-000E
 - [ ] CIP-0008 / CIP-000A / CIP-000C cross-references updated for the pure-Python build (open CIP-000E item)
 
 ## Related
@@ -76,3 +77,20 @@ counts, with no exception recorded yet:
 The workflow reports ratios but does not fail on them, so a green check does
 not mean the gate passed. Remaining: a fix or an exception for each failure,
 and the macOS run on AC power.
+
+### 2027-01-01
+
+Added the `models` job to `.github/workflows/performance-gate.yml`, which pairs
+1.16.1 from PyPI with the tree through gp-scuderia. Unlike the hotspot job, it
+fails when a case is over its limit. It has not run on GitHub yet.
+
+Its steps were run on macOS (results in CIP-001F, "Performance gate"). Sparse
+models fail at 1.34× to 1.53×. Switching the tree back to
+`sparse_linalg="stable"` gives 1.01× to 1.07×, so the LQ default is the cause
+there. The tree in the 2026-12-23 Linux run also had the LQ default, so this
+probably explains its unidentified 1.4× SparseGP result; a Linux run with
+`stable` would confirm it. GPLVM is 1.07× to 1.10×, not yet explained.
+
+Remaining: the first Linux run; a faster LQ path or an exception for sparse
+models; the cause for GPLVM; the decision on 2027-01-11 whether this gate
+blocks rc1.

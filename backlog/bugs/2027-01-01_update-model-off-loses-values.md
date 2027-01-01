@@ -33,7 +33,7 @@ There is no error or warning. It affects every model and every parameter set by 
 - [x] The value survives `optimize`, `set_XY` and `set_Z`, which switch updates on themselves
 - [x] `m[:] = values` followed by setting part of one parameter keeps both
 - [x] No observer is called while updates are off
-- [ ] Merged to `main`
+- [ ] Merged to `main`, and the 1.16 fix to `release/1.16`
 
 ## Implementation Notes
 
@@ -44,7 +44,8 @@ While updates are off, a `Param` now copies its values into its parents without 
 Not changed:
 
 - With updates *on*, `m[:] = values` does not reach the parameters of a kernel that is completely fixed.
-- `release/1.16` has the same bug. The array handling there is in `paramz` 0.10.0, so the fix belongs in `paramz` or in the classes that GPy derives from it.
+
+`release/1.16` has the same bug, in `paramz` 0.10.0. There the fix is a mixin for the classes that GPy derives from `paramz` (`UpdatesOffMixin` in `GPy/core/parameterization/param.py`), with the same tests, so it does not need a new `paramz` release.
 
 ## Progress Updates
 

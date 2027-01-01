@@ -6,14 +6,14 @@ import importlib.util
 import json
 import sys
 import textwrap
-from pathlib import Path
 
 import pytest
 
-REPO = Path(__file__).resolve().parents[2]
+from GPy.testing._checkout import REPO, needs_checkout
+
 SCRIPT = REPO / "scripts" / "ops_audit.py"
 
-pytestmark = pytest.mark.skipif(not SCRIPT.exists(), reason="scripts/ not present (installed package)")
+pytestmark = needs_checkout
 
 
 @pytest.fixture(scope="module")

@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0018-specialized-gradients"
 title: "Gradients for the specialized kernels (CIP-0018 Phase 4)"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -27,7 +27,7 @@ The `ODE_*`, integral, split and hierarchical kernels had no input gradients, an
 - [x] The index column need not be sorted, and an index can be absent
 - [x] The covariances of the integral kernels are the same as before
 - [x] `LFM1` and `DEtime` have no gradient method that does nothing
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 
@@ -41,4 +41,4 @@ The `ODE_*`, integral, split and hierarchical kernels had no input gradients, an
 
 ### 2027-01-01
 
-Implemented, with tests in `GPy/testing/test_cip0018_phase4_gradients.py`.
+Implemented, with tests in `GPy/testing/test_cip0018_phase4_gradients.py`. Merged to `main` in #1457.

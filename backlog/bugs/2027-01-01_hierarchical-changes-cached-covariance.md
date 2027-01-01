@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_hierarchical-changes-cached-covariance"
 title: "Hierarchical changes the cached covariance of its first kernel"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -32,7 +32,7 @@ Found while checking the kernels of CIP-0018 Phase 4.
 - [x] The gradient of a model agrees with finite differences
 - [x] The likelihood does not depend on the order of the rows
 - [x] `CHANGELOG.md` records the change in behaviour
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 
@@ -42,4 +42,4 @@ Found while checking the kernels of CIP-0018 Phase 4.
 
 ### 2027-01-01
 
-Fixed, with tests in `GPy/testing/test_cip0018_phase4_gradients.py`.
+Fixed, with tests in `GPy/testing/test_cip0018_phase4_gradients.py`. Merged to `main` in #1457. The fix for 1.16 was merged in #1458 and released in GPy 1.16.2.

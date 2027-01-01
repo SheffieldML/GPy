@@ -35,7 +35,20 @@ class Brownian(Kern):
 
         input_dict = super(Brownian, self)._save_to_input_dict()
         input_dict["class"] = "GPy.kern.Brownian"
+        input_dict["variance"] = self.variance.values.tolist()
         return input_dict
+
+    @staticmethod
+    def _build_from_input_dict(kernel_class, input_dict):
+        input_dict.pop("useGPU", None)
+        if "variance" not in input_dict:
+            # to_dict() did not record the variance up to GPy 1.16. Using the default would change the predictions.
+            raise ValueError(
+                "This Brownian kernel was saved by a version of GPy that did not record its variance, "
+                'so it cannot be restored. If you know the value, add "variance": [value] to the kernel\'s '
+                "entry in the saved file; otherwise refit the model."
+            )
+        return Brownian(**input_dict)
 
     def K(self, X, X2=None):
         if X2 is None:

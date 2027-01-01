@@ -295,9 +295,7 @@ class Stationary(Kern):
 
         if X2 is None:
             X2 = X
-            tmp1 -= np.eye(X.shape[0]) * self.variance
-        else:
-            tmp1[invdist2 == 0.0] -= self.variance
+        tmp1[invdist2 == 0.0] -= self.variance
 
         # grad = np.empty((X.shape[0], X2.shape[0], X2.shape[1], X.shape[1]), dtype=np.float64)
         dist = X[:, None, :] - X2[None, :, :]

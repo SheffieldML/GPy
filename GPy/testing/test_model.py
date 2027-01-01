@@ -634,6 +634,35 @@ class TestMisc:
 
         np.testing.assert_almost_equal(preds, warp_preds, decimal=4)
 
+    def test_input_warped_gp_predictions(self):
+        """
+        All predictions of an InputWarpedGP should be those of a standard GP
+        on the warped inputs.
+        """
+        np.random.seed(0)
+        X = np.random.uniform(0, 10, (25, 1))
+        Y = np.log(X + 0.1)
+        X_new = np.array([[0.5], [3.3], [9.0]])
+        Y_new = np.log(X_new + 0.1)
+
+        warp_m = GPy.models.InputWarpedGP(X, Y, kernel=GPy.kern.RBF(1), normalizer=True)
+        warp_m.warping_function[:] = [0.5, 1.8]
+        X_warped = warp_m.transform_data(X_new, test_data=True)
+        m = GPy.models.GPRegression(warp_m.X, Y, kernel=GPy.kern.RBF(1), normalizer=True)
+
+        for warped, expected in [
+            (warp_m.predict(X_new), m.predict(X_warped)),
+            (warp_m.predict_noiseless(X_new), m.predict_noiseless(X_warped)),
+            (warp_m.predict_quantiles(X_new), m.predict_quantiles(X_warped)),
+            (warp_m.log_predictive_density(X_new, Y_new), m.log_predictive_density(X_warped, Y_new)),
+            (warp_m.posterior_samples_f(X_new, rng=1), m.posterior_samples_f(X_warped, rng=1)),
+            (
+                warp_m.posterior_covariance_between_points(X_new, X[:2], include_likelihood=False),
+                m.posterior_covariance_between_points(X_warped, warp_m.X[:2], include_likelihood=False),
+            ),
+        ]:
+            np.testing.assert_allclose(warped, expected)
+
     def test_kumar_warping_gradient(self):
         self.setup_method()
 

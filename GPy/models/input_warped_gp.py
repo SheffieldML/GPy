@@ -1,8 +1,6 @@
 # Copyright (c) 2012, GPy authors (see AUTHORS.txt).
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 
-import numpy as np
-
 from ..core import GP
 from .. import likelihoods
 from ..util.input_warping_functions import KumarWarping
@@ -137,28 +135,15 @@ class InputWarpedGP(GP):
         """
         return GP.log_likelihood(self)
 
-    def predict(self, Xnew):
-        """Prediction on the new data
+    def _raw_predict(self, Xnew, full_cov=False, kern=None):
+        """Predict the latent function at the untransformed inputs Xnew
 
-        Parameters
-        ----------
-        Xnew : array_like, shape = (n_samples, n_features)
-            The test data.
-
-        Returns
-        -------
-        mean : array_like, shape = (n_samples, output.dim)
-            Posterior mean at the location of Xnew
-
-        var : array_like, shape = (n_samples, 1)
-            Posterior variance at the location of Xnew
+        All the predictions of GP go through this method, so the test inputs are warped here
         """
-        Xnew_warped = self.transform_data(Xnew, test_data=True)
-        mean, var = super(InputWarpedGP, self).predict(Xnew_warped, kern=self.kernel, full_cov=False)
-        return mean, var
+        return super(InputWarpedGP, self)._raw_predict(self.transform_data(Xnew, test_data=True), full_cov, kern)
 
-
-if __name__ == "__main__":
-    X = np.random.randn(100, 1)
-    Y = np.sin(X) + np.random.randn(100, 1) * 0.05
-    m = InputWarpedGP(X, Y)
+    def _raw_posterior_covariance_between_points(self, X1, X2):
+        """Posterior covariance of the latent function between the untransformed inputs X1 and X2"""
+        return super(InputWarpedGP, self)._raw_posterior_covariance_between_points(
+            self.transform_data(X1, test_data=True), self.transform_data(X2, test_data=True)
+        )

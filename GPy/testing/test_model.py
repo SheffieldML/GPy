@@ -729,6 +729,56 @@ class TestMisc:
         np.testing.assert_almost_equal(np.exp(preds), warp_preds, decimal=4)
         np.testing.assert_almost_equal(np.exp(preds), warp_preds_exact, decimal=4)
 
+    def test_warped_gp_log_outputs_are_on_the_scale_of_y(self):
+        """
+        With a log warping, a WarpedGP is a GP on log(Y): its samples and
+        quantiles are the exponentials of those of that GP.
+        """
+        self.setup_method()
+        Y = np.exp(self.Y)
+        warp_m = GPy.models.WarpedGP(self.X, Y, warping_function=GPy.util.warping_functions.LogFunction())
+        m = GPy.models.GPRegression(self.X, np.log(Y))
+
+        samples = warp_m.posterior_samples(self.X, size=3, rng=1)
+        np.testing.assert_allclose(samples, np.exp(m.posterior_samples(self.X, size=3, rng=1)))
+        np.testing.assert_allclose(warp_m.predict_quantiles(self.X), np.exp(m.predict_quantiles(self.X)))
+
+        warp_m.predict_in_warped_space = False
+        np.testing.assert_allclose(
+            warp_m.posterior_samples(self.X, size=3, rng=1), m.posterior_samples(self.X, size=3, rng=1)
+        )
+
+    def test_warped_gp_normalizer(self):
+        """
+        A WarpedGP with normalizer=True is the model of the standardized Y,
+        with its outputs mapped back to the scale of Y.
+        """
+        self.setup_method()
+        Y = 100 * self.Y + 500
+        mean, std = Y.mean(0), Y.std(0)
+
+        def model(Y, normalizer):
+            warping = GPy.util.warping_functions.TanhFunction(2)
+            return GPy.models.WarpedGP(self.X, Y, warping_function=warping, normalizer=normalizer, rng=0)
+
+        m = model(Y, True)
+        ref = model((Y - mean) / std, False)
+        mu, var = m.predict(self.X)
+        ref_mu, ref_var = ref.predict(self.X)
+
+        np.testing.assert_allclose(mu, ref_mu * std + mean)
+        np.testing.assert_allclose(var, ref_var * std**2)
+        np.testing.assert_allclose(m.predict_quantiles(self.X), [q * std + mean for q in ref.predict_quantiles(self.X)])
+        np.testing.assert_allclose(
+            m.posterior_samples(self.X, size=3, rng=1), ref.posterior_samples(self.X, size=3, rng=1) * std + mean
+        )
+        np.testing.assert_allclose(
+            m.log_predictive_density(self.X, Y), ref.log_predictive_density(self.X, (Y - mean) / std) - np.log(std)
+        )
+
+        m.predict_in_warped_space = ref.predict_in_warped_space = False
+        np.testing.assert_allclose(m.predict(self.X), ref.predict(self.X))
+
     def test_warped_gp_cubic_sine(self):
         """
         A test replicating the cubic sine regression problem from

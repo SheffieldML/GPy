@@ -89,14 +89,25 @@ def lq_adjoint(L, Q, Lbar, Qbar, backend: Backend = NUMPY):
     return backend.solve_triangular(L, S, trans=True)
 
 
-def factor_I_plus_AA(features, mode: str, backend: Backend = NUMPY):
+def lq_identity_factor(F, A, backend: Backend = NUMPY):
+    """Lower ``L`` of ``[I, F] = L @ Q``, with a positive diagonal, given the Gram ``A = F @ F.T``.
+
+    For callers that do not need ``Q``, which is most of the cost of ``lq_factor``.
+    """
+    if backend.lq_identity is not None:
+        return backend.lq_identity(F, A)
+    W = backend.xp.concatenate([backend.xp.eye(F.shape[0], dtype=F.dtype), F], axis=1)
+    return lq_factor(W, backend=backend)[0]
+
+
+def factor_I_plus_AA(features, mode: str, backend: Backend = NUMPY, return_Q: bool = True):
     """Factor ``I + F F.T`` for ``F`` shape (m, n).
 
     Returns
     -------
     L : (m, m) lower factor (Cholesky or LQ ``L``)
     A : (m, m) Gram ``F @ F.T`` (kept for callers that need ``trace(A)``)
-    Q : (m, m+n) or None — LQ orthogonal factor when ``mode=='lq'``
+    Q : (m, m+n) or None — LQ orthogonal factor when ``mode=='lq'`` and ``return_Q``
     """
     xp = backend.xp
     mode = parse_sparse_linalg(mode)
@@ -106,6 +117,8 @@ def factor_I_plus_AA(features, mode: str, backend: Backend = NUMPY):
     if mode == "stable":
         L = backend.cholesky(xp.eye(m) + A)
         return L, A, None
+    if mode == "lq" and not return_Q:
+        return lq_identity_factor(F, A, backend), A, None
     if mode == "lq":
         W = xp.concatenate([xp.eye(m), F], axis=1)
         L, Q = lq_factor(W, backend=backend)

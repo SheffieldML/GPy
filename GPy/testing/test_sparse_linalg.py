@@ -11,6 +11,7 @@ from GPy.util.sparse_linalg import (
     lq_factor,
     lq_adjoint,
     factor_I_plus_AA,
+    lq_identity_factor,
 )
 
 
@@ -68,6 +69,57 @@ def test_lq_adjoint_finite_difference():
                 2 * eps
             )
     assert np.allclose(Wbar, num, rtol=1e-4, atol=1e-5)
+
+
+def _whitened_features(m, n, beta):
+    """sqrt(beta) Lm^{-1} Kmn for a smooth kernel: the matrix the sparse models factorise."""
+    X = np.linspace(-3, 3, n)[:, None]
+    Z = np.linspace(-3, 3, m)[:, None]
+    Lm = np.linalg.cholesky(np.exp(-0.5 * (Z - Z.T) ** 2) + 1e-8 * np.eye(m))
+    return np.sqrt(beta) * np.linalg.solve(Lm, np.exp(-0.5 * (Z - X.T) ** 2))
+
+
+@pytest.mark.parametrize("m,n", [(1, 30), (8, 60), (40, 300), (40, 10), (33, 33)])
+@pytest.mark.parametrize("beta", [1e-4, 1.0, 1e4, 1e8, 1e12, 1e16])
+def test_lq_identity_factor_matches_householder(m, n, beta):
+    # The range of beta covers CholeskyQR2 (small) and the Householder fallback (large).
+    F = _whitened_features(m, n, beta)
+    F0 = F.copy()
+    A = F @ F.T
+    A0 = A.copy()
+    L = lq_identity_factor(F, A)
+    Lh, _ = lq_factor(np.hstack([np.eye(m), F]))
+    assert np.array_equal(F, F0) and np.array_equal(A, A0)
+    assert np.array_equal(L, np.tril(L))
+    assert np.all(np.diag(L) > 0)
+    # Each row of L has the norm of that row of [I, F]: compare relative to it.
+    scale = np.sqrt(1.0 + np.sum(F**2, axis=1))[:, None]
+    assert np.max(np.abs(L @ L.T - np.eye(m) - A) / (scale * scale.T)) < 1e-14 * (m + n)
+    logdet, logdet_h = (2 * np.sum(np.log(np.diag(x))) for x in (L, Lh))
+    # Both factors carry rounding error proportional to cond([I, F]), here below sqrt(trace(I + A)).
+    cond = np.sqrt(m + np.trace(A))
+    assert abs(logdet - logdet_h) < 1e-15 * (m + n) * cond
+
+
+def test_lq_identity_factor_against_high_precision():
+    mp = pytest.importorskip("mpmath")
+    m = 8
+    with mp.workdps(60):
+        for beta in (1e1, 1e6, 1e10, 1e16):
+            F = _whitened_features(m, 60, beta)
+            Fm = mp.matrix(F.tolist())
+            exact = np.array(mp.cholesky(mp.eye(m) + Fm * Fm.T).tolist(), dtype=float)
+            L = lq_identity_factor(F, F @ F.T)
+            assert np.max(np.abs(L - exact) / np.diag(exact)) < 1e-14
+
+
+def test_factor_I_plus_AA_without_Q():
+    F = np.random.default_rng(3).normal(size=(5, 40))
+    L, A, Q = factor_I_plus_AA(F, "lq")
+    L2, A2, Q2 = factor_I_plus_AA(F, "lq", return_Q=False)
+    assert Q.shape == (5, 45) and Q2 is None
+    assert np.array_equal(A, A2)
+    assert np.allclose(L, L2, rtol=0, atol=1e-13)
 
 
 def test_factor_I_plus_AA_legacy_raises():

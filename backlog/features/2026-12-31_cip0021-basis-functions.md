@@ -1,10 +1,10 @@
 ---
 id: "2026-12-31_cip0021-basis-functions"
 title: "Basis function kernels on the inner-product base class (CIP-0021 Phase 5)"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-31"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 category: "features"
 related_cips: ["0021"]
 owner: "Neil Lawrence"
@@ -28,7 +28,7 @@ Move `BasisFuncKernel` and its subclasses onto the internal `InnerProduct` class
 - [x] `gradients_X` and `gradients_X_diag` match finite differences, and the kernels work in sparse models
 - [x] `Kdiag` does not build the full covariance
 - [x] A custom subclass that defines only `_phi` still works for full regression
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Progress Updates
 

@@ -18,6 +18,7 @@ These can change numbers or messages in existing code.
 * **`WarpedGP` outputs are on the scale of `Y`.** `predict`, `predict_quantiles` and `log_predictive_density` were wrong with `normalizer=True`, and change. `posterior_samples` returned latent values, and now applies the inverse warping like `predict` does. With `predict_in_warped_space = False` the outputs are the latent values, no longer rescaled with the normalizer (#1452)
 * **`WarpedGP.posterior_samples_f` is on the scale of `Y` too.** It returned latent values; for those, set `predict_in_warped_space = False`. `log_predictive_density_sampling` now includes the warping, and `predict_noiseless` works.
 * **`WarpedGP` takes new data correctly.** `set_XY`, `set_X` and `set_Y` no longer warp the data twice, overwrite the array given, or fail for a different number of points.
+* **`Hierarchical` models change.** The kernel added its blocks to the cached covariance of its first kernel, so the parameter gradients were wrong and a second call to `K` gave different values. Fitted parameters can differ. It also left out covariances if the rows of a group were not next to each other; the order of the data no longer matters.
 * **Python 3.11.5 or later is required.**
 * **Loading a saved model no longer evaluates the class name.** `Model.load_model` and `from_dict` accept only `GPy.*` classes (security fix, already released as 1.16.1).
 * **`import GPy` no longer silences `DeprecationWarning`.** `python -W default` and `PYTHONWARNINGS` now take effect for the whole process.
@@ -59,6 +60,12 @@ Features that GPy 2 will not carry, or will rename, now emit a visible `FutureWa
 * CIP-0018 Phase 1: `Brownian`, `WienerVelocity`, `Spline`, `Periodic*` and `AperiodicMatern*` have input and diagonal gradients. `Kdiag` of the periodic kernels no longer builds the full covariance
 * fix: the gradient for the period was wrong for `PeriodicMatern52` and `AperiodicMatern52` if `lower` was not 0. If `lower` was negative it was `nan`, also for `PeriodicMatern32` and `AperiodicMatern32`
 * fix: `AperiodicMatern32` and `AperiodicMatern52` raised `IndexError` if `active_dims` was not the first dimension
+* CIP-0018 Phase 4: `ODE_UY`, `ODE_UYC`, `ODE_st`, `ODE_t`, `SplitKern`, `DEtime`, `Hierarchical` and the three integral kernels have `gradients_X`, `gradients_X_diag` and `update_gradients_diag`. `Hierarchical` and the integral kernels also have parameter gradients for cross-covariances (`X2` given). The integral kernels no longer loop over the data in Python
+* fix: `IndependentOutputs.gradients_X` used the wrong kernels of a list if an index was not in the data
+* fix: `ODE_UYC`, `ODE_st` and `ODE_t` raised `ValueError` for the parameter gradients if `X` and `X2` had different sizes
+* fix: `DEtime.update_gradients_diag` did nothing, and `SplitKern.update_gradients_diag` raised an error
+* `LFM1` raises `NotImplementedError` for its parameter gradients, which were zero. It is deprecated; use `EQ_ODE1`
+* docs: the inputs of `Integral_Limits` and `Multidimensional_Integral_Limits` are the end and then the start of each bin. The documentation had them the other way round
 * CIP-0021 Phase 4: new kernel `GPy.kern.ReLU`, the covariance of an infinitely wide layer of rectified linear units. It has the parameters of `MLP` and matches `gpc.kern.ReLU`
 * CIP-0018 Phase 2: `EQ_ODE1`, `EQ_ODE2`, `MultioutputKern`, `MultioutputDerivativeKern` and `DiffKern` have `gradients_X_diag`, and `gradients_X` of the two ODE kernels accepts any mix of outputs and latent forces. They work in sparse models, also with `FITC`
 * fix: `MultioutputDerivativeKern.gradients_X` was wrong for an `RBF` base kernel, and raised an error for other base kernels or for more than one derivative. `DiffKern.gradients_X` now gives the gradient of its own covariance, not that of its covariance with the base kernel

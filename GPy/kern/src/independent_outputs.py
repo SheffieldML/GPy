@@ -5,7 +5,7 @@
 from .kern import CombinationKernel
 import numpy as np
 import itertools
-from ...util.multioutput import index_to_slices
+from ...util.multioutput import index_to_groups, index_to_slices
 
 
 class IndependentOutputs(CombinationKernel):
@@ -111,28 +111,11 @@ class IndependentOutputs(CombinationKernel):
     def gradients_X(self, dL_dK, X, X2=None):
         target = np.zeros(X.shape)
         kerns = itertools.repeat(self.kern) if self.single_kern else self.kern
-        if X2 is None:
-            values = np.unique(X[:, self.index_dim])
-            slices = [X[:, self.index_dim] == i for i in values]
-            for kern, s in zip(kerns, slices, strict=False):
-                target[s] += kern.gradients_X(dL_dK[s, :][:, s], X[s], None)
-            # slices = index_to_slices(X[:,self.index_dim])
-            # [[np.add(target[s], kern.gradients_X(dL_dK[s,s], X[s]), out=target[s])
-            #  for s in slices_i] for kern, slices_i in zip(kerns, slices)]
-            # import ipdb;ipdb.set_trace()
-            # [[(np.add(target[s ], kern.gradients_X(dL_dK[s ,ss],X[s ], X[ss]), out=target[s ]),
-            #   np.add(target[ss], kern.gradients_X(dL_dK[ss,s ],X[ss], X[s ]), out=target[ss]))
-            #  for s, ss in itertools.combinations(slices_i, 2)] for kern, slices_i in zip(kerns, slices)]
-        else:
-            values = np.unique(X[:, self.index_dim])
-            slices = [X[:, self.index_dim] == i for i in values]
-            slices2 = [X2[:, self.index_dim] == i for i in values]
-            for kern, s, s2 in zip(kerns, slices, slices2, strict=False):
-                target[s] += kern.gradients_X(dL_dK[s, :][:, s2], X[s], X2[s2])
-            # TODO: make work with index_to_slices
-            # slices = index_to_slices(X[:,self.index_dim])
-            # slices2 = index_to_slices(X2[:,self.index_dim])
-            # [[target.__setitem__(s, target[s] + kern.gradients_X(dL_dK[s,s2], X[s], X2[s2])) for s, s2 in itertools.product(slices_i, slices_j)] for kern, slices_i,slices_j in zip(kerns, slices,slices2)]
+        groups = index_to_groups(X[:, self.index_dim])
+        groups2 = groups if X2 is None else index_to_groups(X2[:, self.index_dim])
+        for kern, i, j in zip(kerns, groups, groups2, strict=False):
+            if i.size and j.size:
+                target[i] = kern.gradients_X(dL_dK[np.ix_(i, j)], X[i], None if X2 is None else X2[j])
         return target
 
     def gradients_X_diag(self, dL_dKdiag, X):
@@ -199,43 +182,42 @@ class Hierarchical(CombinationKernel):
             kernels=kernels, extra_dims=range(input_max, input_max + len(kernels) - 1), name=name
         )
 
+    def _levels(self, X, X2=None):
+        """Each kernel after the first, with the rows and the columns of each of its blocks."""
+        for k, i in zip(self.parts[1:], self.extra_dims, strict=True):
+            groups = index_to_groups(X[:, i])
+            groups2 = groups if X2 is None else index_to_groups(X2[:, i])
+            yield k, [(s, s2) for s, s2 in zip(groups, groups2, strict=False) if s.size and s2.size]
+
     def K(self, X, X2=None):
-        K = self.parts[0].K(X, X2)  # compute 'base' kern everywhere
-        slices = [index_to_slices(X[:, i]) for i in self.extra_dims]
-        if X2 is None:
-            [
-                [[np.add(K[s, s], k.K(X[s], None), K[s, s]) for s in slices_i] for slices_i in slices_k]
-                for k, slices_k in zip(self.parts[1:], slices, strict=False)
-            ]
-        else:
-            slices2 = [index_to_slices(X2[:, i]) for i in self.extra_dims]
-            [
-                [
-                    [np.add(K[s, ss], k.K(X[s], X2[ss]), K[s, ss]) for s, ss in zip(slices_i, slices_j, strict=False)]
-                    for slices_i, slices_j in zip(slices_k1, slices_k2, strict=False)
-                ]
-                for k, slices_k1, slices_k2 in zip(self.parts[1:], slices, slices2, strict=False)
-            ]
+        K = np.array(self.parts[0].K(X, X2))  # compute 'base' kern everywhere. A copy, because the kernel caches it
+        for k, blocks in self._levels(X, X2):
+            for s, s2 in blocks:
+                K[np.ix_(s, s2)] += k.K(X[s], None if X2 is None else X2[s2])
         return K
 
     def Kdiag(self, X):
-        return np.diag(self.K(X))
+        return np.sum([k.Kdiag(X) for k in self.parts], axis=0)
 
     def gradients_X(self, dL_dK, X, X2=None):
-        raise NotImplementedError
+        target = np.array(self.parts[0].gradients_X(dL_dK, X, X2))
+        for k, blocks in self._levels(X, X2):
+            for s, s2 in blocks:
+                target[s] += k.gradients_X(dL_dK[np.ix_(s, s2)], X[s], None if X2 is None else X2[s2])
+        return target
+
+    def gradients_X_diag(self, dL_dKdiag, X):
+        return np.sum([k.gradients_X_diag(dL_dKdiag, X) for k in self.parts], axis=0)
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        slices = [index_to_slices(X[:, i]) for i in self.extra_dims]
-        if X2 is None:
-            self.parts[0].update_gradients_full(dL_dK, X, None)
-            for k, slices_k in zip(self.parts[1:], slices, strict=False):
-                target = np.zeros(k.size)
+        self.parts[0].update_gradients_full(dL_dK, X, X2)
+        for k, blocks in self._levels(X, X2):
+            target = np.zeros(k.size)
+            for s, s2 in blocks:
+                k.update_gradients_full(dL_dK[np.ix_(s, s2)], X[s], None if X2 is None else X2[s2])
+                target += k.gradient
+            k.gradient = target
 
-                def collate_grads(dL, X, X2, target, k=k):
-                    k.update_gradients_full(dL, X, X2)
-                    target += k.gradient
-
-                [[collate_grads(dL_dK[s, s], X[s], None, target) for s in slices_i] for slices_i in slices_k]
-                k.gradient[:] = target
-        else:
-            raise NotImplementedError
+    def update_gradients_diag(self, dL_dKdiag, X):
+        for k in self.parts:
+            k.update_gradients_diag(dL_dKdiag, X)

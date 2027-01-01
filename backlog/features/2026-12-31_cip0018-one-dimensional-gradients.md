@@ -1,10 +1,10 @@
 ---
 id: "2026-12-31_cip0018-one-dimensional-gradients"
 title: "Input and diagonal gradients for the one-dimensional kernels (CIP-0018 Phase 1)"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-31"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 category: "features"
 related_cips: ["0018"]
 owner: "Neil Lawrence"
@@ -27,7 +27,7 @@ tags:
 - [x] The functions for `Brownian`, `WienerVelocity` and `Spline` agree with JAX autodiff
 - [x] `checkgrad` passes for `SparseGPRegression` and `GPLVM`
 - [x] Existing values agree with those from before the change, apart from the fixes below
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 

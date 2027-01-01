@@ -1,11 +1,11 @@
-from .kern import Kern
+from .ode_gradients import ODEGradients, gaussian_derivatives
 from ...core.parameterization import Param
 from GPy.core.parameterization.transformations import Logexp
 import numpy as np
 from ...util.multioutput import index_to_slices
 
 
-class ODE_t(Kern):
+class ODE_t(ODEGradients):
     def __init__(
         self, input_dim, a=1.0, c=1.0, variance_Yt=3.0, lengthscale_Yt=1.5, ubias=1.0, active_dims=None, name="ode_st"
     ):
@@ -87,7 +87,6 @@ class ODE_t(Kern):
         X, slices = X[:, :-1], index_to_slices(X[:, -1])
         if X2 is None:
             X2, slices2 = X, slices
-            np.zeros((X.shape[0], X.shape[0]))
         else:
             X2, slices2 = X2[:, :-1], index_to_slices(X2[:, -1])
 
@@ -99,14 +98,12 @@ class ODE_t(Kern):
         ttdist = X[:, 0][:, None] - X2[:, 0][None, :]
         # rdist = [tdist,xdist]
 
-        rd = tdist.shape[0]
+        rd = tdist.shape
 
-        np.zeros([rd, rd])
-        np.zeros([rd, rd])
-        dkYdvart = np.zeros([rd, rd])
-        dkYdlent = np.zeros([rd, rd])
+        dkYdvart = np.zeros(rd)
+        dkYdlent = np.zeros(rd)
 
-        dkdubias = np.zeros([rd, rd])
+        dkdubias = np.zeros(rd)
 
         kyy = lambda tdist: np.exp(-lyt * (tdist))
         dkyydlyt = lambda tdist: kyy(tdist) * (-tdist)
@@ -157,3 +154,18 @@ class ODE_t(Kern):
         self.lengthscale_Yt.gradient = np.sum(dkYdlent * (-0.5 * self.lengthscale_Yt ** (-2)) * dL_dK)
 
         self.ubias.gradient = np.sum(dkdubias * dL_dK)
+
+    def _dK_dX(self, X, X2):
+        index, index2 = X[:, -1:].astype(int), X2[:, -1].astype(int)
+        # The second output is y + dy/dt. A derivative for the time of X2 has the opposite sign.
+        _, g1, g2, g3 = gaussian_derivatives(X[:, :1] - X2[:, :1].T, 0.5 / self.lengthscale_Yt.values, 3)
+        dK = np.where(index == 0, np.where(index2 == 0, g1, g1 - g2), np.where(index2 == 0, g1 + g2, g1 - g3))
+        return (self.variance_Yt.values * dK)[:, :, None]
+
+    def _variance_gradients(self):
+        variance, lengthscale = self.variance_Yt.values, self.lengthscale_Yt.values
+        return [
+            (self.variance_Yt, (1.0, 1.0 + 1.0 / lengthscale)),
+            (self.lengthscale_Yt, (0.0, -variance / lengthscale**2)),
+            (self.ubias, (0.0, 1.0)),
+        ]

@@ -198,57 +198,10 @@ class LFM1(Kern):
         return diag
 
     def update_gradients_full(self, dL_dK, X, X2=None):
-        """
-        Update gradients with respect to parameters.
-
-        :param dL_dK: Gradient of objective with respect to kernel matrix
-        :param X: Input array
-        :param X2: Second input array (optional)
-        """
-        if X2 is None:
-            X2 = X
-
-        # Extract time and output indices
-        t1 = X[:, 0:1]
-        t2 = X2[:, 0:1]
-        idx1 = X[:, 1:2].astype(int)
-        idx2 = X2[:, 1:2].astype(int)
-
-        # Apply time delay
-        t1 - self.delay
-        t2 - self.delay
-
-        # Initialize gradients
-        self.mass.gradient = 0.0
-        self.damper.gradient = 0.0
-        self.sensitivity.gradient = 0.0
-        self.delay.gradient = 0.0
-        self.variance.gradient = 0.0
-        self.lengthscale.gradient = 0.0
-
-        # Compute gradients
-        # TODO: Implement gradient computation
-        # For now, use finite differences or analytical gradients
-
-        # Simplified gradient computation
-        n1, n2 = t1.shape[0], t2.shape[0]
-
-        for i in range(n1):
-            for j in range(n2):
-                if idx1[i] == idx2[j]:
-                    # Compute gradients for each parameter
-                    # This is a placeholder - need to implement proper gradients
-                    pass
+        raise NotImplementedError("LFM1 has no gradients for its parameters, use GPy.kern.EQ_ODE1")
 
     def update_gradients_diag(self, dL_dKdiag, X):
-        """
-        Update gradients with respect to parameters for diagonal computation.
-
-        :param dL_dKdiag: Gradient of objective with respect to diagonal
-        :param X: Input array
-        """
-        # TODO: Implement diagonal gradient computation
-        pass
+        raise NotImplementedError("LFM1 has no gradients for its parameters, use GPy.kern.EQ_ODE1")
 
     def parameters_changed(self):
         """

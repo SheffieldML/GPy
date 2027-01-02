@@ -264,7 +264,7 @@ class VarDTC(LatentFunctionInference):
             tmp = psi1 * np.sqrt(precision) if het_noise else psi1 * np.sqrt(precision)
             tmp, _ = dtrtrs(Lm, tmp.T, lower=1)
             # tmp is M×N whitened features F; A = F F.T; factor I+A via mode.
-            LB, A, _Q = factor_I_plus_AA(tmp, self._sparse_linalg)
+            LB, A, _ = factor_I_plus_AA(tmp, self._sparse_linalg, return_Q=False)
             B = np.eye(num_inducing) + A
 
         # back substutue C into psi1Vf

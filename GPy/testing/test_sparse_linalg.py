@@ -2,15 +2,20 @@
 # Licensed under the BSD 3-clause license (see LICENSE.txt)
 """CIP-0013: sparse_linalg tokens, LQ factor, VarDTC/FITC mode parity."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
+from scipy.linalg import lapack
 
 import GPy
+from GPy.util.backend import NUMPY
 from GPy.util.sparse_linalg import (
     parse_sparse_linalg,
     lq_factor,
     lq_adjoint,
     factor_I_plus_AA,
+    lq_identity_factor,
 )
 
 
@@ -70,6 +75,95 @@ def test_lq_adjoint_finite_difference():
     assert np.allclose(Wbar, num, rtol=1e-4, atol=1e-5)
 
 
+def _whitened_features(m, n, beta):
+    """sqrt(beta) Lm^{-1} Kmn for a smooth kernel: the matrix the sparse models factorise."""
+    X = np.linspace(-3, 3, n)[:, None]
+    Z = np.linspace(-3, 3, m)[:, None]
+    Lm = np.linalg.cholesky(np.exp(-0.5 * (Z - Z.T) ** 2) + 1e-8 * np.eye(m))
+    return np.sqrt(beta) * np.linalg.solve(Lm, np.exp(-0.5 * (Z - X.T) ** 2))
+
+
+@pytest.mark.parametrize("m,n", [(1, 30), (8, 60), (40, 300), (40, 10), (33, 33)])
+@pytest.mark.parametrize("beta", [1e-4, 1.0, 1e4, 1e8, 1e12, 1e16])
+def test_lq_identity_factor_matches_householder(m, n, beta):
+    # The range of beta covers CholeskyQR2 (small) and the Householder fallback (large).
+    F = _whitened_features(m, n, beta)
+    F0 = F.copy()
+    A = F @ F.T
+    A0 = A.copy()
+    L = lq_identity_factor(F, A)
+    Lh, _ = lq_factor(np.hstack([np.eye(m), F]))
+    assert np.array_equal(F, F0) and np.array_equal(A, A0)
+    assert np.array_equal(L, np.tril(L))
+    assert np.all(np.diag(L) > 0)
+    # Each row of L has the norm of that row of [I, F]: compare relative to it.
+    scale = np.sqrt(1.0 + np.sum(F**2, axis=1))[:, None]
+    assert np.max(np.abs(L @ L.T - np.eye(m) - A) / (scale * scale.T)) < 1e-14 * (m + n)
+    logdet, logdet_h = (2 * np.sum(np.log(np.diag(x))) for x in (L, Lh))
+    # Both factors carry rounding error proportional to cond([I, F]), here below sqrt(trace(I + A)).
+    cond = np.sqrt(m + np.trace(A))
+    assert abs(logdet - logdet_h) < 1e-15 * (m + n) * cond
+
+
+def test_lq_identity_factor_against_high_precision():
+    mp = pytest.importorskip("mpmath")
+    m = 8
+    with mp.workdps(60):
+        for beta in (1e1, 1e6, 1e10, 1e16):
+            F = _whitened_features(m, 60, beta)
+            Fm = mp.matrix(F.tolist())
+            exact = np.array(mp.cholesky(mp.eye(m) + Fm * Fm.T).tolist(), dtype=float)
+            L = lq_identity_factor(F, F @ F.T)
+            assert np.max(np.abs(L - exact) / np.diag(exact)) < 1e-14
+
+
+def test_factor_I_plus_AA_without_Q():
+    F = np.random.default_rng(3).normal(size=(5, 40))
+    L, A, Q = factor_I_plus_AA(F, "lq")
+    L2, A2, Q2 = factor_I_plus_AA(F, "lq", return_Q=False)
+    assert Q.shape == (5, 45) and Q2 is None
+    assert np.array_equal(A, A2)
+    assert np.allclose(L, L2, rtol=0, atol=1e-13)
+
+
+def _numpy_without_lq_identity():
+    """A backend that, like JAX, is not the numpy module and has no ``lq_identity``."""
+    return NUMPY._replace(xp=SimpleNamespace(**vars(np)), lq_identity=None)
+
+
+def test_lq_identity_factor_generic_backend():
+    F = np.random.default_rng(5).normal(size=(6, 50))
+    L = lq_identity_factor(F, F @ F.T, backend=_numpy_without_lq_identity())
+    np.testing.assert_allclose(L, lq_identity_factor(F, F @ F.T), rtol=0, atol=1e-13)
+
+
+@pytest.mark.parametrize("failing_call", [1, 2])
+def test_lq_identity_factor_survives_a_failed_cholesky(monkeypatch, failing_call):
+    """If either Cholesky factorisation reports failure, Householder QR gives the answer."""
+    from GPy.util import backend
+
+    calls = []
+
+    def dpotrf(*args, **kwargs):
+        calls.append(1)
+        L, info = lapack.dpotrf(*args, **kwargs)
+        return (np.full_like(L, np.nan), 1) if len(calls) == failing_call else (L, info)
+
+    F = np.random.default_rng(6).normal(size=(6, 50))
+    expected = lq_factor(np.hstack([np.eye(6), F]))[0]
+    monkeypatch.setattr(backend, "lapack", SimpleNamespace(dpotrf=dpotrf, dtrtri=lapack.dtrtri, dtpqrt=lapack.dtpqrt))
+    L = lq_identity_factor(F, F @ F.T)
+    assert len(calls) == failing_call
+    np.testing.assert_allclose(L, expected, rtol=0, atol=1e-13)
+
+
+def test_safe_sqrt_is_the_same_for_numpy_and_other_backends():
+    from GPy.kern.src.stationary_ops import _safe_sqrt
+
+    r2 = np.concatenate([[0.0, -1e-3, np.nan, np.inf, 5e-324], np.random.default_rng(8).exponential(size=1000)])
+    np.testing.assert_array_equal(_safe_sqrt(r2, np), _safe_sqrt(r2, _numpy_without_lq_identity().xp))
+
+
 def test_factor_I_plus_AA_legacy_raises():
     F = np.eye(3, 5)
     with pytest.raises(NotImplementedError, match="legacy"):
@@ -89,6 +183,8 @@ def test_vardtc_lq_matches_stable_ll():
     m_l.inference_method = GPy.inference.latent_function_inference.VarDTC(sparse_linalg="lq")
     assert m_s.inference_method.sparse_linalg == "stable"
     assert m_l.inference_method.sparse_linalg == "lq"
+    for m in (m_s, m_l):
+        m.parameters_changed()  # assigning inference_method does not recompute the model
     assert m_l.log_likelihood() == pytest.approx(m_s.log_likelihood(), rel=1e-10, abs=1e-8)
 
 
@@ -103,7 +199,13 @@ def test_fitc_lq_matches_stable_ll():
     m_l = GPy.models.SparseGPRegression(X, Y, kernel=k.copy(), Z=Z.copy())
     m_s.inference_method = GPy.inference.latent_function_inference.FITC(sparse_linalg="stable")
     m_l.inference_method = GPy.inference.latent_function_inference.FITC(sparse_linalg="lq")
+    vardtc_ll = m_s.log_likelihood()
+    for m in (m_s, m_l):
+        m.parameters_changed()  # assigning inference_method does not recompute the model
+    assert m_s.log_likelihood() != vardtc_ll
     assert m_l.log_likelihood() == pytest.approx(m_s.log_likelihood(), rel=1e-10, abs=1e-8)
+    np.testing.assert_allclose(m_l.gradient, m_s.gradient, rtol=1e-6, atol=1e-8)
+    assert m_l.checkgrad()
 
 
 def test_sparse_linalg_property_aliases():

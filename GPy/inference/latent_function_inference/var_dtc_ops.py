@@ -21,7 +21,7 @@ from typing import Any, NamedTuple
 import numpy as np
 
 from GPy.util.backend import NUMPY, Backend  # noqa: F401  (re-exported: Backend, NUMPY)
-from GPy.util.sparse_linalg import parse_sparse_linalg
+from GPy.util.sparse_linalg import lq_identity_factor, parse_sparse_linalg
 
 
 class SparseConditionedState(NamedTuple):
@@ -58,7 +58,7 @@ def factor_I_plus_FFt(F, sparse_linalg, backend=NUMPY):
     """Lower ``L`` with ``L @ L.T == I + F @ F.T`` and the Gram ``A = F @ F.T``.
 
     ``stable`` Cholesky-factors ``I + A``; ``lq`` takes the LQ factor of
-    ``[I, F]`` and never forms ``I + A`` (CIP-0013).
+    ``[I, F]`` (CIP-0013; see ``sparse_linalg.lq_identity_factor``).
     """
     mode = parse_sparse_linalg(sparse_linalg)
     xp = backend.xp
@@ -68,12 +68,7 @@ def factor_I_plus_FFt(F, sparse_linalg, backend=NUMPY):
     if mode == "stable":
         return backend.cholesky(eye + A), A
     if mode == "lq":
-        W = xp.concatenate([eye, F], axis=1)  # (M, M + N)
-        _, R = backend.qr(W.T)
-        L = R.T
-        d = xp.diagonal(L)
-        s = xp.where(d == 0.0, 1.0, xp.sign(d))
-        return L * s[None, :], A
+        return lq_identity_factor(F, A, backend), A
     raise NotImplementedError(f"sparse_linalg={mode!r} is not available in the pure ops layer")
 
 

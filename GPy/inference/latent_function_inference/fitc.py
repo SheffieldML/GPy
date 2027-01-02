@@ -68,7 +68,7 @@ class FITC(LatentFunctionInference):
 
         # Whitened features F; factor I + F F.T via sparse_linalg (CIP-0013).
         F = LiUT * np.sqrt(beta_star)
-        LA, _Agram, _Q = factor_I_plus_AA(F, self._sparse_linalg)
+        LA, _Agram, _ = factor_I_plus_AA(F, self._sparse_linalg, return_Q=False)
 
         # back substutue to get b, P, v
         URiy = np.dot(U.T * beta_star, Y)

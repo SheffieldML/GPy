@@ -112,8 +112,11 @@ def _safe_sqrt(r2, xp):
     sqrt(r2))`` still gives NaN under ``jax.grad``: the untaken branch's
     derivative is multiplied by zero, and ``0 * inf`` is NaN. The inner
     ``where`` keeps the square root's argument away from zero, so the untaken
-    branch stays finite.
+    branch stays finite. NumPy does not differentiate, so it takes the root directly,
+    with the same result.
     """
+    if xp is np:
+        return np.sqrt(np.maximum(r2, 0.0))
     zero = r2 <= 0.0
     return xp.where(zero, 0.0, xp.sqrt(xp.where(zero, 1.0, r2)))
 

@@ -91,6 +91,14 @@ there. The tree in the 2026-12-23 Linux run also had the LQ default, so this
 probably explains its unidentified 1.4× SparseGP result; a Linux run with
 `stable` would confirm it. GPLVM is 1.07× to 1.10×, not yet explained.
 
-Remaining: the first Linux run; a faster LQ path or an exception for sparse
-models; the cause for GPLVM; the decision on 2027-01-11 whether this gate
-blocks rc1.
+Linux has now run twice. Before the faster LQ path, sparse models were 1.16× to
+1.31×. After it (run 53165601735), VarDTC is 1.02× to 1.06× and passes, and FITC
+is 1.06× to 1.12× and does not. See `2027-01-01_cip001F-sparse-lq-speed`.
+
+The GPLVM excess came from the benchmark, not GPy. It is fixed in gp-scuderia
+(SheffieldML/gp-scuderia#37), and the job now pins that version. On macOS the
+ratio goes from 1.08–1.11× to 1.00–1.02×.
+
+Remaining: a Linux run with the new pin; the cause of the FITC excess on Linux, or
+an exception; starting the job when GPy's own code changes, since it now runs only
+when its own files do; the decision on 2027-01-11 whether this gate blocks rc1.

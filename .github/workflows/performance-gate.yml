@@ -113,7 +113,7 @@ jobs:
     timeout-minutes: 90
     env:
       # A commit, because paired timing is not in a gp-scuderia release yet.
-      GP_SCUDERIA_REF: a52d78388554235f49f071c8f172487702b40e1e
+      GP_SCUDERIA_REF: b718718614337aa268514cdd66536cfb200ce7ea
       # Ratio to 1.16.1. Record an accepted exception in CIP-000E, then add
       # --fail-over 'PATTERN=RATIO' to the gate step for its cases.
       MODEL_LIMIT: "1.10"

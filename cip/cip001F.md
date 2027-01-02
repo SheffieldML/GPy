@@ -199,7 +199,22 @@ The sparse slowdown is the cost of the LQ default. With `sparse_linalg`
 set back to `"stable"` in this tree, the same eight timings are 1.01 to 1.07.
 Coregionalized models do not show the slowdown that the `K` hotspot has at
 larger sizes. Sparse models need a faster LQ path or a recorded exception
-before rc1. The GPLVM result is not explained yet.
+before rc1.
+
+*After the LQ speed-up (2027-01-01).* `lq` no longer computes the orthogonal
+factor, which the sparse models do not use. The GPLVM excess came from the
+benchmark: it computed the model three times in this tree and twice in 1.16.1.
+gp-scuderia now computes it once (SheffieldML/gp-scuderia#37), and the job's
+pin includes that.
+
+| Models | macOS | Linux |
+|---|---|---|
+| Sparse, VarDTC | 1.01 to 1.03 | 1.02 to 1.06 |
+| Sparse, FITC | 1.02 to 1.04 | **1.06 to 1.12**: two over the limit, one inconclusive |
+| GPLVM | 1.00 to 1.02 | not yet run with the new pin |
+
+The other Linux timings were 0.79 to 1.04. The FITC excess on Linux is not
+explained yet.
 
 The reports are attached to the release notes, so anyone can rerun the
 comparison. `benchmarks/cip000E/` stays the gate for individual primitives.

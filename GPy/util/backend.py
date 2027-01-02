@@ -16,6 +16,7 @@ from typing import Any, NamedTuple
 import numpy as np
 import scipy.linalg
 import scipy.special
+from scipy.linalg import blas, lapack
 
 from . import normal_cdf_ops
 from .linalg import dpotri, dpotrs, jitchol, symmetrify
@@ -46,6 +47,9 @@ class Backend(NamedTuple):
     cho_solve: Callable  # (L, B) -> A^{-1} B, where A = L @ L.T with L lower
     chol_inverse: Callable  # (L) -> A^{-1}, symmetric, where A = L @ L.T with L lower
     special: Special  # Gaussian special functions (see ``Special``)
+    # (F, A) -> L lower with positive diagonal, the LQ factor of [I, F], given A = F @ F.T.
+    # None: it is taken from ``qr``, which suits a backend that traces or differentiates.
+    lq_identity: Callable | None = None
 
 
 def _solve_triangular(L, B, trans=False):
@@ -63,6 +67,34 @@ def _chol_inverse(L):
     return Ai
 
 
+def _lq_identity(F, A):
+    """Lower ``L`` of the LQ factorisation ``[I, F] = L @ Q``, with a positive diagonal. ``Q`` is never formed.
+
+    CholeskyQR2 where it is as accurate as Householder QR, and Householder QR elsewhere. With
+    ``W = [I, F]`` (m x k), CholeskyQR2 is backward stable when
+    ``8 cond(W) sqrt(u (m k + m (m + 1))) <= 1`` for unit roundoff ``u`` (Yamamoto, Nakatsukasa,
+    Yanagisawa and Fukaya, ETNA 44, 2015). Here the smallest singular value of ``W`` is at least 1,
+    so ``cond(W)^2 <= trace(I + A)``, and the condition is checked without computing ``cond(W)``.
+    """
+    m, n = F.shape
+    u = 0.5 * np.finfo(np.float64).eps
+    if 64.0 * (m + np.trace(A)) * u * m * (n + 2 * m + 1) <= 1.0:  # False for NaN
+        B = A.copy()
+        B.flat[:: m + 1] += 1.0
+        L1, info = lapack.dpotrf(B, lower=1, clean=1)
+        if info == 0:
+            # The rows of L1^{-1} W are orthonormal but for rounding. A second Cholesky factor corrects it.
+            Li = lapack.dtrtri(L1, lower=1)[0]
+            G = blas.dtrsm(1.0, L1, F, lower=1)
+            L2, info = lapack.dpotrf(Li @ Li.T + G @ G.T, lower=1, clean=1)
+            if info == 0:
+                return L1 @ L2
+    # QR of [I; F.T], using that its top block is already triangular.
+    R = lapack.dtpqrt(0, min(m, 32), np.eye(m, order="F"), np.array(F.T, order="F"), overwrite_a=1, overwrite_b=1)[0]
+    d = np.diagonal(R)
+    return np.triu(R).T * np.where(d == 0.0, 1.0, np.sign(d))
+
+
 NUMPY_SPECIAL = Special(
     scipy.special.log_ndtr,
     scipy.special.ndtr,
@@ -70,7 +102,7 @@ NUMPY_SPECIAL = Special(
     partial(normal_cdf_ops.deriv_log_cdf_normal, np),
 )
 
-NUMPY = Backend(np, jitchol, _solve_triangular, np.linalg.qr, _cho_solve, _chol_inverse, NUMPY_SPECIAL)
+NUMPY = Backend(np, jitchol, _solve_triangular, np.linalg.qr, _cho_solve, _chol_inverse, NUMPY_SPECIAL, _lq_identity)
 
 
 def as_f64(backend, x):

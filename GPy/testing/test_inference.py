@@ -57,9 +57,7 @@ class TestInferenceXCase:
     def test_inferenceX_BGPLVM_Linear_missing_data(self):
         rng = np.random.default_rng(42)
         Y = rng.normal(size=(12, 5))
-        m = GPy.models.BayesianGPLVM(
-            Y, 2, num_inducing=5, kernel=GPy.kern.Linear(2, ARD=True)
-        )
+        m = GPy.models.BayesianGPLVM(Y, 2, num_inducing=5, kernel=GPy.kern.Linear(2, ARD=True))
         Y_nan = Y[2:3].copy()
         Y_nan[0, 0] = np.nan
         _x, mi = m.infer_newX(Y_nan, optimize=False)
